@@ -1,0 +1,365 @@
+<title>SIGPAT — Plano do Sistema (tela a tela)</title>
+<style>
+  :root{
+    --bg:#f7f9fb; --panel:#ffffff; --panel-2:#f1f4f8; --ink:#16202b; --ink-soft:#4a5a6a;
+    --line:#dde4ec; --line-strong:#c6d0db; --accent:#0d9488; --accent-ink:#0a6b62;
+    --accent-wash:#d7efec;
+    --f1:#16a34a; --f2:#d97706; --f3:#2563eb; --f4:#7c3aed;
+    --f1-wash:#e5f4ea; --f2-wash:#f7ecdb; --f3-wash:#e4ecfb; --f4-wash:#ece4fa;
+    --shadow:0 1px 2px rgba(20,32,43,.05),0 8px 24px rgba(20,32,43,.06);
+    --radius:14px;
+    --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0d1117; --panel:#131a22; --panel-2:#182029; --ink:#e6edf4; --ink-soft:#9fb0c0;
+      --line:#243040; --line-strong:#32425a; --accent:#2dd4bf; --accent-ink:#5fe6d6;
+      --accent-wash:#123833;
+      --f1:#4ade80; --f2:#fbbf24; --f3:#60a5fa; --f4:#a78bfa;
+      --f1-wash:#12321f; --f2-wash:#33260f; --f3-wash:#152540; --f4-wash:#241a3d;
+      --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="light"]{
+    --bg:#f7f9fb; --panel:#ffffff; --panel-2:#f1f4f8; --ink:#16202b; --ink-soft:#4a5a6a;
+    --line:#dde4ec; --line-strong:#c6d0db; --accent:#0d9488; --accent-ink:#0a6b62; --accent-wash:#d7efec;
+    --f1:#16a34a; --f2:#d97706; --f3:#2563eb; --f4:#7c3aed;
+    --f1-wash:#e5f4ea; --f2-wash:#f7ecdb; --f3-wash:#e4ecfb; --f4-wash:#ece4fa;
+    --shadow:0 1px 2px rgba(20,32,43,.05),0 8px 24px rgba(20,32,43,.06);
+  }
+  :root[data-theme="dark"]{
+    --bg:#0d1117; --panel:#131a22; --panel-2:#182029; --ink:#e6edf4; --ink-soft:#9fb0c0;
+    --line:#243040; --line-strong:#32425a; --accent:#2dd4bf; --accent-ink:#5fe6d6; --accent-wash:#123833;
+    --f1:#4ade80; --f2:#fbbf24; --f3:#60a5fa; --f4:#a78bfa;
+    --f1-wash:#12321f; --f2-wash:#33260f; --f3-wash:#152540; --f4-wash:#241a3d;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;
+    -webkit-font-smoothing:antialiased;font-size:16px}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  a{color:var(--accent-ink);text-decoration:none}
+  a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+  /* top bar */
+  header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);
+    backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .top .wrap{display:flex;align-items:center;gap:16px;height:60px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em}
+  .brand .glyph{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent-ink));
+    display:grid;place-items:center;color:#fff;font-family:var(--mono);font-weight:700;font-size:14px}
+  .brand small{display:block;font-weight:500;color:var(--ink-soft);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+  nav.jump{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+  nav.jump a{font-size:13px;color:var(--ink-soft);padding:6px 10px;border-radius:8px}
+  nav.jump a:hover{background:var(--panel-2);color:var(--ink)}
+  .tglr{background:var(--panel);border:1px solid var(--line);color:var(--ink-soft);
+    width:36px;height:32px;border-radius:8px;cursor:pointer;font-size:15px}
+  .tglr:hover{color:var(--ink);border-color:var(--line-strong)}
+
+  /* hero */
+  .hero{padding:56px 0 30px}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink);
+    display:flex;align-items:center;gap:8px}
+  .eyebrow::before{content:"";width:26px;height:1px;background:var(--accent)}
+  h1{font-size:clamp(30px,5vw,50px);line-height:1.05;margin:16px 0 10px;letter-spacing:-.02em;text-wrap:balance;font-weight:800}
+  .lede{font-size:clamp(16px,2.2vw,20px);color:var(--ink-soft);max-width:60ch;text-wrap:pretty}
+  .metaline{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-family:var(--mono);font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;
+    color:var(--ink-soft);background:var(--panel)}
+  .chip b{color:var(--ink)}
+
+  /* stat tiles */
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0 8px}
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 18px 16px;box-shadow:var(--shadow)}
+  .tile .n{font-size:34px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .tile .l{font-size:13px;color:var(--ink-soft);margin-top:2px}
+  .tile .k{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent-ink)}
+
+  section{padding:34px 0;border-top:1px solid var(--line)}
+  .sec-h{display:flex;align-items:baseline;gap:12px;margin-bottom:20px}
+  .sec-h h2{font-size:24px;margin:0;letter-spacing:-.01em;font-weight:750}
+  .sec-h .idx{font-family:var(--mono);color:var(--accent-ink);font-size:13px;font-weight:600}
+  .sec-h p{margin:0 0 0 auto;color:var(--ink-soft);font-size:14px;max-width:44ch;text-align:right}
+
+  /* stack grid */
+  .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+  .card h3{margin:0 0 10px;font-size:14px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--accent-ink)}
+  .card ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px}
+  .card li{font-size:14px;display:flex;gap:8px;align-items:baseline}
+  .card li b{color:var(--ink)}
+  .card li span{color:var(--ink-soft)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none;transform:translateY(-1px)}
+
+  /* principles */
+  .prin{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .prin .card{padding:16px}
+  .prin .num{font-family:var(--mono);font-size:12px;color:var(--ink-soft)}
+  .prin h4{margin:6px 0 4px;font-size:15px}
+  .prin p{margin:0;font-size:13px;color:var(--ink-soft)}
+
+  /* phases timeline */
+  .phases{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .phase{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:0;overflow:hidden;box-shadow:var(--shadow)}
+  .phase .bar{height:5px}
+  .phase .body{padding:16px 16px 18px}
+  .phase .tag{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+  .phase h4{margin:6px 0 2px;font-size:17px}
+  .phase .wk{font-size:12px;color:var(--ink-soft);font-family:var(--mono)}
+  .phase ul{margin:12px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+  .phase li{font-size:13px;color:var(--ink-soft);padding-left:14px;position:relative}
+  .phase li::before{content:"";position:absolute;left:0;top:8px;width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
+  .phase .cnt{margin-top:12px;font-size:12px;font-family:var(--mono);color:var(--ink)}
+  .f1 .bar,.f1 .tag{color:var(--f1)}.f1 .bar{background:var(--f1)}
+  .f2 .bar,.f2 .tag{color:var(--f2)}.f2 .bar{background:var(--f2)}
+  .f3 .bar,.f3 .tag{color:var(--f3)}.f3 .bar{background:var(--f3)}
+  .f4 .bar,.f4 .tag{color:var(--f4)}.f4 .bar{background:var(--f4)}
+
+  /* legend */
+  .legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:18px;font-size:13px;color:var(--ink-soft)}
+  .legend .lg{display:inline-flex;align-items:center;gap:7px}
+  .pdot{width:11px;height:11px;border-radius:50%;flex:none}
+  .pdot.p1{background:var(--f1)}.pdot.p2{background:var(--f2)}.pdot.p3{background:var(--f3)}.pdot.p4{background:var(--f4)}
+
+  /* screen map */
+  .map{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .grp{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 16px 14px;box-shadow:var(--shadow)}
+  .grp header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .grp .letter{width:28px;height:28px;border-radius:8px;background:var(--accent-wash);color:var(--accent-ink);
+    font-family:var(--mono);font-weight:700;display:grid;place-items:center;font-size:14px;flex:none}
+  .grp h3{margin:0;font-size:15px;font-weight:700}
+  .grp .gc{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--ink-soft)}
+  .screens{display:flex;flex-direction:column;gap:1px;background:var(--line);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+  .scr{display:flex;align-items:center;gap:10px;background:var(--panel);padding:8px 11px}
+  .scr:hover{background:var(--panel-2)}
+  .scr .code{font-family:var(--mono);font-size:11px;color:var(--ink-soft);width:34px;flex:none}
+  .scr .nm{font-size:13.5px}
+  .scr .ph{margin-left:auto;width:9px;height:9px;border-radius:50%;flex:none}
+  .ph.p1{background:var(--f1)}.ph.p2{background:var(--f2)}.ph.p3{background:var(--f3)}.ph.p4{background:var(--f4)}
+
+  /* deliverables */
+  .deliv{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .deliv .card h3{color:var(--ink);font-family:var(--sans);text-transform:none;letter-spacing:normal;font-size:15px;display:flex;gap:8px;align-items:center}
+  .deliv .card p{margin:8px 0 0;font-size:13px;color:var(--ink-soft)}
+  .deliv .tagm{font-family:var(--mono);font-size:11px;color:var(--accent-ink)}
+
+  footer{border-top:1px solid var(--line);padding:30px 0 60px;color:var(--ink-soft);font-size:13px}
+  footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+  @media (max-width:900px){
+    .tiles,.prin,.phases,.cols,.deliv{grid-template-columns:repeat(2,1fr)}
+    .map{grid-template-columns:1fr}
+    nav.jump{display:none}
+    .sec-h p{display:none}
+  }
+  @media (max-width:520px){ .tiles,.prin{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+  html{scroll-behavior:smooth}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <span class="glyph">SP</span>
+      <span>SIGPAT<small>Gestão de Patrimônio</small></span>
+    </div>
+    <nav class="jump" aria-label="Seções">
+      <a href="#stack">Stack</a>
+      <a href="#principios">Princípios</a>
+      <a href="#fases">Fases</a>
+      <a href="#mapa">Telas</a>
+      <a href="#ia">MCP · Skills · Agents</a>
+    </nav>
+    <button class="tglr" id="tgl" aria-label="Alternar tema claro/escuro" title="Alternar tema">◐</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero" style="border-top:none">
+    <div class="eyebrow">Plano de produto · LD-SIG-PAT · Ago 2026</div>
+    <h1>Sistema de patrimônio, do jeito Snipe-IT — reescrito, ampliado e auditável.</h1>
+    <p class="lede">Reescrita moderna em <b>Next.js 15 + PostgreSQL</b> para igrejas, escolas e empresas. Controla entrada/saída, ativos físicos, softwares, almoxarifado, veículos e imóveis — com QR, código de barras, RFID, inventário em tempo real e auditoria em que <b>nada é apagado, só desativado</b>.</p>
+    <div class="metaline">
+      <span class="chip"><b>~72</b> telas planejadas</span>
+      <span class="chip"><b>4</b> fases de entrega</span>
+      <span class="chip"><b>7</b> tipos de patrimônio</span>
+      <span class="chip"><b>2</b> servidores MCP</span>
+      <span class="chip">multi-organização</span>
+      <span class="chip">WCAG 2.2 AA</span>
+    </div>
+
+    <div class="tiles">
+      <div class="tile"><div class="k">Fase 1 · MVP</div><div class="n">28</div><div class="l">telas do núcleo + auditoria</div></div>
+      <div class="tile"><div class="k">Fase 2 · Operação</div><div class="n">26</div><div class="l">almoxarifado, inventário, mobile</div></div>
+      <div class="tile"><div class="k">Fase 3 · Ampliado</div><div class="n">18</div><div class="l">frota, imóveis, RFID</div></div>
+      <div class="tile"><div class="k">Fase 4 · Inteligência</div><div class="n">IA</div><div class="l">MCP, BI, integrações</div></div>
+    </div>
+  </section>
+
+  <section id="stack">
+    <div class="sec-h"><span class="idx">01</span><h2>Stack técnica</h2><p>Moderna, rápida e type-safe de ponta a ponta.</p></div>
+    <div class="cols">
+      <div class="card"><h3>Aplicação</h3><ul>
+        <li><span class="dot"></span><b>Next.js 15</b>&nbsp;<span>App Router, RSC, Server Actions</span></li>
+        <li><span class="dot"></span><b>TypeScript</b>&nbsp;<span>strict</span></li>
+        <li><span class="dot"></span><b>shadcn/ui + Radix</b>&nbsp;<span>acessível</span></li>
+        <li><span class="dot"></span><b>TailwindCSS</b></li>
+        <li><span class="dot"></span><b>TanStack</b>&nbsp;<span>Table + Query</span></li>
+        <li><span class="dot"></span><b>Zod</b>&nbsp;<span>validação client+server</span></li>
+      </ul></div>
+      <div class="card"><h3>Dados & Async</h3><ul>
+        <li><span class="dot"></span><b>PostgreSQL 18</b>&nbsp;<span>triggers, RLS, JSONB</span></li>
+        <li><span class="dot"></span><b>Drizzle ORM</b>&nbsp;<span>migrations versionadas</span></li>
+        <li><span class="dot"></span><b>BullMQ + Redis</b>&nbsp;<span>jobs e triggers de negócio</span></li>
+        <li><span class="dot"></span><b>SSE + WebSocket</b>&nbsp;<span>tempo real</span></li>
+        <li><span class="dot"></span><b>S3 / MinIO</b>&nbsp;<span>fotos, anexos, PDFs</span></li>
+      </ul></div>
+      <div class="card"><h3>Segurança & Ops</h3><ul>
+        <li><span class="dot"></span><b>Auth.js</b>&nbsp;<span>+ RBAC próprio + 2FA TOTP</span></li>
+        <li><span class="dot"></span><b>Auditoria por trigger</b>&nbsp;<span>journal imutável</span></li>
+        <li><span class="dot"></span><b>Soft-delete universal</b></li>
+        <li><span class="dot"></span><b>Docker Compose</b>&nbsp;<span>self-host</span></li>
+        <li><span class="dot"></span><b>Vitest + Playwright</b>&nbsp;<span>+ axe a11y</span></li>
+        <li><span class="dot"></span><b>2× MCP</b>&nbsp;<span>domínio + dev</span></li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section id="principios">
+    <div class="sec-h"><span class="idx">02</span><h2>Princípios inegociáveis</h2><p>O que diferencia o SIGPAT e guia cada decisão.</p></div>
+    <div class="prin">
+      <div class="card"><div class="num">01</div><h4>Nada é apagado</h4><p>Toda exclusão é lógica (soft-delete). Lixeira e restauração auditadas; purga só administrativa.</p></div>
+      <div class="card"><div class="num">02</div><h4>Auditável por padrão</h4><p>Trigger no banco grava quem, o quê, quando e de onde — em JSONB imutável, mesmo fora do app.</p></div>
+      <div class="card"><div class="num">03</div><h4>Identificação real</h4><p>QR, código de barras e RFID de fábrica, com leitura por celular e portais fixos.</p></div>
+      <div class="card"><div class="num">04</div><h4>Tempo real</h4><p>Inventário colaborativo e KPIs que refletem no ato via SSE/WebSocket.</p></div>
+      <div class="card"><div class="num">05</div><h4>Multi-organização</h4><p>Igreja, escola e empresa na mesma instância, com escopo e RBAC por organização.</p></div>
+      <div class="card"><div class="num">06</div><h4>Acessível</h4><p>WCAG 2.2 AA: teclado 100%, foco visível, leitores de tela, contraste.</p></div>
+      <div class="card"><div class="num">07</div><h4>Configurável</h4><p>Campos personalizados, categorias e fluxos sem tocar em código.</p></div>
+      <div class="card"><div class="num">08</div><h4>IA-nativo</h4><p>Operável por linguagem natural via MCP: "onde está o notebook X?".</p></div>
+    </div>
+  </section>
+
+  <section id="fases">
+    <div class="sec-h"><span class="idx">03</span><h2>Roadmap em 4 fases</h2><p>Cada fase entrega software utilizável.</p></div>
+    <div class="phases">
+      <div class="phase f1"><div class="bar"></div><div class="body">
+        <span class="tag">Fase 1 · ~6–8 sem</span><h4>MVP — núcleo</h4><span class="wk">Ativos + auditoria + soft-delete</span>
+        <ul><li>Auth, 2FA, RBAC, multi-org</li><li>Auditoria por trigger + lixeira</li><li>Ativos, movimentação, etiquetas</li><li>Cadastros base + dashboard</li></ul>
+        <div class="cnt">28 telas</div></div></div>
+      <div class="phase f2"><div class="bar"></div><div class="body">
+        <span class="tag">Fase 2 · ~6–8 sem</span><h4>Operação completa</h4><span class="wk">Estoque, licenças, inventário</span>
+        <ul><li>Almoxarifado + kardex</li><li>Licenças de software</li><li>Inventário em tempo real</li><li>Manutenção · PWA · relatórios</li></ul>
+        <div class="cnt">26 telas</div></div></div>
+      <div class="phase f3"><div class="bar"></div><div class="body">
+        <span class="tag">Fase 3 · ~6–8 sem</span><h4>Patrimônio ampliado</h4><span class="wk">Frota, imóveis, RFID</span>
+        <ul><li>Frota + abastecimento</li><li>Bens imóveis + mapa</li><li>Preventiva + agenda</li><li>Construtor de relatórios · webhooks</li></ul>
+        <div class="cnt">18 telas</div></div></div>
+      <div class="phase f4"><div class="bar"></div><div class="body">
+        <span class="tag">Fase 4 · contínuo</span><h4>Inteligência & escala</h4><span class="wk">IA, BI, integrações</span>
+        <ul><li>MCP de domínio em produção</li><li>BI e previsões</li><li>SSO/SAML · LDAP/Azure AD</li><li>RFID em larga escala</li></ul>
+        <div class="cnt">integrações</div></div></div>
+    </div>
+  </section>
+
+  <section id="mapa">
+    <div class="sec-h"><span class="idx">04</span><h2>Mapa de telas — tela a tela</h2><p>~72 telas em 15 módulos. A cor indica a fase.</p></div>
+    <div class="legend">
+      <span class="lg"><span class="pdot p1"></span>Fase 1 · MVP</span>
+      <span class="lg"><span class="pdot p2"></span>Fase 2 · Operação</span>
+      <span class="lg"><span class="pdot p3"></span>Fase 3 · Ampliado</span>
+      <span class="lg"><span class="pdot p4"></span>Fase 4 · Inteligência</span>
+    </div>
+    <div class="map" id="mapgrid"></div>
+  </section>
+
+  <section id="ia">
+    <div class="sec-h"><span class="idx">05</span><h2>IA do projeto — MCP, Skills e Agents</h2><p>Criados junto ao plano, na pasta do projeto.</p></div>
+    <div class="deliv">
+      <div class="card"><h3>🔌 MCP sigpat-dominio</h3><p class="tagm">mcp/sigpat-dominio</p><p>Expõe o patrimônio como ferramentas de IA: buscar item, onde está, check-out/in, estoque baixo, garantias vencendo, gerar inventário, relatórios. Respeita RBAC e auditoria.</p></div>
+      <div class="card"><h3>🛠️ MCP sigpat-dev</h3><p class="tagm">mcp/sigpat-dev</p><p>Scaffolding que segue os padrões: entidade + migration + triggers de auditoria/soft-delete + service + telas shadcn + permissões + testes. Escreve só no projeto.</p></div>
+      <div class="card"><h3>📎 4 Skills</h3><p class="tagm">.claude/skills</p><p>nova-entidade · nova-tela · auditoria-check · migrar-snipeit. Checklists repetíveis que travam os padrões (trilha, soft-delete, RBAC, i18n, a11y).</p></div>
+      <div class="card"><h3>🤖 5 Agents</h3><p class="tagm">.claude/agents</p><p>arquiteto-sigpat · dba-postgres · frontend-shadcn · seguranca-auditoria · qa-playwright. Especialistas que garantem coerência com o plano.</p></div>
+      <div class="card"><h3>📚 Documentação</h3><p class="tagm">docs/ (11 docs + 6 diagramas)</p><p>Visão, arquitetura, modelo de dados, telas, segurança, identificação, inventário, roadmap, API, UX/a11y, benchmark — com fluxogramas Mermaid.</p></div>
+      <div class="card"><h3>🗺️ Diagramas</h3><p class="tagm">docs/diagramas</p><p>Arquitetura · ER · check-out/in · auditoria & soft-delete · inventário em tempo real · máquina de estados do ativo.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>SIGPAT — Sistema Integrado de Gestão de Patrimônio · Plano em <code>D:\LIDERA\LD-SIG-PAT\NEW</code></span>
+    <span>Next.js 15 · PostgreSQL 18 · Drizzle · shadcn/ui · MCP</span>
+  </div>
+</footer>
+
+<script>
+  // Tema: alterna e persiste o data-theme (o próprio ambiente também pode controlar)
+  (function(){
+    var btn=document.getElementById('tgl');
+    btn.addEventListener('click',function(){
+      var cur=document.documentElement.getAttribute('data-theme');
+      if(!cur){cur=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';}
+      document.documentElement.setAttribute('data-theme',cur==='dark'?'light':'dark');
+    });
+  })();
+
+  // Dados do mapa de telas
+  var GROUPS=[
+    {L:"A",t:"Autenticação & Conta",s:[
+      ["A1","Login",1],["A2","2FA / TOTP",1],["A3","Recuperar senha",1],["A4","Primeiro acesso",1],
+      ["A5","Meu perfil",1],["A6","Notificações",2],["A7","Meus itens",1],["A8","Trocar organização",1]]},
+    {L:"B",t:"Dashboard",s:[
+      ["B1","Dashboard principal",1],["B2","Dashboard por vertical",2],["B3","Alertas & pendências",2]]},
+    {L:"C",t:"Ativos Físicos",s:[
+      ["C1","Lista de ativos",1],["C2","Ficha do ativo",1],["C3","Novo / Editar ativo",1],["C4","Check-out (entregar)",1],
+      ["C5","Check-in (devolver)",1],["C6","Ações em massa",2],["C7","Baixa / Disposição",1],["C8","Etiquetas QR/barcode",1],
+      ["C9","Importar (CSV)",2],["C10","Auditar ativo",2]]},
+    {L:"D",t:"Softwares & Licenças",s:[
+      ["D1","Lista de licenças",2],["D2","Ficha da licença",2],["D3","Nova / Editar licença",2],["D4","Atribuir/liberar assento",2]]},
+    {L:"E",t:"Almoxarifado / Consumíveis",s:[
+      ["E1","Lista de consumíveis",2],["E2","Ficha + kardex",2],["E3","Entrada de estoque",2],
+      ["E4","Saída / consumo",2],["E5","Ajuste de inventário",2],["E6","Acessórios",2]]},
+    {L:"F",t:"Frota / Veículos",s:[
+      ["F1","Lista de veículos",3],["F2","Ficha do veículo",3],["F3","Novo / Editar veículo",3],
+      ["F4","Registrar abastecimento",3],["F5","Reserva / entrega",3],["F6","Documentos & vencimentos",3]]},
+    {L:"G",t:"Bens Imóveis",s:[
+      ["G1","Lista de imóveis",3],["G2","Ficha do imóvel (+mapa)",3],["G3","Novo / Editar imóvel",3]]},
+    {L:"H",t:"Movimentações & Entrada/Saída",s:[
+      ["H1","Painel de movimentações",1],["H2","Nova movimentação",1],["H3","Terminal scan (quiosque)",2],
+      ["H4","Solicitações",2],["H5","Kits",3],["H6","Termos de responsabilidade",1]]},
+    {L:"I",t:"Inventário em Tempo Real",s:[
+      ["I1","Sessões de inventário",2],["I2","Contagem ao vivo (PWA)",2],["I3","Conciliação",2],
+      ["I4","Relatório de inventário",2],["I5","Visão por local",3]]},
+    {L:"J",t:"Manutenção",s:[
+      ["J1","Lista de manutenções",2],["J2","Ordem de manutenção",2],["J3","Plano preventivo",3],["J4","Agenda",3]]},
+    {L:"K",t:"Relatórios",s:[
+      ["K1","Central de relatórios",2],["K2","Construtor de relatório",3],["K3","Relatório de auditoria",1],
+      ["K4","Exportações",2],["K5","Etiquetas em lote",2]]},
+    {L:"L",t:"Auditoria & Segurança",s:[
+      ["L1","Trilha de auditoria",1],["L2","Itens desativados (lixeira)",1],["L3","Sessões & acessos",2],
+      ["L4","Tokens de API",2],["L5","Webhooks & integrações",3]]},
+    {L:"M",t:"Configurações / Admin",s:[
+      ["M1","Organizações",1],["M2","Usuários",1],["M3","Papéis & permissões",1],["M4","Locais",1],
+      ["M5","Departamentos",1],["M6","Categorias",1],["M7","Fabricantes",1],["M8","Fornecedores",1],
+      ["M9","Modelos de ativo",1],["M10","Status (rótulos)",1],["M11","Campos personalizados",2],
+      ["M12","Depreciações",2],["M13","Templates de etiqueta",2],["M14","Notificações & e-mail",2],
+      ["M15","Aparência / marca",2],["M16","Backup & retenção",3],["M17","Import/Export geral",2],["M18","Segurança",2]]},
+    {L:"N",t:"Público (QR)",s:[
+      ["N1","Consulta pública /p/[tag]",2],["N2","Confirmação de recebimento",3]]},
+    {L:"O",t:"PWA Mobile (campo)",s:[
+      ["O1","Home mobile",2],["O2","Scanner universal",2],["O3","Inventário offline",3],["O4","Foto & assinatura",2]]}
+  ];
+  var grid=document.getElementById('mapgrid');
+  GROUPS.forEach(function(g){
+    var scr=g.s.map(function(x){
+      return '<div class="scr"><span class="code">'+x[0]+'</span><span class="nm">'+x[1]+
+             '</span><span class="ph p'+x[2]+'" title="Fase '+x[2]+'"></span></div>';
+    }).join('');
+    var el=document.createElement('div');
+    el.className='grp';
+    el.innerHTML='<header><span class="letter">'+g.L+'</span><h3>'+g.t+
+      '</h3><span class="gc">'+g.s.length+' telas</span></header><div class="screens">'+scr+'</div>';
+    grid.appendChild(el);
+  });
+</script>

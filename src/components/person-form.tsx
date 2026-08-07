@@ -1,0 +1,47 @@
+import Link from "next/link";
+import { Field, Input, Select, Textarea } from "@/components/form";
+import { Button, Card } from "@/components/ui";
+
+type Opt = { id: number; name: string };
+export type PersonFormData = {
+  id?: number; name?: string | null; type?: string | null; document?: string | null; rg?: string | null;
+  email?: string | null; phone?: string | null; registration?: string | null; departmentId?: number | null; notes?: string | null;
+};
+
+export const PERSON_TYPES = [
+  ["member", "Membro"], ["student", "Aluno"], ["employee", "Funcionário"], ["third_party", "Terceiro"], ["other", "Outro"],
+];
+
+export function PersonForm({ action, person, departments, submitLabel }: {
+  action: (fd: FormData) => void; person?: PersonFormData; departments: Opt[]; submitLabel: string;
+}) {
+  const d = (v: unknown) => (v != null ? String(v) : "");
+  return (
+    <Card className="max-w-3xl p-5">
+      <form action={action} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {person?.id && <input type="hidden" name="id" value={person.id} />}
+        <div className="sm:col-span-2"><Field label="Nome" htmlFor="name" required><Input id="name" name="name" required defaultValue={person?.name ?? ""} /></Field></div>
+        <Field label="Tipo" htmlFor="type"><Select id="type" name="type" defaultValue={person?.type ?? "member"}>{PERSON_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
+
+        <Field label="CPF" htmlFor="document"><Input id="document" name="document" defaultValue={person?.document ?? ""} /></Field>
+        <Field label="RG" htmlFor="rg"><Input id="rg" name="rg" defaultValue={person?.rg ?? ""} /></Field>
+        <Field label="Matrícula / Nº" htmlFor="registration"><Input id="registration" name="registration" defaultValue={person?.registration ?? ""} /></Field>
+
+        <Field label="E-mail" htmlFor="email"><Input id="email" name="email" type="email" defaultValue={person?.email ?? ""} /></Field>
+        <Field label="Telefone" htmlFor="phone"><Input id="phone" name="phone" defaultValue={person?.phone ?? ""} /></Field>
+        <Field label="Departamento" htmlFor="departmentId">
+          <Select id="departmentId" name="departmentId" defaultValue={d(person?.departmentId)}>
+            <option value="">—</option>
+            {departments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </Select>
+        </Field>
+
+        <div className="sm:col-span-3"><Field label="Observações" htmlFor="notes"><Textarea id="notes" name="notes" defaultValue={person?.notes ?? ""} /></Field></div>
+        <div className="flex gap-2 sm:col-span-3">
+          <Button type="submit">{submitLabel}</Button>
+          <Button asChild variant="outline"><Link href={person?.id ? `/pessoas/${person.id}` : "/pessoas"}>Cancelar</Link></Button>
+        </div>
+      </form>
+    </Card>
+  );
+}

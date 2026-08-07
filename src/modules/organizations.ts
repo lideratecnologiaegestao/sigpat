@@ -1,0 +1,113 @@
+import "server-only";
+import { eq } from "drizzle-orm";
+import { hash } from "@node-rs/argon2";
+import { organizations, termTemplates, statusLabels, roles, permissions, rolePermissions, users, userRoles } from "@/db/schema";
+import { withAudit, type AuditContext } from "@/db/context";
+import { slugify } from "@/lib/utils";
+import { DEFAULT_TERM } from "@/lib/term";
+import { semearPlanoDeContas } from "@/db/seed-plano";
+
+const SYSTEM_ROLES = [
+  { name: "Super-Admin", slug: "super-admin" },
+  { name: "Administrador", slug: "admin" },
+  { name: "Gestor de Patrimônio", slug: "gestor" },
+  { name: "Operador", slug: "operador" },
+  { name: "Colaborador", slug: "colaborador" },
+  { name: "Auditor", slug: "auditor" },
+];
+
+const DEFAULT_STATUS = [
+  { name: "Disponível", type: "deployable" as const, color: "#16a34a", defaultLabel: true, showInNav: true },
+  { name: "Em uso", type: "deployable" as const, color: "#2563eb", showInNav: true },
+  { name: "Manutenção", type: "pending" as const, color: "#d97706", showInNav: true },
+  { name: "Baixado", type: "archived" as const, color: "#dc2626" },
+];
+
+/**
+ * Cria uma organização já provisionada: TERMO PADRÃO (automático),
+ * status labels, papéis do sistema e permissões.
+ */
+export async function createOrganization(
+  ctx: AuditContext,
+  data: {
+    name: string; type?: "church" | "school" | "company"; document?: string | null;
+    naturezaJuridica?: string; regimeTributario?: string;
+    admin?: { name: string; email: string; password: string };
+  },
+) {
+  const natureza = (data.naturezaJuridica ?? "outra") as NonNullable<typeof organizations.$inferInsert.naturezaJuridica>;
+  const regime = (data.regimeTributario ?? "simples") as NonNullable<typeof organizations.$inferInsert.regimeTributario>;
+  // hash fora da transação (operação CPU-bound)
+  const adminHash = data.admin?.email && data.admin.password ? await hash(data.admin.password) : null;
+
+  return withAudit(ctx, async (tx) => {
+    // slug único
+    const all = await tx.select({ slug: organizations.slug }).from(organizations);
+    const used = new Set(all.map((o) => o.slug));
+    const base = slugify(data.name) || "org";
+    let slug = base, i = 2;
+    while (used.has(slug)) slug = `${base}-${i++}`;
+
+    const [org] = await tx.insert(organizations).values({
+      name: data.name, slug, type: data.type ?? "company", document: data.document || null,
+      naturezaJuridica: natureza, regimeTributario: regime,
+      createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+    }).returning({ id: organizations.id });
+    const orgId = org.id;
+
+    // Plano de contas da natureza jurídica escolhida. Fica pronto mesmo com a
+    // contabilidade desligada — nada é exibido até o interruptor ser ligado,
+    // e assim ninguém precisa remontar o plano depois.
+    await semearPlanoDeContas(tx, orgId, ctx.userId ?? null, natureza);
+
+    // Termo padrão (provisionamento automático)
+    await tx.insert(termTemplates).values({
+      organizationId: orgId, key: "termo-padrao", name: "Termo padrão", version: 1, body: DEFAULT_TERM,
+      isCurrent: true, isDefault: true, createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+    });
+
+    // Status labels
+    await tx.insert(statusLabels).values(
+      DEFAULT_STATUS.map((st) => ({ ...st, organizationId: orgId, createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null })),
+    );
+
+    // Papéis do sistema
+    const createdRoles = await tx.insert(roles).values(
+      SYSTEM_ROLES.map((r) => ({ ...r, organizationId: orgId, isSystem: true, createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null })),
+    ).returning({ id: roles.id, slug: roles.slug });
+
+    // Permissões: super-admin + admin = tudo; auditor = leitura/auditoria/export
+    const perms = await tx.select({ id: permissions.id, action: permissions.action }).from(permissions);
+    const roleBy = Object.fromEntries(createdRoles.map((r) => [r.slug, r.id]));
+    const rows: { roleId: number; permissionId: number; effect: "allow" }[] = [];
+    for (const slugKey of ["super-admin", "admin"]) {
+      for (const p of perms) rows.push({ roleId: roleBy[slugKey], permissionId: p.id, effect: "allow" });
+    }
+    for (const p of perms.filter((p) => ["view", "audit", "export"].includes(p.action))) {
+      rows.push({ roleId: roleBy["auditor"], permissionId: p.id, effect: "allow" });
+    }
+    if (rows.length) await tx.insert(rolePermissions).values(rows);
+
+    // Usuário administrador inicial da organização (opcional)
+    if (data.admin && adminHash) {
+      const [u] = await tx.insert(users).values({
+        organizationId: orgId,
+        name: data.admin.name?.trim() || data.admin.email,
+        email: data.admin.email,
+        passwordHash: adminHash,
+        activated: true,
+        createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+      }).returning({ id: users.id });
+      await tx.insert(userRoles).values({ userId: u.id, roleId: roleBy["admin"] });
+    }
+
+    return orgId;
+  });
+}
+
+export async function softDeleteOrganization(ctx: AuditContext, id: number) {
+  return withAudit(ctx, async (tx) => {
+    await tx.update(organizations).set({ deletedAt: new Date(), deletedBy: ctx.userId ?? null, isActive: false, updatedBy: ctx.userId ?? null })
+      .where(eq(organizations.id, id));
+  });
+}

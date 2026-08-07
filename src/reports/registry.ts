@@ -1,0 +1,125 @@
+import "server-only";
+import { and, eq, isNull, desc, sql } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  assets, statusLabels, locations, departments, users, consumables, licenses, licenseSeats,
+  maintenances, auditLog, people,
+} from "@/db/schema";
+
+export type Column = { key: string; label: string };
+export type ReportResult = { columns: Column[]; rows: Record<string, unknown>[] };
+export type ReportDef = {
+  key: string; label: string; description: string;
+  run: (org: number) => Promise<ReportResult>;
+};
+
+const fmt = (d: unknown) => (d ? new Date(d as string).toLocaleString("pt-BR") : "");
+
+export const REPORTS: Record<string, ReportDef> = {
+  "inventario-geral": {
+    key: "inventario-geral", label: "Inventário geral", description: "Todos os ativos com status e localização.",
+    run: async (org) => {
+      const rows = await db.select({
+        Etiqueta: assets.assetTag, Nome: assets.name, Serie: assets.serial,
+        Status: statusLabels.name, Local: locations.name, Departamento: departments.name,
+      }).from(assets)
+        .leftJoin(statusLabels, eq(statusLabels.id, assets.statusId))
+        .leftJoin(locations, eq(locations.id, assets.locationId))
+        .leftJoin(departments, eq(departments.id, assets.departmentId))
+        .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt)));
+      return { columns: [
+        { key: "Etiqueta", label: "Etiqueta" }, { key: "Nome", label: "Nome" }, { key: "Serie", label: "Série" },
+        { key: "Status", label: "Status" }, { key: "Local", label: "Local" }, { key: "Departamento", label: "Departamento" },
+      ], rows };
+    },
+  },
+  "ativos-por-pessoa": {
+    key: "ativos-por-pessoa", label: "Ativos por pessoa", description: "O que cada colaborador tem sob guarda.",
+    run: async (org) => {
+      const rows = await db.select({
+        Responsavel: users.name, Etiqueta: assets.assetTag, Ativo: assets.name, Desde: assets.lastCheckout,
+      }).from(assets)
+        .innerJoin(users, and(eq(assets.assignedToType, "user"), eq(users.id, assets.assignedToId)))
+        .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt)));
+      return { columns: [
+        { key: "Responsavel", label: "Responsável" }, { key: "Etiqueta", label: "Etiqueta" },
+        { key: "Ativo", label: "Ativo" }, { key: "Desde", label: "Desde" },
+      ], rows: rows.map((r) => ({ ...r, Desde: fmt(r.Desde) })) };
+    },
+  },
+  "emprestimos": {
+    key: "emprestimos", label: "Empréstimos por pessoa", description: "Bens sob responsabilidade de pessoas (porte/empréstimo).",
+    run: async (org) => {
+      const rows = await db.select({
+        Pessoa: people.name, Etiqueta: assets.assetTag, Bem: assets.name, Desde: assets.lastCheckout, Devolucao: assets.expectedCheckin,
+      }).from(assets)
+        .innerJoin(people, and(eq(assets.assignedToType, "person"), eq(people.id, assets.assignedToId)))
+        .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt)));
+      return { columns: [
+        { key: "Pessoa", label: "Pessoa" }, { key: "Etiqueta", label: "Etiqueta" }, { key: "Bem", label: "Bem" },
+        { key: "Desde", label: "Desde" }, { key: "Devolucao", label: "Devolução prevista" },
+      ], rows: rows.map((r) => ({ ...r, Desde: fmt(r.Desde), Devolucao: fmt(r.Devolucao) })) };
+    },
+  },
+  "estoque-baixo": {
+    key: "estoque-baixo", label: "Almoxarifado — estoque baixo", description: "Consumíveis no mínimo ou abaixo.",
+    run: async (org) => {
+      const rows = await db.select({
+        Item: consumables.name, Saldo: consumables.qty, Minimo: consumables.minQty, Unidade: consumables.unit,
+      }).from(consumables)
+        .where(and(eq(consumables.organizationId, org), isNull(consumables.deletedAt), sql`${consumables.qty} <= ${consumables.minQty}`));
+      return { columns: [
+        { key: "Item", label: "Item" }, { key: "Saldo", label: "Saldo" }, { key: "Minimo", label: "Mínimo" }, { key: "Unidade", label: "Unidade" },
+      ], rows };
+    },
+  },
+  "licencas": {
+    key: "licencas", label: "Licenças — conformidade", description: "Assentos usados/total e vencimento.",
+    run: async (org) => {
+      const rows = await db.select({
+        Licenca: licenses.name, Total: licenses.seats,
+        Usados: sql<number>`count(${licenseSeats.assignedToId})`, Vencimento: licenses.expirationDate,
+      }).from(licenses)
+        .leftJoin(licenseSeats, and(eq(licenseSeats.licenseId, licenses.id), isNull(licenseSeats.deletedAt)))
+        .where(and(eq(licenses.organizationId, org), isNull(licenses.deletedAt)))
+        .groupBy(licenses.id);
+      return { columns: [
+        { key: "Licenca", label: "Licença" }, { key: "Total", label: "Assentos" },
+        { key: "Usados", label: "Usados" }, { key: "Vencimento", label: "Vencimento" },
+      ], rows: rows.map((r) => ({ ...r, Usados: Number(r.Usados), Vencimento: fmt(r.Vencimento) })) };
+    },
+  },
+  "manutencoes": {
+    key: "manutencoes", label: "Manutenções", description: "Ordens de manutenção e custos.",
+    run: async (org) => {
+      const rows = await db.select({
+        Titulo: maintenances.title, Ativo: assets.name, Tipo: maintenances.maintenanceType,
+        Situacao: maintenances.status, Custo: maintenances.cost,
+      }).from(maintenances)
+        .leftJoin(assets, eq(assets.id, maintenances.itemId))
+        .where(and(eq(maintenances.organizationId, org), isNull(maintenances.deletedAt)));
+      return { columns: [
+        { key: "Titulo", label: "Título" }, { key: "Ativo", label: "Ativo" }, { key: "Tipo", label: "Tipo" },
+        { key: "Situacao", label: "Situação" }, { key: "Custo", label: "Custo (R$)" },
+      ], rows };
+    },
+  },
+  "auditoria": {
+    key: "auditoria", label: "Auditoria", description: "Últimos 500 eventos da trilha.",
+    run: async (org) => {
+      const rows = await db.select({
+        Quando: auditLog.occurredAt, Acao: auditLog.action, Tabela: auditLog.tableName,
+        Registro: auditLog.recordId, Ator: users.name, IP: auditLog.actorIp,
+      }).from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId))
+        .where(eq(auditLog.organizationId, org)).orderBy(desc(auditLog.occurredAt)).limit(500);
+      return { columns: [
+        { key: "Quando", label: "Quando" }, { key: "Acao", label: "Ação" }, { key: "Tabela", label: "Tabela" },
+        { key: "Registro", label: "Registro" }, { key: "Ator", label: "Ator" }, { key: "IP", label: "IP" },
+      ], rows: rows.map((r) => ({ ...r, Quando: fmt(r.Quando), Ator: r.Ator ?? "sistema" })) };
+    },
+  },
+};
+
+export function getReport(key: string): ReportDef | null {
+  return REPORTS[key] ?? null;
+}

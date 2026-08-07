@@ -1,0 +1,70 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireUser, auditContextFrom } from "@/lib/auth";
+import { assertCan } from "@/lib/rbac";
+import { createComponent, installComponent, removeComponent, softDeleteComponent } from "@/modules/components";
+import { tentar } from "@/lib/acao";
+
+const num = (v: FormDataEntryValue | null) => {
+  const n = Number(v);
+  return v == null || v === "" || Number.isNaN(n) ? null : n;
+};
+
+
+export async function criarComponenteAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "asset:create");
+  const name = String(formData.get("name") ?? "").trim();
+  if (!name) redirect(`/componentes?erro=${encodeURIComponent("Informe o nome do componente.")}`);
+  const ctx = await auditContextFrom(s);
+  const erro = await tentar(() => createComponent(ctx, {
+    name,
+    serial: String(formData.get("serial") ?? "").trim() || null,
+    categoryId: num(formData.get("categoryId")),
+    locationId: num(formData.get("locationId")),
+    qty: num(formData.get("qty")),
+    minQty: num(formData.get("minQty")),
+    purchaseCost: num(formData.get("purchaseCost")),
+  }));
+  revalidatePath("/componentes");
+  redirect(erro ? `/componentes?erro=${encodeURIComponent(erro)}` : `/componentes?ok=${encodeURIComponent("Componente cadastrado.")}`);
+}
+
+export async function instalarComponenteAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "asset:update");
+  const id = Number(formData.get("id"));
+  const assetId = Number(formData.get("assetId"));
+  if (!id || !assetId) redirect(`/componentes/${id}?erro=${encodeURIComponent("Escolha o bem que receberá o componente.")}`);
+  const ctx = await auditContextFrom(s);
+  const erro = await tentar(() => installComponent(ctx, {
+    componentId: id, assetId, qty: Number(formData.get("qty") ?? 1),
+    note: String(formData.get("note") ?? "").trim() || null,
+  }));
+  revalidatePath(`/componentes/${id}`); revalidatePath("/componentes"); revalidatePath("/auditoria");
+  redirect(erro ? `/componentes/${id}?erro=${encodeURIComponent(erro)}` : `/componentes/${id}?ok=${encodeURIComponent("Componente instalado.")}`);
+}
+
+export async function retirarComponenteAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "asset:update");
+  const id = Number(formData.get("id"));
+  const assignmentId = Number(formData.get("assignmentId"));
+  if (!assignmentId) return;
+  const ctx = await auditContextFrom(s);
+  const erro = await tentar(() => removeComponent(ctx, assignmentId));
+  revalidatePath(`/componentes/${id}`); revalidatePath("/componentes"); revalidatePath("/auditoria");
+  redirect(erro ? `/componentes/${id}?erro=${encodeURIComponent(erro)}` : `/componentes/${id}?ok=${encodeURIComponent("Componente retirado.")}`);
+}
+
+export async function desativarComponenteAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "asset:delete");
+  const id = Number(formData.get("id"));
+  if (!id) return;
+  const ctx = await auditContextFrom(s);
+  const erro = await tentar(() => softDeleteComponent(ctx, id));
+  revalidatePath("/componentes"); revalidatePath("/lixeira");
+  redirect(erro ? `/componentes?erro=${encodeURIComponent(erro)}` : `/componentes?ok=${encodeURIComponent("Componente desativado.")}`);
+}

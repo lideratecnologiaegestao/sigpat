@@ -1,0 +1,73 @@
+-- ============================================================
+-- SIGPAT — Auditoria imutável + Soft-delete guard (PostgreSQL)
+-- "Nada é apagado; tudo é auditado."
+-- ============================================================
+
+-- 1) Função genérica de auditoria: grava snapshot em audit_log.
+CREATE OR REPLACE FUNCTION fn_audit_log_change() RETURNS trigger AS $$
+DECLARE
+  v_new jsonb := CASE WHEN TG_OP <> 'DELETE' THEN to_jsonb(NEW) ELSE NULL END;
+  v_old jsonb := CASE WHEN TG_OP <> 'INSERT' THEN to_jsonb(OLD) ELSE NULL END;
+  v_action audit_action;
+  v_org bigint;
+  v_rec bigint;
+  v_changed text[];
+BEGIN
+  v_org := NULLIF(COALESCE(v_new, v_old) ->> 'organization_id', '')::bigint;
+  v_rec := NULLIF(COALESCE(v_new, v_old) ->> 'id', '')::bigint;
+
+  IF TG_OP = 'INSERT' THEN
+    v_action := 'INSERT';
+  ELSIF TG_OP = 'DELETE' THEN
+    v_action := 'DELETE';
+  ELSIF (v_new ? 'deleted_at') AND (v_new ->> 'deleted_at') IS NOT NULL AND (v_old ->> 'deleted_at') IS NULL THEN
+    v_action := 'SOFT_DELETE';
+  ELSIF (v_new ? 'deleted_at') AND (v_new ->> 'deleted_at') IS NULL AND (v_old ->> 'deleted_at') IS NOT NULL THEN
+    v_action := 'RESTORE';
+  ELSE
+    v_action := 'UPDATE';
+  END IF;
+
+  IF TG_OP = 'UPDATE' THEN
+    SELECT array_agg(key ORDER BY key) INTO v_changed
+    FROM jsonb_each(v_new) AS n(key, value)
+    WHERE n.value IS DISTINCT FROM (v_old -> n.key);
+  END IF;
+
+  INSERT INTO audit_log(organization_id, table_name, record_id, action,
+    old_data, new_data, changed_fields, actor_id, actor_ip, actor_user_agent, request_id)
+  VALUES (
+    v_org, TG_TABLE_NAME, v_rec, v_action, v_old, v_new, v_changed,
+    NULLIF(current_setting('app.current_user_id', true), '')::bigint,
+    NULLIF(current_setting('app.client_ip', true), ''),
+    NULLIF(current_setting('app.user_agent', true), ''),
+    NULLIF(current_setting('app.request_id', true), '')
+  );
+
+  RETURN COALESCE(NEW, OLD);
+END;
+$$ LANGUAGE plpgsql;
+
+-- 2) Rede de segurança: bloqueia DELETE físico (salvo purga administrativa).
+CREATE OR REPLACE FUNCTION fn_guard_no_hard_delete() RETURNS trigger AS $$
+BEGIN
+  IF COALESCE(current_setting('app.allow_purge', true), 'off') <> 'on' THEN
+    RAISE EXCEPTION 'DELETE físico bloqueado em %: use desativação (soft-delete).', TG_TABLE_NAME
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN OLD;
+END;
+$$ LANGUAGE plpgsql;
+
+-- 3) Imutabilidade do journal: audit_log é append-only.
+CREATE OR REPLACE FUNCTION fn_audit_immutable() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'audit_log é somente-inserção (append-only); % negado.', TG_OP
+    USING ERRCODE = 'check_violation';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_audit_immutable ON audit_log;
+CREATE TRIGGER trg_audit_immutable
+  BEFORE UPDATE OR DELETE ON audit_log
+  FOR EACH ROW EXECUTE FUNCTION fn_audit_immutable();

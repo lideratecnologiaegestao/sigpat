@@ -1,0 +1,21 @@
+{
+  "name": "@sigpat/mcp-dominio",
+  "version": "0.1.0",
+  "description": "MCP de domínio do SIGPAT — expõe o patrimônio como ferramentas de IA",
+  "type": "module",
+  "bin": { "sigpat-mcp-dominio": "dist/index.js" },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "@types/node": "^22.0.0"
+  }
+}

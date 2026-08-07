@@ -1,0 +1,58 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireUser, auditContextFrom } from "@/lib/auth";
+import { assertCan } from "@/lib/rbac";
+import { createPerson, updatePerson, softDeletePerson, type PersonInput } from "@/modules/people";
+
+const num = (v: FormDataEntryValue | null) => {
+  const n = Number(v);
+  return v == null || v === "" || Number.isNaN(n) ? null : n;
+};
+
+function parse(formData: FormData): PersonInput {
+  return {
+    name: String(formData.get("name") ?? "").trim(),
+    type: String(formData.get("type") ?? "member"),
+    document: String(formData.get("document") ?? "").trim() || null,
+    rg: String(formData.get("rg") ?? "").trim() || null,
+    email: String(formData.get("email") ?? "").trim() || null,
+    phone: String(formData.get("phone") ?? "").trim() || null,
+    registration: String(formData.get("registration") ?? "").trim() || null,
+    departmentId: num(formData.get("departmentId")),
+    notes: String(formData.get("notes") ?? "").trim() || null,
+  };
+}
+
+export async function createPersonAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "person:create");
+  const data = parse(formData);
+  if (!data.name) return;
+  const ctx = await auditContextFrom(s);
+  const id = await createPerson(ctx, data);
+  revalidatePath("/pessoas");
+  redirect(`/pessoas/${id}`);
+}
+
+export async function updatePersonAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "person:update");
+  const id = Number(formData.get("id"));
+  const data = parse(formData);
+  if (!id || !data.name) return;
+  const ctx = await auditContextFrom(s);
+  await updatePerson(ctx, id, data);
+  revalidatePath(`/pessoas/${id}`); revalidatePath("/pessoas");
+  redirect(`/pessoas/${id}`);
+}
+
+export async function deactivatePersonAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "person:delete");
+  const id = Number(formData.get("id"));
+  if (!id) return;
+  const ctx = await auditContextFrom(s);
+  await softDeletePerson(ctx, id);
+  revalidatePath("/pessoas");
+}

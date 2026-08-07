@@ -1,0 +1,95 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --radius: 0.7rem;
+  --background: 210 20% 98%;
+  --foreground: 215 28% 14%;
+  --card: 0 0% 100%;
+  --card-foreground: 215 28% 14%;
+  --muted: 210 16% 94%;
+  --muted-foreground: 215 14% 40%;
+  --primary: 174 80% 30%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 174 70% 94%;
+  --accent-foreground: 174 80% 22%;
+  --destructive: 0 72% 46%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 214 20% 88%;
+  --input: 214 20% 86%;
+  --ring: 174 80% 30%;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: 215 30% 8%;
+    --foreground: 210 20% 92%;
+    --card: 215 28% 12%;
+    --card-foreground: 210 20% 92%;
+    --muted: 215 24% 16%;
+    --muted-foreground: 215 16% 62%;
+    --primary: 172 70% 45%;
+    --primary-foreground: 215 30% 8%;
+    --accent: 174 60% 18%;
+    --accent-foreground: 172 70% 70%;
+    --destructive: 0 70% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 215 22% 22%;
+    --input: 215 22% 24%;
+    --ring: 172 70% 45%;
+  }
+}
+:root[data-theme="light"] {
+  --background: 210 20% 98%; --foreground: 215 28% 14%; --card: 0 0% 100%; --card-foreground: 215 28% 14%;
+  --muted: 210 16% 94%; --muted-foreground: 215 14% 40%; --primary: 174 80% 30%; --primary-foreground: 0 0% 100%;
+  --accent: 174 70% 94%; --accent-foreground: 174 80% 22%; --destructive: 0 72% 46%; --destructive-foreground: 0 0% 100%;
+  --border: 214 20% 88%; --input: 214 20% 86%; --ring: 174 80% 30%;
+}
+:root[data-theme="dark"] {
+  --background: 215 30% 8%; --foreground: 210 20% 92%; --card: 215 28% 12%; --card-foreground: 210 20% 92%;
+  --muted: 215 24% 16%; --muted-foreground: 215 16% 62%; --primary: 172 70% 45%; --primary-foreground: 215 30% 8%;
+  --accent: 174 60% 18%; --accent-foreground: 172 70% 70%; --destructive: 0 70% 55%; --destructive-foreground: 0 0% 100%;
+  --border: 215 22% 22%; --input: 215 22% 24%; --ring: 172 70% 45%;
+}
+
+* { border-color: hsl(var(--border)); }
+body { background: hsl(var(--background)); color: hsl(var(--foreground)); }
+
+/* Foco visível acessível (WCAG 2.2) */
+:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/*
+ * Marcas sobre fundo escuro.
+ *
+ * Os dois logotipos são de tons escuros (azul-marinho e preto no SIGPAT,
+ * índigo na Lidera) com fundo transparente, e ficariam ilegíveis no tema
+ * escuro. Em vez de recolorir — o que descaracterizaria as marcas — cada uma
+ * ganha a própria superfície clara. Com box-sizing: border-box o espaçamento
+ * cabe dentro da altura já definida, sem alterar o leiaute.
+ */
+html[data-theme="dark"] .marca-em-superficie {
+  background: #fff;
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.5rem;
+}
+/* o símbolo é quadrado: espaçamento igual dos quatro lados */
+html[data-theme="dark"] .marca-em-superficie.marca-quadrada { padding: 0.25rem; }
+
+/* Impressão de etiquetas: esconde a interface, mostra só a etiqueta */
+.somente-impressao { display: none; }
+@media print {
+  aside, header, nav, .no-print { display: none !important; }
+  main { padding: 0 !important; }
+  body { background: #fff !important; }
+  .print-area { position: fixed; inset: 0; padding: 8mm; }
+
+  /* Cabeçalho que só existe no papel: identifica a entidade e o período */
+  .somente-impressao { display: block !important; }
+
+  /* Relatórios contábeis: preto no branco, sem quebrar linha de tabela ao meio */
+  table { font-size: 10pt; }
+  thead { display: table-header-group; }
+  tr, .quebra-evitar { break-inside: avoid; }
+  a { text-decoration: none; color: inherit; }
+}

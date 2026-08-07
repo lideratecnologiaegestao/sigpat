@@ -1,0 +1,1 @@
+ALTER TABLE "contas_contabeis" ADD COLUMN "indice_id" bigint;

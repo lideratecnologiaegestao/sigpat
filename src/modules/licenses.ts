@@ -1,0 +1,109 @@
+import "server-only";
+import { and, eq, isNull } from "drizzle-orm";
+import { licenses, licenseSeats } from "@/db/schema";
+import { withAudit, type AuditContext } from "@/db/context";
+
+export type LicenseInput = {
+  name: string;
+  productKey?: string | null;
+  seats: number;
+  categoryId?: number | null;
+  manufacturerId?: number | null;
+  supplierId?: number | null;
+  purchaseCost?: number | null;
+  expirationDate?: Date | null;
+  maintained?: boolean;
+  reassignable?: boolean;
+  notes?: string | null;
+};
+
+export async function createLicense(ctx: AuditContext, data: LicenseInput) {
+  const seats = Math.max(1, Math.trunc(data.seats || 1));
+  return withAudit(ctx, async (tx) => {
+    const [lic] = await tx.insert(licenses).values({
+      organizationId: ctx.orgId!,
+      name: data.name,
+      productKey: data.productKey || null,
+      seats,
+      categoryId: data.categoryId ?? null,
+      manufacturerId: data.manufacturerId ?? null,
+      supplierId: data.supplierId ?? null,
+      purchaseCost: data.purchaseCost != null ? String(data.purchaseCost) : null,
+      expirationDate: data.expirationDate ?? null,
+      maintained: data.maintained ?? false,
+      reassignable: data.reassignable ?? true,
+      notes: data.notes || null,
+      createdBy: ctx.userId ?? null,
+      updatedBy: ctx.userId ?? null,
+    }).returning({ id: licenses.id });
+
+    // gera os assentos
+    await tx.insert(licenseSeats).values(
+      Array.from({ length: seats }, () => ({
+        organizationId: ctx.orgId!, licenseId: lic.id, createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+      })),
+    );
+    return lic.id;
+  });
+}
+
+export async function updateLicense(ctx: AuditContext, id: number, data: Omit<LicenseInput, "seats">) {
+  return withAudit(ctx, async (tx) => {
+    await tx.update(licenses).set({
+      name: data.name,
+      productKey: data.productKey || null,
+      categoryId: data.categoryId ?? null,
+      manufacturerId: data.manufacturerId ?? null,
+      supplierId: data.supplierId ?? null,
+      purchaseCost: data.purchaseCost != null ? String(data.purchaseCost) : null,
+      expirationDate: data.expirationDate ?? null,
+      maintained: data.maintained ?? false,
+      reassignable: data.reassignable ?? true,
+      notes: data.notes || null,
+      updatedAt: new Date(),
+      updatedBy: ctx.userId ?? null,
+    }).where(and(eq(licenses.id, id), eq(licenses.organizationId, ctx.orgId!)));
+  });
+}
+
+/** Atribui um assento livre a um usuário ou ativo. */
+export async function assignSeat(
+  ctx: AuditContext,
+  input: { licenseId: number; toType: "user" | "asset"; toId: number; note?: string | null },
+) {
+  return withAudit(ctx, async (tx) => {
+    const [free] = await tx
+      .select({ id: licenseSeats.id })
+      .from(licenseSeats)
+      .where(and(
+        eq(licenseSeats.licenseId, input.licenseId),
+        eq(licenseSeats.organizationId, ctx.orgId!),
+        isNull(licenseSeats.assignedToId),
+        isNull(licenseSeats.deletedAt),
+      ))
+      .limit(1);
+    if (!free) throw new Error("Sem assentos livres nesta licença.");
+
+    await tx.update(licenseSeats)
+      .set({ assignedToType: input.toType, assignedToId: input.toId, note: input.note || null, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
+      .where(eq(licenseSeats.id, free.id));
+    return free.id;
+  });
+}
+
+/** Libera um assento (check-in). */
+export async function freeSeat(ctx: AuditContext, seatId: number) {
+  return withAudit(ctx, async (tx) => {
+    await tx.update(licenseSeats)
+      .set({ assignedToType: null, assignedToId: null, note: null, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
+      .where(and(eq(licenseSeats.id, seatId), eq(licenseSeats.organizationId, ctx.orgId!)));
+  });
+}
+
+export async function softDeleteLicense(ctx: AuditContext, id: number) {
+  return withAudit(ctx, async (tx) => {
+    await tx.update(licenses)
+      .set({ deletedAt: new Date(), deletedBy: ctx.userId ?? null, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
+      .where(and(eq(licenses.id, id), eq(licenses.organizationId, ctx.orgId!)));
+  });
+}

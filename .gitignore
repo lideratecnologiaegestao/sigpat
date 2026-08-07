@@ -1,0 +1,46 @@
+# Dependências
+node_modules
+mcp/**/node_modules
+
+# Build
+.next
+out
+build
+mcp/**/dist
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Segredos — NUNCA versionar.
+# .env carrega DATABASE_URL, AUTH_SECRET, CRON_SECRET e MCP_API_TOKEN.
+# Use .env.example como modelo.
+.env
+.env*.local
+
+# Dados da operação.
+# storage/backups guarda dumps completos do banco: dados pessoais, hashes de
+# senha e a trilha de auditoria inteira. storage/uploads tem fotos de termos,
+# empréstimos e devoluções. Nada disso pertence ao repositório.
+storage/backups
+storage/uploads
+storage/**/*.dump
+storage/**/*.sql
+
+# Registros e rascunhos
+*.log
+_*.mjs
+_*.py
+*-temp.*
+.tmp-*
+
+# Sistema operacional / editores
+.DS_Store
+Thumbs.db
+*.swp
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# Testes
+coverage
+playwright-report
+test-results

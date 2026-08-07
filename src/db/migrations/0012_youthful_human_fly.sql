@@ -1,0 +1,1 @@
+CREATE INDEX "notifications_org_unread_idx" ON "notifications" USING btree ("organization_id","read_at");

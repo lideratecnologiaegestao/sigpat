@@ -1,0 +1,110 @@
+import "server-only";
+import crypto from "node:crypto";
+import { and, eq, gt, isNull } from "drizzle-orm";
+import { db } from "@/db";
+import { captureSessions } from "@/db/schema";
+import { saveUpload } from "@/lib/uploads";
+
+/** Quanto tempo o QR Code continua valendo. */
+export const VALIDADE_MIN = 15;
+
+export type ItemCaptura = { ordem: number; rotulo: string };
+export type FotoCaptura = { ordem: number; rotulo: string; path: string };
+
+export type SessaoCaptura = {
+  token: string;
+  destino: string;
+  rotulo: string | null;
+  photoPath: string | null;
+  itens: ItemCaptura[];
+  fotos: FotoCaptura[];
+};
+
+/**
+ * Abre uma sessão de captura.
+ * Com `itens`, o celular percorre um roteiro — "foto do item 1, do item 2…" —
+ * que é o que permite conferir um kit peça a peça. Sem eles, é uma foto só.
+ */
+export async function abrirCaptura(
+  orgId: number,
+  destino: string,
+  rotulo: string | null,
+  userId: number | null,
+  itens: ItemCaptura[] = [],
+) {
+  const token = crypto.randomBytes(24).toString("base64url");
+  await db.insert(captureSessions).values({
+    token,
+    organizationId: orgId,
+    destino,
+    rotulo,
+    itens: itens.length ? itens : null,
+    fotos: [],
+    expiresAt: new Date(Date.now() + VALIDADE_MIN * 60_000),
+    createdBy: userId, updatedBy: userId,
+  });
+  return token;
+}
+
+export async function lerCaptura(token: string): Promise<SessaoCaptura | null> {
+  const [row] = await db.select({
+    token: captureSessions.token,
+    destino: captureSessions.destino,
+    rotulo: captureSessions.rotulo,
+    photoPath: captureSessions.photoPath,
+    itens: captureSessions.itens,
+    fotos: captureSessions.fotos,
+  })
+    .from(captureSessions)
+    .where(and(
+      eq(captureSessions.token, token),
+      gt(captureSessions.expiresAt, new Date()),
+      isNull(captureSessions.deletedAt),
+    ));
+  if (!row) return null;
+  return {
+    ...row,
+    itens: (row.itens as ItemCaptura[] | null) ?? [],
+    fotos: (row.fotos as FotoCaptura[] | null) ?? [],
+  };
+}
+
+/**
+ * Guarda a foto enviada pelo celular.
+ * Numa sessão com roteiro, cada envio traz a `ordem` do item — assim a foto
+ * chega colada ao item certo, mesmo que o operador pule ou refaça alguma.
+ */
+export async function receberFoto(token: string, arquivo: File, ordem?: number): Promise<{ path: string; faltam: number }> {
+  const sessao = await lerCaptura(token);
+  if (!sessao) throw new Error("Este QR Code expirou. Gere um novo na tela do computador.");
+  if (arquivo.size === 0) throw new Error("Nenhuma imagem foi enviada.");
+  if (arquivo.size > 8 * 1024 * 1024) throw new Error("Imagem acima de 8 MB.");
+  if (!arquivo.type.startsWith("image/")) throw new Error("Envie um arquivo de imagem.");
+
+  const temRoteiro = sessao.itens.length > 0;
+  if (!temRoteiro && sessao.photoPath) throw new Error("Esta sessão já recebeu uma foto.");
+
+  const alvo = temRoteiro
+    ? sessao.itens.find((i) => i.ordem === (ordem ?? -1)) ?? sessao.itens.find((i) => !sessao.fotos.some((f) => f.ordem === i.ordem))
+    : null;
+  if (temRoteiro && !alvo) throw new Error("Todos os itens já foram fotografados.");
+
+  const caminho = await saveUpload(arquivo, sessao.destino, `captura-${alvo?.ordem ?? 0}-${Date.now()}`);
+
+  // refazer a foto de um item substitui a anterior, em vez de acumular
+  const fotos = sessao.fotos.filter((f) => f.ordem !== (alvo?.ordem ?? 0));
+  fotos.push({ ordem: alvo?.ordem ?? 0, rotulo: alvo?.rotulo ?? (sessao.rotulo ?? "Foto"), path: caminho });
+  fotos.sort((a, b) => a.ordem - b.ordem);
+
+  const completo = temRoteiro ? fotos.length >= sessao.itens.length : true;
+  await db.update(captureSessions)
+    .set({
+      fotos,
+      ...(temRoteiro ? {} : { photoPath: caminho }),
+      ...(completo ? { usedAt: new Date() } : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(captureSessions.token, token));
+
+  return { path: caminho, faltam: temRoteiro ? Math.max(0, sessao.itens.length - fotos.length) : 0 };
+}

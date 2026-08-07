@@ -1,0 +1,59 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { getReport } from "@/reports/registry";
+import { Button, Card } from "@/components/ui";
+import { PrintButton } from "@/components/print-button";
+import { ChevronLeft, FileSpreadsheet, FileDown } from "lucide-react";
+
+export default async function RelatorioPage({ params }: { params: Promise<{ key: string }> }) {
+  const { key } = await params;
+  const def = getReport(key);
+  if (!def) notFound();
+  const s = await requireUser();
+  const { columns, rows } = await def.run(s.orgId);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="no-print flex flex-wrap items-center gap-3">
+        <div>
+          <Link href="/relatorios" className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            <ChevronLeft size={14} /> Relatórios
+          </Link>
+          <h1 className="text-xl font-bold">{def.label}</h1>
+          <p className="text-sm text-muted-foreground">{rows.length} linha(s) · {def.description}</p>
+        </div>
+        <div className="ml-auto flex gap-2">
+          <Button asChild variant="outline" size="sm"><a href={`/api/relatorios/${key}?format=csv`}><FileDown size={14} /> CSV</a></Button>
+          <Button asChild variant="outline" size="sm"><a href={`/api/relatorios/${key}?format=xlsx`}><FileSpreadsheet size={14} /> XLSX</a></Button>
+          <PrintButton />
+        </div>
+      </div>
+
+      <div className="print-area">
+        <h2 className="mb-2 hidden text-lg font-bold print:block">{def.label}</h2>
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  {columns.map((c) => <th key={c.key} scope="col" className="px-3 py-2 font-medium">{c.label}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 && (
+                  <tr><td colSpan={columns.length} className="px-3 py-8 text-center text-muted-foreground">Sem dados.</td></tr>
+                )}
+                {rows.map((r, i) => (
+                  <tr key={i} className="border-b last:border-0">
+                    {columns.map((c) => <td key={c.key} className="px-3 py-2">{r[c.key] != null ? String(r[c.key]) : "—"}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}

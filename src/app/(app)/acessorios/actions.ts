@@ -1,0 +1,94 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireUser, auditContextFrom } from "@/lib/auth";
+import { assertCan } from "@/lib/rbac";
+import { tentar } from "@/lib/acao";
+import {
+  createAccessory, updateAccessory, checkoutAccessory, checkinAccessory, softDeleteAccessory,
+} from "@/modules/accessories";
+
+const num = (v: FormDataEntryValue | null) => {
+  const n = Number(v);
+  return v == null || v === "" || Number.isNaN(n) ? null : n;
+};
+
+
+function ler(formData: FormData) {
+  return {
+    name: String(formData.get("name") ?? "").trim(),
+    modelNumber: String(formData.get("modelNumber") ?? "").trim() || null,
+    categoryId: num(formData.get("categoryId")),
+    manufacturerId: num(formData.get("manufacturerId")),
+    supplierId: num(formData.get("supplierId")),
+    locationId: num(formData.get("locationId")),
+    qty: num(formData.get("qty")),
+    minQty: num(formData.get("minQty")),
+    purchaseCost: num(formData.get("purchaseCost")),
+    notes: String(formData.get("notes") ?? "").trim() || null,
+  };
+}
+
+export async function criarAcessorioAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "asset:create");
+  const data = ler(formData);
+  if (!data.name) redirect(`/acessorios?erro=${encodeURIComponent("Informe o nome do acessório.")}`);
+  const ctx = await auditContextFrom(s);
+  const erro = await tentar(() => createAccessory(ctx, data));
+  revalidatePath("/acessorios");
+  redirect(erro ? `/acessorios?erro=${encodeURIComponent(erro)}` : `/acessorios?ok=${encodeURIComponent("Acessório cadastrado.")}`);
+}
+
+export async function atualizarAcessorioAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "asset:update");
+  const id = Number(formData.get("id"));
+  if (!id) return;
+  const ctx = await auditContextFrom(s);
+  const erro = await tentar(() => updateAccessory(ctx, id, ler(formData)));
+  revalidatePath(`/acessorios/${id}`); revalidatePath("/acessorios");
+  redirect(erro ? `/acessorios/${id}?erro=${encodeURIComponent(erro)}` : `/acessorios/${id}?ok=${encodeURIComponent("Alterações salvas.")}`);
+}
+
+export async function entregarAcessorioAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "asset:checkout");
+  const id = Number(formData.get("id"));
+  const alvo = String(formData.get("target") ?? "");
+  const m = alvo.match(/^(person|user|location|department|asset):(\d+)$/);
+  if (!id || !m) redirect(`/acessorios/${id}?erro=${encodeURIComponent("Escolha para quem entregar.")}`);
+
+  const ctx = await auditContextFrom(s);
+  const erro = await tentar(() => checkoutAccessory(ctx, {
+    accessoryId: id,
+    toType: m[1] as "person" | "user" | "location" | "department" | "asset",
+    toId: Number(m[2]),
+    note: String(formData.get("note") ?? "").trim() || null,
+  }));
+  revalidatePath(`/acessorios/${id}`); revalidatePath("/acessorios"); revalidatePath("/auditoria");
+  redirect(erro ? `/acessorios/${id}?erro=${encodeURIComponent(erro)}` : `/acessorios/${id}?ok=${encodeURIComponent("Acessório entregue.")}`);
+}
+
+export async function devolverAcessorioAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "asset:checkin");
+  const checkoutId = Number(formData.get("checkoutId"));
+  const id = Number(formData.get("id"));
+  if (!checkoutId) return;
+  const ctx = await auditContextFrom(s);
+  const erro = await tentar(() => checkinAccessory(ctx, checkoutId));
+  revalidatePath(`/acessorios/${id}`); revalidatePath("/acessorios"); revalidatePath("/auditoria");
+  redirect(erro ? `/acessorios/${id}?erro=${encodeURIComponent(erro)}` : `/acessorios/${id}?ok=${encodeURIComponent("Devolução registrada.")}`);
+}
+
+export async function desativarAcessorioAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "asset:delete");
+  const id = Number(formData.get("id"));
+  if (!id) return;
+  const ctx = await auditContextFrom(s);
+  const erro = await tentar(() => softDeleteAccessory(ctx, id));
+  revalidatePath("/acessorios"); revalidatePath("/lixeira");
+  redirect(erro ? `/acessorios?erro=${encodeURIComponent(erro)}` : `/acessorios?ok=${encodeURIComponent("Acessório desativado.")}`);
+}

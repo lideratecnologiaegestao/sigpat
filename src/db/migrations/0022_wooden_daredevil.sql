@@ -1,0 +1,1 @@
+ALTER TABLE "assets" ALTER COLUMN "asset_tag" DROP NOT NULL;
