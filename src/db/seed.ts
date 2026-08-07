@@ -2,6 +2,7 @@
 process.loadEnvFile(".env");
 
 import { hash } from "@node-rs/argon2";
+import { randomBytes } from "node:crypto";
 
 const { db } = await import("./index");
 const s = await import("./schema");
@@ -22,7 +23,24 @@ async function main() {
     return;
   }
 
-  const adminHash = await hash("Lidera@2026");
+  /*
+   * Senha do administrador inicial.
+   *
+   * Não fica escrita no código: um repositório publicado entregaria a senha de
+   * toda instalação que não a tivesse trocado. Defina SEED_ADMIN_PASSWORD para
+   * escolher a sua; sem isso, o seed gera uma aleatória e a exibe UMA única
+   * vez, no fim — anote antes de fechar o terminal.
+   */
+  const senhaDefinida = process.env.SEED_ADMIN_PASSWORD?.trim();
+  if (senhaDefinida && senhaDefinida.length < 8) {
+    console.error("SEED_ADMIN_PASSWORD precisa ter ao menos 8 caracteres.");
+    process.exit(1);
+  }
+  const senhaAdmin = senhaDefinida || randomBytes(12).toString("base64url");
+  const senhaGerada = !senhaDefinida;
+  const emailAdmin = process.env.SEED_ADMIN_EMAIL?.trim() || "admin@lidera.local";
+
+  const adminHash = await hash(senhaAdmin);
 
   await withAudit({ userId: null, requestId: "seed", ip: "127.0.0.1" }, async (tx) => {
     // Organização
@@ -64,7 +82,7 @@ async function main() {
 
     // Usuário admin
     const [admin] = await tx.insert(s.users).values({
-      organizationId: org.id, name: "Administrador", email: "admin@lidera.local",
+      organizationId: org.id, name: "Administrador", email: emailAdmin,
       username: "admin", passwordHash: adminHash, isSuperAdmin: true, activated: true,
     }).returning();
     await tx.insert(s.userRoles).values({ userId: admin.id, roleId: roleBy["super-admin"].id });
@@ -114,7 +132,15 @@ async function main() {
     console.log(`✓ org #${org.id}, ${perms.length} permissões, ${roles.length} papéis, admin #${admin.id}`);
   });
 
-  console.log("✔ seed concluído. Login: admin@lidera.local / Lidera@2026");
+  console.log("\n✔ seed concluído.");
+  console.log(`  Usuário: ${emailAdmin}`);
+  if (senhaGerada) {
+    console.log(`  Senha:   ${senhaAdmin}`);
+    console.log("\n  ⚠ Senha gerada agora e exibida só desta vez. Anote e troque no primeiro acesso.");
+    console.log("    Para definir a sua, use SEED_ADMIN_PASSWORD antes de rodar o seed.");
+  } else {
+    console.log("  Senha:   a definida em SEED_ADMIN_PASSWORD");
+  }
 }
 
 main().then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });

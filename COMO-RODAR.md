@@ -14,11 +14,24 @@ npm run db:triggers    # auditoria (journal imutável) + guard de soft-delete
 npm run db:seed        # org, papéis, admin e dados de exemplo
 ```
 
+O seed cria o administrador inicial e **imprime a senha uma única vez** ao final —
+anote antes de fechar o terminal. Para escolher a senha em vez de recebê-la
+gerada, defina as variáveis antes de rodar:
+
+```bash
+SEED_ADMIN_EMAIL=voce@suaentidade.org SEED_ADMIN_PASSWORD='sua-senha-forte' npm run db:seed
+```
+
+No PowerShell:
+```powershell
+$env:SEED_ADMIN_EMAIL="voce@suaentidade.org"; $env:SEED_ADMIN_PASSWORD="sua-senha-forte"; npm run db:seed
+```
+
 ## Rodar
 ```bash
 npm run dev            # http://localhost:3000
 ```
-Login: **admin@lidera.local** / **Lidera@2026**
+Entre com o usuário e a senha que o seed mostrou.
 
 ## Scripts
 | Comando | O que faz |
