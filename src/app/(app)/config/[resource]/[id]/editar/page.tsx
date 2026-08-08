@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getResource } from "@/config/registry";
 import { getRow, refOptionsFor } from "@/config/crud";
+import { opcoesDeVarios } from "@/modules/tipos";
 import { ResourceForm } from "@/components/resource-form";
 import { updateRowAction } from "../../../actions";
 import { ChevronLeft } from "lucide-react";
@@ -14,7 +15,12 @@ export default async function EditarResourcePage({ params }: { params: Promise<{
   const s = await requireUser();
   const row = await getRow(def, s.orgId, Number(id));
   if (!row) notFound();
-  const refs = await refOptionsFor(def, s.orgId);
+  // domínios usados pelos campos deste recurso
+  const dominios = def.fields.map((f) => f.dominio).filter((d): d is string => Boolean(d));
+  const [refs, tipos] = await Promise.all([
+    refOptionsFor(def, s.orgId),
+    dominios.length ? opcoesDeVarios(s.orgId, dominios) : Promise.resolve({}),
+  ]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -24,7 +30,7 @@ export default async function EditarResourcePage({ params }: { params: Promise<{
         </Link>
         <h1 className="text-xl font-bold">Editar — {def.labelSingular}</h1>
       </div>
-      <ResourceForm def={def} action={updateRowAction} row={row} refs={refs} submitLabel="Salvar alterações" />
+      <ResourceForm def={def} tipos={tipos} action={updateRowAction} row={row} refs={refs} submitLabel="Salvar alterações" />
     </div>
   );
 }

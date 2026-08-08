@@ -11,6 +11,11 @@ export type FieldDef = {
   type: FieldType;
   required?: boolean;
   options?: { value: string; label: string }[]; // enum
+  /**
+   * Domínio do cadastro de tipos. Quando presente, as opções são buscadas
+   * no banco em vez de virem daqui — é o que deixa a lista editável.
+   */
+  dominio?: string;
   ref?: string;                                  // chave do recurso referenciado
   placeholder?: string;
   hint?: string;
@@ -29,10 +34,18 @@ export type ResourceDef = {
   fields: FieldDef[];
 };
 
-const LOCATION_TYPES = ["branch", "building", "floor", "room", "shelf", "warehouse", "vehicle", "external"];
-const CATEGORY_KINDS = ["asset", "consumable", "accessory", "component", "vehicle", "real_estate", "license"];
-const STATUS_TYPES = ["deployable", "pending", "archived", "undeployable"];
-const opt = (arr: string[]) => arr.map((v) => ({ value: v, label: v }));
+// Estes dois o programa consulta para decidir: a espécie da categoria diz a
+// que cadastro ela serve, e o tipo do rótulo diz se o bem pode ser entregue.
+// Ficam fixos, mas com nome legível.
+const CATEGORY_KINDS: [string, string][] = [
+  ["asset", "Bem móvel"], ["consumable", "Consumível"], ["accessory", "Acessório"],
+  ["component", "Componente"], ["vehicle", "Veículo"], ["real_estate", "Imóvel"], ["license", "Licença"],
+];
+const STATUS_TYPES: [string, string][] = [
+  ["deployable", "Disponível para entrega"], ["pending", "Pendente"],
+  ["archived", "Arquivado"], ["undeployable", "Indisponível"],
+];
+const opt = (arr: [string, string][]) => arr.map(([value, label]) => ({ value, label }));
 
 export const RESOURCES: Record<string, ResourceDef> = {
   locais: {
@@ -41,7 +54,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
     listColumns: [{ key: "name", label: "Nome" }, { key: "type", label: "Tipo" }, { key: "code", label: "Código" }],
     fields: [
       { name: "name", label: "Nome", type: "text", required: true },
-      { name: "type", label: "Tipo", type: "enum", options: opt(LOCATION_TYPES), default: "room" },
+      { name: "type", label: "Tipo", type: "enum", dominio: "location_type", default: "room" },
       { name: "code", label: "Código", type: "text" },
       { name: "parentId", label: "Local pai", type: "ref", ref: "locais" },
       { name: "address", label: "Endereço", type: "textarea" },
@@ -124,7 +137,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
     fields: [
       { name: "name", label: "Nome", type: "text", required: true },
       { name: "months", label: "Meses de vida útil", type: "number", default: "12" },
-      { name: "method", label: "Método", type: "enum", options: opt(["straight", "declining"]), default: "straight" },
+      { name: "method", label: "Método", type: "enum", options: opt([["straight", "Linear"], ["declining", "Saldo decrescente"]]), default: "straight" },
       { name: "residualPercent", label: "Valor residual (%)", type: "number", default: "0" },
     ],
   },
@@ -134,7 +147,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
     listColumns: [{ key: "name", label: "Nome" }, { key: "type", label: "Tipo" }],
     fields: [
       { name: "name", label: "Nome", type: "text", required: true },
-      { name: "type", label: "Tipo", type: "enum", options: opt(["text", "number", "date", "list", "checkbox"]), default: "text" },
+      { name: "type", label: "Tipo", type: "enum", options: opt([["text", "Texto"], ["number", "Número"], ["date", "Data"], ["list", "Lista"], ["checkbox", "Sim/não"]]), default: "text" },
       { name: "options", label: "Opções (para lista)", type: "text", hint: "Separe por vírgula: A, B, C" },
       { name: "required", label: "Obrigatório", type: "checkbox" },
       { name: "showInList", label: "Mostrar na listagem", type: "checkbox" },

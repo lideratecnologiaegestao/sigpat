@@ -7,13 +7,15 @@ type Row = Record<string, unknown>;
 type Refs = Record<string, { id: number; name: string }[]>;
 
 export function ResourceForm({
-  def, action, row, refs, submitLabel,
+  def, action, row, refs, submitLabel, tipos = {},
 }: {
   def: ResourceDef;
   action: (formData: FormData) => void;
   row?: Row | null;
   refs: Refs;
   submitLabel: string;
+  /** Opções vindas do cadastro de tipos, por domínio. */
+  tipos?: Record<string, { codigo: string; rotulo: string }[]>;
 }) {
   const val = (name: string) => {
     const v = row?.[name];
@@ -39,7 +41,10 @@ export function ResourceForm({
           } else if (f.type === "enum") {
             control = (
               <Select id={f.name} name={f.name} defaultValue={val(f.name) || f.default || ""}>
-                {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {(f.dominio
+                  ? (tipos[f.dominio] ?? []).map((t) => ({ value: t.codigo, label: t.rotulo }))
+                  : f.options ?? []
+                ).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
             );
           } else if (f.type === "ref") {

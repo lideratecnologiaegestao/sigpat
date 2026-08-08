@@ -183,6 +183,13 @@
       "when": 1786223488069,
       "tag": "0025_frota-uso-veiculo",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1786227407716,
+      "tag": "0026_tipos-dinamicos",
+      "breakpoints": true
     }
   ]
 }

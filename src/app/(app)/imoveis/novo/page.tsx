@@ -3,11 +3,16 @@ import { requireUser } from "@/lib/auth";
 import { arvoreDeCategorias } from "@/modules/catalogo";
 import { getOrgSettings } from "@/modules/org-settings";
 import { RealEstateForm } from "@/components/real-estate-form";
+import { opcoesDeVarios, rotulosDeVarios } from "@/modules/tipos";
 import { createRealEstateAction } from "../actions";
 import { ChevronLeft } from "lucide-react";
 
 export default async function NovoImovelPage() {
   const s = await requireUser();
+  const DOMINIOS = ["real_estate_kind", "occupancy_type"];
+  const [tipos, rotulos] = await Promise.all([
+    opcoesDeVarios(s.orgId, DOMINIOS), rotulosDeVarios(s.orgId, DOMINIOS),
+  ]);
   const categorias = await arvoreDeCategorias(s.orgId, "real_estate");
   const settings = await getOrgSettings(s.orgId);
   return (
@@ -18,7 +23,7 @@ export default async function NovoImovelPage() {
         </Link>
         <h1 className="text-xl font-bold">Novo imóvel</h1>
       </div>
-      <RealEstateForm categorias={categorias} action={createRealEstateAction} submitLabel="Criar imóvel" showValues={settings.showValues} />
+      <RealEstateForm tipos={tipos} rotulos={rotulos} categorias={categorias} action={createRealEstateAction} submitLabel="Criar imóvel" showValues={settings.showValues} />
     </div>
   );
 }

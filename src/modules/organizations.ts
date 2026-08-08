@@ -6,6 +6,7 @@ import { withAudit, type AuditContext } from "@/db/context";
 import { slugify } from "@/lib/utils";
 import { DEFAULT_TERM } from "@/lib/term";
 import { semearPlanoDeContas } from "@/db/seed-plano";
+import { semearTipos } from "@/db/seed-tipos";
 
 const SYSTEM_ROLES = [
   { name: "Super-Admin", slug: "super-admin" },
@@ -59,6 +60,10 @@ export async function createOrganization(
     // contabilidade desligada — nada é exibido até o interruptor ser ligado,
     // e assim ninguém precisa remontar o plano depois.
     await semearPlanoDeContas(tx, orgId, ctx.userId ?? null, natureza);
+
+    // Listas de classificação, já com as sugestões do tipo de organização:
+    // uma igreja nasce com pastor e diácono, uma escola com professor.
+    await semearTipos(tx, orgId, ctx.userId ?? null, data.type ?? "company");
 
     // Termo padrão (provisionamento automático)
     await tx.insert(termTemplates).values({

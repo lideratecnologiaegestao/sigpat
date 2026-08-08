@@ -8,8 +8,9 @@ import { getOrgSettings } from "@/modules/org-settings";
 import {
   viagemAberta, historicoViagens, consumoDoVeiculo, pneusDoVeiculo, segurosDoVeiculo,
   pecasDoVeiculo, multasDoVeiculo, documentosDoVeiculo, custoTotalDoVeiculo,
-  SITUACOES, TIPOS_PECA, POSICOES_PNEU,
+  POSICOES_PNEU,
 } from "@/modules/frota";
+import { opcoesDe, opcoesDeVarios, rotulosDeVarios } from "@/modules/tipos";
 import { Alert, Badge, Button, Card, StatCard } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { formatDateTime } from "@/lib/utils";
@@ -22,9 +23,6 @@ import {
   ShieldCheck, Wrench, FileText, TriangleAlert, LogOut, LogIn,
 } from "lucide-react";
 
-const CAT: Record<string, string> = { car: "Carro", van: "Van", bus: "Ônibus", truck: "Caminhão", motorcycle: "Moto", other: "Outro" };
-const FUEL: Record<string, string> = { flex: "Flex", gasoline: "Gasolina", ethanol: "Etanol", diesel: "Diesel", electric: "Elétrico", gnv: "GNV" };
-const NIVEL: Record<string, string> = { vazio: "Vazio", "1_4": "1/4", "1_2": "1/2", "3_4": "3/4", cheio: "Cheio" };
 const BRL = (v: number | string | null) => v == null ? "—" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v));
 const KM = (v: number | null) => v == null ? "—" : `${v.toLocaleString("pt-BR")} km`;
 
@@ -76,8 +74,18 @@ export default async function VeiculoFichaPage({
         .orderBy(desc(maintenances.startDate)).limit(20),
     ]);
 
+  // as listas de classificação vêm do cadastro de tipos
+  const DOMINIOS = ["vehicle_category", "fuel_type", "nivel_tanque", "veiculo_situacao", "vehicle_part_type"];
+  const [rot, TIPOS_PECA, TIPOS_DOC, SIT] = await Promise.all([
+    rotulosDeVarios(s.orgId, DOMINIOS),
+    opcoesDe(s.orgId, "vehicle_part_type"),
+    opcoesDe(s.orgId, "vehicle_doc_type"),
+    opcoesDe(s.orgId, "veiculo_situacao"),
+  ]);
+  const CAT = rot.vehicle_category, FUEL = rot.fuel_type, NIVEL = rot.nivel_tanque;
+
   const driverName = drivers.find((d) => d.id === v.driverId)?.name;
-  const situacao = SITUACOES.find((x) => x.valor === v.situacao) ?? SITUACOES[0];
+  const situacao = SIT.find((x) => x.codigo === v.situacao);
   const mostrar = settings.showValues;
   const nome = [v.brand, v.model].filter(Boolean).join(" ") || "Veículo";
   const pneusAtivos = pneus.filter((p) => p.status !== "descartado");
@@ -94,7 +102,7 @@ export default async function VeiculoFichaPage({
           <h1 className="text-xl font-bold">{nome}</h1>
           <span className="font-mono text-sm text-muted-foreground">{v.plate}</span>
           {v.assetTag && <Badge color="#0d9488">{v.assetTag}</Badge>}
-          <Badge color={situacao.cor}>{situacao.rotulo}</Badge>
+          <Badge color={situacao?.cor ?? "#6b7280"}>{situacao?.rotulo ?? v.situacao}</Badge>
           {driverName && <Badge color="#2563eb">Resp.: {driverName}</Badge>}
           <div className="ml-auto flex flex-wrap gap-2">
             {aberta
@@ -148,7 +156,7 @@ export default async function VeiculoFichaPage({
               <h2 className="mb-3 text-sm font-semibold">Detalhes</h2>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
                 {[
-                  ["Patrimônio", v.assetTag], ["Categoria", CAT[v.category ?? "car"]], ["Combustível", FUEL[v.fuel ?? "flex"]],
+                  ["Patrimônio", v.assetTag], ["Categoria", CAT[v.category ?? ""] ?? v.category], ["Combustível", FUEL[v.fuel ?? ""] ?? v.fuel],
                   ["Cor", v.color], ["Ano", v.yearManufacture ? `${v.yearManufacture}/${v.yearModel ?? ""}` : null],
                   ["RENAVAM", v.renavam], ["Chassi", v.chassi],
                   ["CNH exigida", v.cnhCategoriaExigida],
@@ -302,7 +310,7 @@ export default async function VeiculoFichaPage({
                         {[t.origem, t.destinoReal ?? t.destino].filter(Boolean).join(" → ") || "—"}
                         {t.nivelTanqueSaida && (
                           <span className="mt-0.5 block text-muted-foreground">
-                            tanque {NIVEL[t.nivelTanqueSaida]}{t.nivelTanqueRetorno ? ` → ${NIVEL[t.nivelTanqueRetorno]}` : ""}
+                            tanque {NIVEL[t.nivelTanqueSaida] ?? t.nivelTanqueSaida}{t.nivelTanqueRetorno ? ` → ${NIVEL[t.nivelTanqueRetorno] ?? t.nivelTanqueRetorno}` : ""}
                           </span>
                         )}
                       </td>
@@ -411,7 +419,7 @@ export default async function VeiculoFichaPage({
               <input type="hidden" name="vehicleId" value={vid} />
               <Field label="Tipo" htmlFor="tipo">
                 <Select id="tipo" name="tipo" defaultValue="peca">
-                  {TIPOS_PECA.map((t) => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
+                  {TIPOS_PECA.map((t) => <option key={t.codigo} value={t.codigo}>{t.rotulo}</option>)}
                 </Select>
               </Field>
               <Field label="Descrição" htmlFor="descricao" required>
@@ -470,7 +478,7 @@ export default async function VeiculoFichaPage({
                         <td className="px-3 py-2">
                           <span className="font-medium">{p.descricao}</span>
                           <span className="mt-0.5 block text-xs text-muted-foreground">
-                            {TIPOS_PECA.find((t) => t.valor === p.tipo)?.rotulo}
+                            {TIPOS_PECA.find((t) => t.codigo === p.tipo)?.rotulo ?? p.tipo}
                             {p.marca && ` · ${p.marca}`}
                             {Number(p.quantidade) !== 1 && ` · ${Number(p.quantidade)} ${p.unidade}`}
                           </span>
@@ -719,10 +727,9 @@ export default async function VeiculoFichaPage({
             <form action={registrarDocumentoAction} className="flex flex-col gap-2">
               <input type="hidden" name="vehicleId" value={vid} />
               <Field label="Tipo" htmlFor="tipo" required hint="CRLV, IPVA, licenciamento, tacógrafo, ANTT…">
-                <Input id="tipo" name="tipo" required list="tiposDoc" />
-                <datalist id="tiposDoc">
-                  {["CRLV", "IPVA", "Licenciamento", "Tacógrafo", "ANTT", "Vistoria", "DPVAT"].map((t) => <option key={t} value={t} />)}
-                </datalist>
+                <Select id="tipo" name="tipo" required defaultValue={TIPOS_DOC.find((t) => t.padrao)?.codigo ?? ""}>
+                  {TIPOS_DOC.map((t) => <option key={t.codigo} value={t.codigo}>{t.rotulo}</option>)}
+                </Select>
               </Field>
               <Field label="Número" htmlFor="numero"><Input id="numero" name="numero" /></Field>
               <div className="grid grid-cols-2 gap-2">

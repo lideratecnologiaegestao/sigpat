@@ -18,7 +18,7 @@ export const maintenances = pgTable("maintenances", {
   organizationId: orgId().references(() => organizations.id),
   itemType: varchar("item_type", { length: 32 }).notNull().default("asset"),
   itemId: bigint("item_id", { mode: "number" }).notNull(),
-  maintenanceType: maintenanceTypeEnum("maintenance_type").notNull().default("repair"),
+  maintenanceType: varchar("maintenance_type", { length: 64 }).notNull().default("repair"),
   title: varchar("title", { length: 255 }).notNull(),
   supplierId: bigint("supplier_id", { mode: "number" }).references(() => suppliers.id),
   cost: numeric("cost", { precision: 15, scale: 2 }),

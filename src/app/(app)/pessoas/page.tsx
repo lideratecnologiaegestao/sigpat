@@ -6,9 +6,9 @@ import { requireUser } from "@/lib/auth";
 import { Badge, Button, Card } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
+import { rotulosDe } from "@/modules/tipos";
 import { Users, Plus } from "lucide-react";
 
-const TYPE: Record<string, string> = { member: "Membro", student: "Aluno", employee: "Funcionário", third_party: "Terceiro", other: "Outro" };
 
 export default async function PessoasPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const { page: pageParam } = await searchParams;
@@ -28,6 +28,10 @@ export default async function PessoasPage({ searchParams }: { searchParams: Prom
       .limit(PAGE_SIZE).offset(offsetFor(page)),
     db.select({ total: sql<number>`count(*)::int` }).from(people).where(escopo),
   ]);
+
+  // rótulos vêm do cadastro de tipos; inclui os desativados, para quem já
+  // foi gravado continuar aparecendo com o nome certo
+  const TYPE = await rotulosDe(s.orgId, "person_type");
 
   return (
     <div className="flex flex-col gap-4">
@@ -60,7 +64,7 @@ export default async function PessoasPage({ searchParams }: { searchParams: Prom
               {rows.map((p) => (
                 <tr key={p.id} className="border-b last:border-0 hover:bg-muted/40">
                   <td className="px-3 py-2 font-medium"><Link href={`/pessoas/${p.id}`} className="hover:underline">{p.name}</Link></td>
-                  <td className="px-3 py-2 text-muted-foreground">{TYPE[p.type]}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{TYPE[p.type] ?? p.type}</td>
                   <td className="px-3 py-2 text-muted-foreground">{p.document ?? "—"}</td>
                   <td className="px-3 py-2 text-muted-foreground">{p.dept ?? "—"}</td>
                   <td className="px-3 py-2 text-right">

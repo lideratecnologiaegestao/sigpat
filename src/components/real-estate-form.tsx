@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { Button, Card } from "@/components/ui";
 import { CategoryPicker, type CategoriaOpt } from "@/components/category-picker";
+import { TipoSelect } from "@/components/tipo-select";
+import type { Tipo } from "@/modules/tipos";
 
 export type RealEstateFormData = {
   id?: number; name?: string | null; kind?: string | null; registrationNumber?: string | null; address?: string | null;
@@ -11,22 +13,30 @@ export type RealEstateFormData = {
 notes?: string | null;
 };
 
-const KIND = [["building", "Edificação"], ["land", "Terreno"], ["room", "Sala"], ["other", "Outro"]];
-const OCC = [["own", "Próprio"], ["rented", "Alugado"], ["lent", "Cedido"]];
 
-export function RealEstateForm({ action, item, submitLabel, showValues = true , categorias = [] }: { action: (fd: FormData) => void; item?: RealEstateFormData; submitLabel: string; showValues?: boolean ; categorias?: CategoriaOpt[] }) {
+export function RealEstateForm({
+  action, item, submitLabel, showValues = true, categorias = [], tipos = {}, rotulos = {},
+}: {
+  action: (fd: FormData) => void; item?: RealEstateFormData; submitLabel: string;
+  showValues?: boolean; categorias?: CategoriaOpt[];
+  /** Listas do cadastro de tipos, por domínio. */
+  tipos?: Record<string, Tipo[]>;
+  rotulos?: Record<string, Record<string, string>>;
+}) {
   const d = (v: unknown) => (v != null ? String(v) : "");
   return (
     <Card className="max-w-3xl p-5">
       <form action={action} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {item?.id && <input type="hidden" name="id" value={item.id} />}
         <div className="sm:col-span-2"><Field label="Nome" htmlFor="name" required><Input id="name" name="name" required defaultValue={item?.name ?? ""} placeholder="Ex.: Sede administrativa" /></Field></div>
-        <Field label="Tipo" htmlFor="kind"><Select id="kind" name="kind" defaultValue={item?.kind ?? "building"}>{KIND.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
+        <TipoSelect name="kind" label="Tipo" opcoes={tipos.real_estate_kind ?? []}
+          valor={item?.kind} rotulos={rotulos.real_estate_kind} semRotulo />
 
         <CategoryPicker categorias={categorias} categoryId={item?.categoryId} subcategoryId={item?.subcategoryId} />
         <Field label="Matrícula" htmlFor="registrationNumber"><Input id="registrationNumber" name="registrationNumber" defaultValue={item?.registrationNumber ?? ""} /></Field>
         <Field label="Inscrição IPTU" htmlFor="iptuRegistration"><Input id="iptuRegistration" name="iptuRegistration" defaultValue={item?.iptuRegistration ?? ""} /></Field>
-        <Field label="Ocupação" htmlFor="occupancy"><Select id="occupancy" name="occupancy" defaultValue={item?.occupancy ?? "own"}>{OCC.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
+        <TipoSelect name="occupancy" label="Ocupação" opcoes={tipos.occupancy_type ?? []}
+          valor={item?.occupancy} rotulos={rotulos.occupancy_type} semRotulo />
 
         <div className="sm:col-span-3"><Field label="Endereço" htmlFor="address"><Input id="address" name="address" defaultValue={item?.address ?? ""} /></Field></div>
 

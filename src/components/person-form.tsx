@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { Button, Card } from "@/components/ui";
+import { TipoSelect } from "@/components/tipo-select";
+import type { Tipo } from "@/modules/tipos";
 
 type Opt = { id: number; name: string };
 export type PersonFormData = {
@@ -9,12 +11,11 @@ export type PersonFormData = {
   cnh?: string | null; cnhCategoria?: string | null; cnhValidade?: Date | string | null;
 };
 
-export const PERSON_TYPES = [
-  ["member", "Membro"], ["student", "Aluno"], ["employee", "Funcionário"], ["third_party", "Terceiro"], ["other", "Outro"],
-];
-
-export function PersonForm({ action, person, departments, submitLabel }: {
+export function PersonForm({ action, person, departments, submitLabel, tiposPessoa = [], rotulosPessoa }: {
   action: (fd: FormData) => void; person?: PersonFormData; departments: Opt[]; submitLabel: string;
+  /** Vem do cadastro de tipos (domínio person_type). */
+  tiposPessoa?: Tipo[];
+  rotulosPessoa?: Record<string, string>;
 }) {
   const d = (v: unknown) => (v != null ? String(v) : "");
   return (
@@ -22,7 +23,8 @@ export function PersonForm({ action, person, departments, submitLabel }: {
       <form action={action} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {person?.id && <input type="hidden" name="id" value={person.id} />}
         <div className="sm:col-span-2"><Field label="Nome" htmlFor="name" required><Input id="name" name="name" required defaultValue={person?.name ?? ""} /></Field></div>
-        <Field label="Tipo" htmlFor="type"><Select id="type" name="type" defaultValue={person?.type ?? "member"}>{PERSON_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
+        <TipoSelect name="type" label="Tipo" opcoes={tiposPessoa} valor={person?.type}
+          rotulos={rotulosPessoa} required semRotulo />
 
         <Field label="CPF" htmlFor="document"><Input id="document" name="document" defaultValue={person?.document ?? ""} /></Field>
         <Field label="RG" htmlFor="rg"><Input id="rg" name="rg" defaultValue={person?.rg ?? ""} /></Field>

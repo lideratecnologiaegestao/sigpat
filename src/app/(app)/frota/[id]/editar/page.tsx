@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { arvoreDeCategorias } from "@/modules/catalogo";
 import { assetFormOptions } from "@/modules/lookups";
 import { getOrgSettings } from "@/modules/org-settings";
+import { opcoesDeVarios, rotulosDeVarios } from "@/modules/tipos";
 import { Alert } from "@/components/ui";
 import { VehicleForm } from "@/components/vehicle-form";
 import { updateVehicleAction } from "../../actions";
@@ -17,10 +18,13 @@ export default async function EditarVeiculoPage({
 }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string }> }) {
   const { id } = await params;
   const s = await requireUser();
-  const [categorias, opts, settings, sp] = await Promise.all([
+  const DOMINIOS = ["vehicle_category", "fuel_type", "origem_bem", "veiculo_situacao", "vehicle_part_type", "vehicle_doc_type", "nivel_tanque"];
+  const [categorias, opts, settings, tipos, rotulos, sp] = await Promise.all([
     arvoreDeCategorias(s.orgId, "vehicle"),
     assetFormOptions(s.orgId),
     getOrgSettings(s.orgId),
+    opcoesDeVarios(s.orgId, DOMINIOS),
+    rotulosDeVarios(s.orgId, DOMINIOS),
     searchParams,
   ]);
   const [v] = await db.select().from(vehicles)
@@ -38,7 +42,8 @@ export default async function EditarVeiculoPage({
       {sp.erro && <Alert>{sp.erro}</Alert>}
       <VehicleForm categorias={categorias} contas={opts.contas} action={updateVehicleAction}
         vehicle={v} submitLabel="Salvar alterações"
-        showValues={settings.showValues} contabil={settings.contabilAtivo} />
+        showValues={settings.showValues} contabil={settings.contabilAtivo}
+        tipos={tipos} rotulos={rotulos} />
     </div>
   );
 }

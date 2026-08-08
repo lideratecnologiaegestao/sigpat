@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getResource } from "@/config/registry";
 import { refOptionsFor } from "@/config/crud";
+import { opcoesDeVarios } from "@/modules/tipos";
 import { ResourceForm } from "@/components/resource-form";
 import { createRowAction } from "../../actions";
 import { ChevronLeft } from "lucide-react";
@@ -12,7 +13,12 @@ export default async function NovoResourcePage({ params }: { params: Promise<{ r
   const def = getResource(resource);
   if (!def) notFound();
   const s = await requireUser();
-  const refs = await refOptionsFor(def, s.orgId);
+  // domínios usados pelos campos deste recurso
+  const dominios = def.fields.map((f) => f.dominio).filter((d): d is string => Boolean(d));
+  const [refs, tipos] = await Promise.all([
+    refOptionsFor(def, s.orgId),
+    dominios.length ? opcoesDeVarios(s.orgId, dominios) : Promise.resolve({}),
+  ]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -22,7 +28,7 @@ export default async function NovoResourcePage({ params }: { params: Promise<{ r
         </Link>
         <h1 className="text-xl font-bold">Novo — {def.labelSingular}</h1>
       </div>
-      <ResourceForm def={def} action={createRowAction} refs={refs} submitLabel="Criar" />
+      <ResourceForm def={def} tipos={tipos} action={createRowAction} refs={refs} submitLabel="Criar" />
     </div>
   );
 }

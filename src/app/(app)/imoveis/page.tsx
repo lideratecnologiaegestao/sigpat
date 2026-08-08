@@ -3,20 +3,22 @@ import { and, eq, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { realEstate } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { opcoesDe, rotulosDe } from "@/modules/tipos";
 import { getOrgSettings } from "@/modules/org-settings";
 import { Badge, Button, Card } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
 import { Building2, Plus } from "lucide-react";
 
-const KIND: Record<string, string> = { building: "Edificação", land: "Terreno", room: "Sala", other: "Outro" };
-const OCC: Record<string, { label: string; color: string }> = {
-  own: { label: "Próprio", color: "#16a34a" }, rented: { label: "Alugado", color: "#d97706" }, lent: { label: "Cedido", color: "#2563eb" },
-};
 
 export default async function ImoveisPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const { page: pageParam } = await searchParams;
   const s = await requireUser();
+  // rótulos e cores das listas do cadastro de tipos
+  const [KIND, OCC] = await Promise.all([
+    rotulosDe(s.orgId, "real_estate_kind"),
+    opcoesDe(s.orgId, "occupancy_type"),
+  ]);
   const page = pageFrom(pageParam);
   const settings = await getOrgSettings(s.orgId);
   const escopo = and(eq(realEstate.organizationId, s.orgId), isNull(realEstate.deletedAt));
@@ -62,15 +64,15 @@ export default async function ImoveisPage({ searchParams }: { searchParams: Prom
                 </td></tr>
               )}
               {rows.map((r) => {
-                const occ = OCC[r.occupancy ?? "own"];
+                const occ = OCC.find((o) => o.codigo === r.occupancy);
                 return (
                   <tr key={r.id} className="border-b last:border-0 hover:bg-muted/40">
                     <td className="px-3 py-2 font-medium"><Link href={`/imoveis/${r.id}`} className="hover:underline">{r.name}</Link></td>
-                    <td className="px-3 py-2 text-muted-foreground">{KIND[r.kind]}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{KIND[r.kind] ?? r.kind}</td>
                     <td className="px-3 py-2 text-muted-foreground">{r.reg ?? "—"}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{r.area ?? "—"}</td>
                     {settings.showValues && <td className="px-3 py-2 text-right tabular-nums">{r.venal ? `R$ ${r.venal}` : "—"}</td>}
-                    <td className="px-3 py-2"><Badge color={occ.color}>{occ.label}</Badge></td>
+                    <td className="px-3 py-2"><Badge color={occ?.cor ?? "#6b7280"}>{occ?.rotulo ?? r.occupancy}</Badge></td>
                   </tr>
                 );
               })}

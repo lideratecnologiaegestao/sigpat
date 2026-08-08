@@ -14,7 +14,7 @@ export const people = pgTable("people", {
   id: pk(),
   organizationId: orgId().references(() => organizations.id),
   name: varchar("name", { length: 255 }).notNull(),
-  type: personTypeEnum("type").notNull().default("member"),
+  type: varchar("type", { length: 64 }).notNull().default("member"),
   document: varchar("document", { length: 32 }),   // CPF
   rg: varchar("rg", { length: 32 }),
   email: varchar("email", { length: 255 }),

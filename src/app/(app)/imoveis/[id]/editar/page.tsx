@@ -7,12 +7,17 @@ import { requireUser } from "@/lib/auth";
 import { arvoreDeCategorias } from "@/modules/catalogo";
 import { getOrgSettings } from "@/modules/org-settings";
 import { RealEstateForm } from "@/components/real-estate-form";
+import { opcoesDeVarios, rotulosDeVarios } from "@/modules/tipos";
 import { updateRealEstateAction } from "../../actions";
 import { ChevronLeft } from "lucide-react";
 
 export default async function EditarImovelPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const s = await requireUser();
+  const DOMINIOS = ["real_estate_kind", "occupancy_type"];
+  const [tipos, rotulos] = await Promise.all([
+    opcoesDeVarios(s.orgId, DOMINIOS), rotulosDeVarios(s.orgId, DOMINIOS),
+  ]);
   const categorias = await arvoreDeCategorias(s.orgId, "real_estate");
   const [r] = await db.select().from(realEstate).where(and(eq(realEstate.id, Number(id)), eq(realEstate.organizationId, s.orgId)));
   if (!r) notFound();
@@ -25,7 +30,7 @@ export default async function EditarImovelPage({ params }: { params: Promise<{ i
         </Link>
         <h1 className="text-xl font-bold">Editar imóvel</h1>
       </div>
-      <RealEstateForm categorias={categorias} action={updateRealEstateAction} item={r} submitLabel="Salvar alterações" showValues={settings.showValues} />
+      <RealEstateForm tipos={tipos} rotulos={rotulos} categorias={categorias} action={updateRealEstateAction} item={r} submitLabel="Salvar alterações" showValues={settings.showValues} />
     </div>
   );
 }

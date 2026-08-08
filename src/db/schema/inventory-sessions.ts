@@ -30,7 +30,7 @@ export const inventoryCounts = pgTable("inventory_counts", {
   itemId: bigint("item_id", { mode: "number" }).notNull(),
   expectedLocationId: bigint("expected_location_id", { mode: "number" }),
   status: invCountStatusEnum("status").notNull().default("missing"),
-  condition: invConditionEnum("condition"),
+  condition: varchar("condition", { length: 64 }),
   conditionNote: text("condition_note"),
   photoUrl: text("photo_url"),
   geoLat: varchar("geo_lat", { length: 32 }),

@@ -7,10 +7,10 @@ import { Alert, Badge, Button, Card, StatCard } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
 import { formatDateTime } from "@/lib/utils";
-import { resumoFrota, viagensAbertas, trocasPendentes, SITUACOES } from "@/modules/frota";
+import { resumoFrota, viagensAbertas, trocasPendentes } from "@/modules/frota";
+import { opcoesDe, rotulosDe } from "@/modules/tipos";
 import { Car, Plus, AlertTriangle, LogOut, LogIn, Users, Wrench } from "lucide-react";
 
-const CAT: Record<string, string> = { car: "Carro", van: "Van", bus: "Ônibus", truck: "Caminhão", motorcycle: "Moto", other: "Outro" };
 
 export default async function FrotaPage({
   searchParams,
@@ -35,6 +35,13 @@ export default async function FrotaPage({
     resumoFrota(s.orgId),
     viagensAbertas(s.orgId),
     trocasPendentes(s.orgId),
+  ]);
+
+  // rótulos do cadastro de tipos; o fallback mostra o próprio código quando
+  // alguém apagou a linha da lista, em vez de deixar a célula vazia
+  const [CAT, SIT] = await Promise.all([
+    rotulosDe(s.orgId, "vehicle_category"),
+    opcoesDe(s.orgId, "veiculo_situacao"),
   ]);
 
   const now = Date.now(), soon = now + 30 * 864e5;
@@ -140,7 +147,7 @@ export default async function FrotaPage({
               {rows.map((r) => {
                 const crlv = r.crlv ? new Date(r.crlv).getTime() : null;
                 const seg = r.seguro ? new Date(r.seguro).getTime() : null;
-                const sit = SITUACOES.find((x) => x.valor === r.situacao) ?? SITUACOES[0];
+                const sit = SIT.find((x) => x.codigo === r.situacao);
                 const validade = (t: number | null) =>
                   t == null ? <span className="text-muted-foreground">—</span>
                     : t < now ? <Badge color="#dc2626"><AlertTriangle size={12} /> Vencido</Badge>
@@ -153,8 +160,8 @@ export default async function FrotaPage({
                     </td>
                     <td className="px-3 py-2">{r.tag ? <Badge color="#0d9488">{r.tag}</Badge> : <span className="text-xs text-muted-foreground">—</span>}</td>
                     <td className="px-3 py-2">{[r.brand, r.model].filter(Boolean).join(" ") || "—"}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{CAT[r.category ?? "car"]}</td>
-                    <td className="px-3 py-2"><Badge color={sit.cor}>{sit.rotulo}</Badge></td>
+                    <td className="px-3 py-2 text-muted-foreground">{CAT[r.category ?? ""] ?? r.category ?? "—"}</td>
+                    <td className="px-3 py-2"><Badge color={sit?.cor ?? "#6b7280"}>{sit?.rotulo ?? r.situacao}</Badge></td>
                     <td className="px-3 py-2 text-muted-foreground">{r.driver ?? "—"}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{r.odometer.toLocaleString("pt-BR")} km</td>
                     <td className="px-3 py-2">{validade(crlv)}</td>

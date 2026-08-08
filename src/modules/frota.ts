@@ -9,32 +9,10 @@ import { withAudit, type AuditContext } from "@/db/context";
 
 const dec = (v: unknown) => Number(v ?? 0);
 
-export const NIVEIS_TANQUE = [
-  { valor: "vazio", rotulo: "Vazio" },
-  { valor: "1_4", rotulo: "1/4" },
-  { valor: "1_2", rotulo: "1/2" },
-  { valor: "3_4", rotulo: "3/4" },
-  { valor: "cheio", rotulo: "Cheio" },
-];
-
-export const SITUACOES = [
-  { valor: "disponivel", rotulo: "Disponível", cor: "#16a34a" },
-  { valor: "em_uso", rotulo: "Em uso", cor: "#2563eb" },
-  { valor: "manutencao", rotulo: "Manutenção", cor: "#d97706" },
-  { valor: "indisponivel", rotulo: "Indisponível", cor: "#6b7280" },
-  { valor: "baixado", rotulo: "Baixado", cor: "#dc2626" },
-];
-
-export const TIPOS_PECA = [
-  { valor: "peca", rotulo: "Peça" },
-  { valor: "oleo", rotulo: "Óleo / lubrificante" },
-  { valor: "filtro", rotulo: "Filtro" },
-  { valor: "fluido", rotulo: "Fluido" },
-  { valor: "servico", rotulo: "Serviço" },
-  { valor: "outro", rotulo: "Outro" },
-];
-
-/** Posições sugeridas; a frota pode digitar qualquer outra. */
+/**
+ * Posições sugeridas para o autocompletar; a frota digita qualquer outra.
+ * Não é lista fechada — por isso fica no código e não no cadastro de tipos.
+ */
 export const POSICOES_PNEU = [
   "Dianteiro esquerdo", "Dianteiro direito",
   "Traseiro esquerdo", "Traseiro direito",

@@ -3,6 +3,7 @@ import { and, eq, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { maintenances, assets } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { rotulosDe } from "@/modules/tipos";
 import { getOrgSettings } from "@/modules/org-settings";
 import { Badge, Button, Card } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
@@ -13,6 +14,7 @@ import { MAINT_STATUS, MAINT_TYPE } from "./labels";
 export default async function ManutencaoPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const { page: pageParam } = await searchParams;
   const s = await requireUser();
+  const MAINT_TYPE = await rotulosDe(s.orgId, "maintenance_type");
   const page = pageFrom(pageParam);
   const settings = await getOrgSettings(s.orgId);
   const escopo = and(eq(maintenances.organizationId, s.orgId), isNull(maintenances.deletedAt));

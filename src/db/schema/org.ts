@@ -119,7 +119,7 @@ export const locations = pgTable("locations", {
   organizationId: orgId().references(() => organizations.id),
   name: varchar("name", { length: 200 }).notNull(),
   parentId: bigint("parent_id", { mode: "number" }).references((): AnyPgColumn => locations.id),
-  type: locationTypeEnum("type").notNull().default("room"),
+  type: varchar("type", { length: 64 }).notNull().default("room"),
   code: varchar("code", { length: 64 }),
   address: text("address"),
   geoLat: varchar("geo_lat", { length: 32 }),

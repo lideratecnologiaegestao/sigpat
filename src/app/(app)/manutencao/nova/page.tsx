@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { opcoesDe } from "@/modules/tipos";
 import { maintenanceFormOptions } from "@/modules/lookups";
 import { getOrgSettings } from "@/modules/org-settings";
 import { Button, Card } from "@/components/ui";
@@ -7,13 +8,10 @@ import { Field, Input, Select, Textarea } from "@/components/form";
 import { createMaintenanceAction } from "../actions";
 import { ChevronLeft } from "lucide-react";
 
-const TYPES = [
-  { v: "repair", l: "Reparo" }, { v: "preventive", l: "Preventiva" }, { v: "inspection", l: "Inspeção" },
-  { v: "calibration", l: "Calibração" }, { v: "upgrade", l: "Upgrade" },
-];
 
 export default async function NovaManutencaoPage({ searchParams }: { searchParams: Promise<{ asset?: string }> }) {
   const s = await requireUser();
+  const TYPES = await opcoesDe(s.orgId, "maintenance_type");
   const { asset } = await searchParams;
   const [opt, settings] = await Promise.all([maintenanceFormOptions(s.orgId), getOrgSettings(s.orgId)]);
 
@@ -38,8 +36,8 @@ export default async function NovaManutencaoPage({ searchParams }: { searchParam
             </Select>
           </Field>
           <Field label="Tipo" htmlFor="maintenanceType">
-            <Select id="maintenanceType" name="maintenanceType" defaultValue="repair">
-              {TYPES.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
+            <Select id="maintenanceType" name="maintenanceType" defaultValue={TYPES.find((t) => t.padrao)?.codigo ?? ""}>
+              {TYPES.map((t) => <option key={t.codigo} value={t.codigo}>{t.rotulo}</option>)}
             </Select>
           </Field>
           <Field label="Fornecedor" htmlFor="supplierId">

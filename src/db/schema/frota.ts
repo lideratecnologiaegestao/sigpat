@@ -52,7 +52,7 @@ export const vehicleTrips = pgTable("vehicle_trips", {
   motivo: text("motivo"),
   /** Local de onde o veículo saiu, quando a frota é distribuída por filiais. */
   locationId: bigint("location_id", { mode: "number" }).references(() => locations.id),
-  nivelTanqueSaida: nivelTanqueEnum("nivel_tanque_saida"),
+  nivelTanqueSaida: varchar("nivel_tanque_saida", { length: 64 }),
   observacaoSaida: text("observacao_saida"),
   fotoSaidaUrl: text("foto_saida_url"),
   previsaoRetorno: timestamp("previsao_retorno", { withTimezone: true }),
@@ -64,7 +64,7 @@ export const vehicleTrips = pgTable("vehicle_trips", {
   odometroRetorno: integer("odometro_retorno"),
   /** Para onde efetivamente foi, quando difere do destino previsto. */
   destinoReal: varchar("destino_real", { length: 200 }),
-  nivelTanqueRetorno: nivelTanqueEnum("nivel_tanque_retorno"),
+  nivelTanqueRetorno: varchar("nivel_tanque_retorno", { length: 64 }),
   observacaoRetorno: text("observacao_retorno"),
   fotoRetornoUrl: text("foto_retorno_url"),
   /** Avarias percebidas na devolução, que viram ordem de manutenção. */
@@ -154,8 +154,8 @@ export const vehicleParts = pgTable("vehicle_parts", {
   organizationId: orgId().references(() => organizations.id),
   vehicleId: bigint("vehicle_id", { mode: "number" }).notNull().references(() => vehicles.id),
   manutencaoId: bigint("manutencao_id", { mode: "number" }),
-  /** peca | oleo | filtro | fluido | servico | outro */
-  tipo: varchar("tipo", { length: 24 }).notNull().default("peca"),
+  /** Domínio `vehicle_part_type` do cadastro de tipos. */
+  tipo: varchar("tipo", { length: 64 }).notNull().default("peca"),
   descricao: varchar("descricao", { length: 200 }).notNull(),
   marca: varchar("marca", { length: 80 }),
   codigoPeca: varchar("codigo_peca", { length: 64 }),
@@ -212,7 +212,8 @@ export const vehicleDocs = pgTable("vehicle_docs", {
   id: pk(),
   organizationId: orgId().references(() => organizations.id),
   vehicleId: bigint("vehicle_id", { mode: "number" }).notNull().references(() => vehicles.id),
-  tipo: varchar("tipo", { length: 40 }).notNull(),
+  /** Domínio `vehicle_doc_type` do cadastro de tipos. */
+  tipo: varchar("tipo", { length: 64 }).notNull(),
   numero: varchar("numero", { length: 80 }),
   emitidoEm: timestamp("emitido_em", { withTimezone: true }),
   validoAte: timestamp("valido_ate", { withTimezone: true }),

@@ -3,7 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { PhotoCapture } from "@/components/photo-capture";
-import { viagensAbertas, NIVEIS_TANQUE } from "@/modules/frota";
+import { viagensAbertas } from "@/modules/frota";
+import { opcoesDe } from "@/modules/tipos";
 import { formatDateTime } from "@/lib/utils";
 import { registrarRetornoAction, cancelarViagemAction } from "../actions";
 import { ChevronLeft, CarFront, Clock } from "lucide-react";
@@ -22,7 +23,9 @@ export default async function RetornoPage({
 }: { searchParams: Promise<{ viagem?: string; erro?: string }> }) {
   const s = await requireUser();
   const sp = await searchParams;
-  const abertas = await viagensAbertas(s.orgId);
+  const [abertas, NIVEIS_TANQUE] = await Promise.all([
+    viagensAbertas(s.orgId), opcoesDe(s.orgId, "nivel_tanque"),
+  ]);
   const escolhida = abertas.find((t) => t.id === Number(sp.viagem)) ?? (abertas.length === 1 ? abertas[0] : undefined);
   const agora = new Date();
 
@@ -108,7 +111,7 @@ export default async function RetornoPage({
                 <Field label="Nível do tanque" htmlFor="nivelTanqueRetorno">
                   <Select id="nivelTanqueRetorno" name="nivelTanqueRetorno" defaultValue="">
                     <option value="">—</option>
-                    {NIVEIS_TANQUE.map((n) => <option key={n.valor} value={n.valor}>{n.rotulo}</option>)}
+                    {NIVEIS_TANQUE.map((n) => <option key={n.codigo} value={n.codigo}>{n.rotulo}</option>)}
                   </Select>
                 </Field>
                 <Field label="Observações do retorno" htmlFor="observacaoRetorno">

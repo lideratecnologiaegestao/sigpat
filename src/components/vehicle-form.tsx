@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { Button, Card } from "@/components/ui";
 import { CategoryPicker, type CategoriaOpt } from "@/components/category-picker";
+import { TipoSelect } from "@/components/tipo-select";
+import type { Tipo } from "@/modules/tipos";
 
 type ContaOpt = { id: number; codigo: string; nome: string; taxaDepreciacaoAnual: string | null };
 
@@ -21,8 +23,6 @@ export type VehicleFormData = {
   valorResidual?: string | number | null; inicioDepreciacao?: Date | string | null;
 };
 
-const FUEL = [["flex", "Flex"], ["gasoline", "Gasolina"], ["ethanol", "Etanol"], ["diesel", "Diesel"], ["electric", "Elétrico"], ["gnv", "GNV"]];
-const CAT = [["car", "Carro"], ["van", "Van"], ["bus", "Ônibus"], ["truck", "Caminhão"], ["motorcycle", "Moto"], ["other", "Outro"]];
 const SITUACAO = [["disponivel", "Disponível"], ["manutencao", "Manutenção"], ["indisponivel", "Indisponível"], ["baixado", "Baixado"]];
 const ORIGENS = [
   ["compra", "Compra"], ["doacao", "Doação"], ["comodato", "Comodato"],
@@ -31,6 +31,7 @@ const ORIGENS = [
 
 export function VehicleForm({
   action, vehicle, submitLabel, categorias = [], contas = [], showValues = true, contabil = false,
+  tipos = {}, rotulos = {},
 }: {
   action: (fd: FormData) => void;
   vehicle?: VehicleFormData;
@@ -40,6 +41,9 @@ export function VehicleForm({
   showValues?: boolean;
   /** Mostra o bloco contábil. Falso enquanto o módulo estiver desligado. */
   contabil?: boolean;
+  /** Listas do cadastro de tipos, por domínio. */
+  tipos?: Record<string, Tipo[]>;
+  rotulos?: Record<string, Record<string, string>>;
 }) {
   const d = (v: unknown) => (v != null ? String(v) : "");
   const dt = (v: Date | string | null | undefined) => (v ? new Date(v).toISOString().slice(0, 10) : "");
@@ -62,16 +66,10 @@ export function VehicleForm({
         <Field label="Marca" htmlFor="brand"><Input id="brand" name="brand" defaultValue={vehicle?.brand ?? ""} /></Field>
         <Field label="Modelo" htmlFor="model"><Input id="model" name="model" defaultValue={vehicle?.model ?? ""} /></Field>
 
-        <Field label="Tipo" htmlFor="category">
-          <Select id="category" name="category" defaultValue={vehicle?.category ?? "car"}>
-            {CAT.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-        </Field>
-        <Field label="Combustível" htmlFor="fuel">
-          <Select id="fuel" name="fuel" defaultValue={vehicle?.fuel ?? "flex"}>
-            {FUEL.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-        </Field>
+        <TipoSelect name="category" label="Tipo" opcoes={tipos.vehicle_category ?? []}
+          valor={vehicle?.category} rotulos={rotulos.vehicle_category} semRotulo />
+        <TipoSelect name="fuel" label="Combustível" opcoes={tipos.fuel_type ?? []}
+          valor={vehicle?.fuel} rotulos={rotulos.fuel_type} semRotulo />
         <Field label="Cor" htmlFor="color"><Input id="color" name="color" defaultValue={vehicle?.color ?? ""} /></Field>
 
         <Field label="Ano fab." htmlFor="yearManufacture">
@@ -149,11 +147,9 @@ export function VehicleForm({
                 ))}
               </Select>
             </Field>
-            <Field label="Origem" htmlFor="origem" hint="Doação exige o valor justo.">
-              <Select id="origem" name="origem" defaultValue={vehicle?.origem ?? "compra"}>
-                {ORIGENS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </Select>
-            </Field>
+            <TipoSelect name="origem" label="Origem" opcoes={tipos.origem_bem ?? []}
+              valor={vehicle?.origem} rotulos={rotulos.origem_bem}
+              hint="Doação exige o valor justo." semRotulo />
             <Field label="Data de aquisição" htmlFor="purchaseDate">
               <Input id="purchaseDate" name="purchaseDate" type="date" defaultValue={dt(vehicle?.purchaseDate)} />
             </Field>

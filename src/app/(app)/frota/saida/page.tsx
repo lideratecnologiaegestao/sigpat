@@ -3,20 +3,21 @@ import { requireUser } from "@/lib/auth";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { PhotoCapture } from "@/components/photo-capture";
-import { veiculosDisponiveis, condutoresDisponiveis, NIVEIS_TANQUE } from "@/modules/frota";
+import { veiculosDisponiveis, condutoresDisponiveis } from "@/modules/frota";
+import { opcoesDe, rotulosDe } from "@/modules/tipos";
 import { assetFormOptions } from "@/modules/lookups";
 import { registrarSaidaAction } from "../actions";
 import { ChevronLeft, CarFront, TriangleAlert } from "lucide-react";
 
-const CAT: Record<string, string> = { car: "Carro", van: "Van", bus: "Ônibus", truck: "Caminhão", motorcycle: "Moto", other: "Outro" };
 
 export default async function SaidaPage({
   searchParams,
 }: { searchParams: Promise<{ veiculo?: string; erro?: string }> }) {
   const s = await requireUser();
   const sp = await searchParams;
-  const [disponiveis, condutores, opts] = await Promise.all([
+  const [disponiveis, condutores, opts, NIVEIS_TANQUE, CAT] = await Promise.all([
     veiculosDisponiveis(s.orgId), condutoresDisponiveis(s.orgId), assetFormOptions(s.orgId),
+    opcoesDe(s.orgId, "nivel_tanque"), rotulosDe(s.orgId, "vehicle_category"),
   ]);
   const locais = opts.locations;
   const escolhido = disponiveis.find((v) => v.id === Number(sp.veiculo));
@@ -58,7 +59,7 @@ export default async function SaidaPage({
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <span className="font-mono">{v.placa}</span>
                       {v.tag && <Badge color="#0d9488">{v.tag}</Badge>}
-                      <span>· {CAT[v.categoria ?? "car"]}</span>
+                      <span>· {CAT[v.categoria ?? ""] ?? v.categoria}</span>
                     </div>
                   </div>
                   <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">
@@ -128,7 +129,7 @@ export default async function SaidaPage({
                 <Field label="Nível do tanque" htmlFor="nivelTanqueSaida">
                   <Select id="nivelTanqueSaida" name="nivelTanqueSaida" defaultValue="">
                     <option value="">—</option>
-                    {NIVEIS_TANQUE.map((n) => <option key={n.valor} value={n.valor}>{n.rotulo}</option>)}
+                    {NIVEIS_TANQUE.map((n) => <option key={n.codigo} value={n.codigo}>{n.rotulo}</option>)}
                   </Select>
                 </Field>
 

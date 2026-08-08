@@ -4,13 +4,13 @@ import { and, eq, isNull, desc } from "drizzle-orm";
 import { db } from "@/db";
 import { people, departments, assets, statusLabels, checkoutAcceptances } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { rotulosDe } from "@/modules/tipos";
 import { Badge, Button, Card } from "@/components/ui";
 import { formatDateTime } from "@/lib/utils";
 import { checkinAssetAction } from "../../ativos/actions";
 import { deactivatePersonAction } from "../actions";
 import { ChevronLeft, Pencil, Trash2, Package, AlertTriangle, LogIn, FileSignature } from "lucide-react";
 
-const TYPE: Record<string, string> = { member: "Membro", student: "Aluno", employee: "Funcionário", third_party: "Terceiro", other: "Outro" };
 
 export default async function PessoaFichaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,6 +24,7 @@ export default async function PessoaFichaPage({ params }: { params: Promise<{ id
   }).from(people).leftJoin(departments, eq(departments.id, people.departmentId))
     .where(and(eq(people.id, personId), eq(people.organizationId, s.orgId)));
   if (!p) notFound();
+  const TYPE = await rotulosDe(s.orgId, "person_type");
 
   const holdings = await db.select({
     id: assets.id, tag: assets.assetTag, name: assets.name, status: statusLabels.name,
@@ -49,7 +50,7 @@ export default async function PessoaFichaPage({ params }: { params: Promise<{ id
         <Link href="/pessoas" className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft size={14} /> Pessoas</Link>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-bold">{p.name}</h1>
-          <Badge color="#0d9488">{TYPE[p.type]}</Badge>
+          <Badge color="#0d9488">{TYPE[p.type] ?? p.type}</Badge>
           {holdings.length > 0 && <Badge color="#2563eb">{holdings.length} bem(ns) sob guarda</Badge>}
           <div className="ml-auto flex gap-2">
             <Button asChild variant="outline" size="sm"><Link href={`/pessoas/${p.id}/editar`}><Pencil size={14} /> Editar</Link></Button>
