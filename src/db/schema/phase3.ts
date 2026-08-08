@@ -4,7 +4,7 @@ import {
 import { pk, trail, orgId, lastInventory } from "./_shared";
 import { organizations, locations } from "./org";
 import { categories } from "./catalog";
-import { assignedToTypeEnum } from "./enums";
+import { assignedToTypeEnum, origemBemEnum, veiculoSituacaoEnum } from "./enums";
 
 export const fuelEnum = pgEnum("fuel_type", ["gasoline", "ethanol", "diesel", "flex", "electric", "gnv"]);
 export const vehicleCategoryEnum = pgEnum("vehicle_category", ["car", "van", "bus", "truck", "motorcycle", "other"]);
@@ -17,6 +17,12 @@ export const tagTypeEnum = pgEnum("tag_type", ["qr", "barcode", "rfid_uhf", "rfi
 export const vehicles = pgTable("vehicles", {
   id: pk(),
   organizationId: orgId().references(() => organizations.id),
+  /**
+   * Número de tombamento. Veículo é bem patrimonial como qualquer outro:
+   * entra no inventário, recebe etiqueta e é depreciado. Nulo enquanto a
+   * numeração não foi gerada — o índice único do Postgres aceita vários nulos.
+   */
+  assetTag: varchar("asset_tag", { length: 64 }),
   plate: varchar("plate", { length: 16 }).notNull(),
   renavam: varchar("renavam", { length: 24 }),
   chassi: varchar("chassi", { length: 32 }),
@@ -36,13 +42,36 @@ export const vehicles = pgTable("vehicles", {
   // tudo pela mesma árvore. O enum `category` acima segue sendo o tipo de carroceria.
   categoryId: bigint("category_id", { mode: "number" }).references(() => categories.id),
   subcategoryId: bigint("subcategory_id", { mode: "number" }).references(() => categories.id),
+  // ---- Operação ----
+  situacao: veiculoSituacaoEnum("situacao").notNull().default("disponivel"),
+  /** Se pode sair em viagem. Veículo em desmobilização fica de fora. */
+  loanable: boolean("loanable").notNull().default(true),
+  /** Exigir CNH com esta categoria para dirigir (A, B, C, D, E). */
+  cnhCategoriaExigida: varchar("cnh_categoria_exigida", { length: 8 }),
+  capacidadeTanque: numeric("capacidade_tanque", { precision: 8, scale: 2 }),
+  /** Consumo de referência do fabricante, para comparar com o real. */
+  consumoReferencia: numeric("consumo_referencia", { precision: 6, scale: 2 }),
+
+  // ---- Contabilidade (só usados quando o módulo está habilitado) ----
+  contaContabilId: bigint("conta_contabil_id", { mode: "number" }),
+  origem: origemBemEnum("origem").notNull().default("compra"),
+  purchaseDate: timestamp("purchase_date", { withTimezone: true }),
+  purchaseCost: numeric("purchase_cost", { precision: 15, scale: 2 }),
+  /** Valor justo na entrada — obrigatório em doação (ITG 2002). */
+  valorJusto: numeric("valor_justo", { precision: 15, scale: 2 }),
+  vidaUtilMeses: integer("vida_util_meses"),
+  valorResidual: numeric("valor_residual", { precision: 15, scale: 2 }),
+  inicioDepreciacao: timestamp("inicio_depreciacao", { withTimezone: true }),
+
   notes: text("notes"),
   imageUrl: text("image_url"),
   ...lastInventory(),
   ...trail(),
 }, (t) => [
   uniqueIndex("vehicles_plate_uq").on(t.organizationId, t.plate),
+  uniqueIndex("vehicles_org_tag_uq").on(t.organizationId, t.assetTag),
   index("vehicles_org_idx").on(t.organizationId, t.deletedAt),
+  index("vehicles_situacao_idx").on(t.organizationId, t.situacao),
 ]);
 
 /** Abastecimento de veículo. */

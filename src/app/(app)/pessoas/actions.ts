@@ -21,6 +21,12 @@ function parse(formData: FormData): PersonInput {
     registration: String(formData.get("registration") ?? "").trim() || null,
     departmentId: num(formData.get("departmentId")),
     notes: String(formData.get("notes") ?? "").trim() || null,
+    cnh: String(formData.get("cnh") ?? "").trim() || null,
+    cnhCategoria: String(formData.get("cnhCategoria") ?? "").trim() || null,
+    cnhValidade: (() => {
+      const v = String(formData.get("cnhValidade") ?? "").trim();
+      return v ? new Date(`${v}T12:00:00`) : null;
+    })(),
   };
 }
 

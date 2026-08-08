@@ -176,6 +176,13 @@
       "when": 1786067703969,
       "tag": "0024_indice-por-conta",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1786223488069,
+      "tag": "0025_frota-uso-veiculo",
+      "breakpoints": true
     }
   ]
 }

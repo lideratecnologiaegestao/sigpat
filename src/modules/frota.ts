@@ -1,0 +1,707 @@
+import "server-only";
+import { and, eq, isNull, isNotNull, asc, desc, sql, lte, gte, inArray } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  vehicles, vehicleTrips, vehicleTires, vehicleInsurances, vehicleParts, vehicleFines,
+  vehicleDocs, vehicleFuelings, people, users, maintenances,
+} from "@/db/schema";
+import { withAudit, type AuditContext } from "@/db/context";
+
+const dec = (v: unknown) => Number(v ?? 0);
+
+export const NIVEIS_TANQUE = [
+  { valor: "vazio", rotulo: "Vazio" },
+  { valor: "1_4", rotulo: "1/4" },
+  { valor: "1_2", rotulo: "1/2" },
+  { valor: "3_4", rotulo: "3/4" },
+  { valor: "cheio", rotulo: "Cheio" },
+];
+
+export const SITUACOES = [
+  { valor: "disponivel", rotulo: "Disponível", cor: "#16a34a" },
+  { valor: "em_uso", rotulo: "Em uso", cor: "#2563eb" },
+  { valor: "manutencao", rotulo: "Manutenção", cor: "#d97706" },
+  { valor: "indisponivel", rotulo: "Indisponível", cor: "#6b7280" },
+  { valor: "baixado", rotulo: "Baixado", cor: "#dc2626" },
+];
+
+export const TIPOS_PECA = [
+  { valor: "peca", rotulo: "Peça" },
+  { valor: "oleo", rotulo: "Óleo / lubrificante" },
+  { valor: "filtro", rotulo: "Filtro" },
+  { valor: "fluido", rotulo: "Fluido" },
+  { valor: "servico", rotulo: "Serviço" },
+  { valor: "outro", rotulo: "Outro" },
+];
+
+/** Posições sugeridas; a frota pode digitar qualquer outra. */
+export const POSICOES_PNEU = [
+  "Dianteiro esquerdo", "Dianteiro direito",
+  "Traseiro esquerdo", "Traseiro direito",
+  "Traseiro esq. interno", "Traseiro dir. interno",
+  "Estepe",
+];
+
+// ---------------------------------------------------------------- condutores
+
+/** Quem pode dirigir: pessoas do cadastro e usuários do sistema. */
+export async function condutoresDisponiveis(orgId: number) {
+  const [pessoas, contas] = await Promise.all([
+    db.select({
+      id: people.id, nome: people.name, cnh: people.cnh,
+      categoria: people.cnhCategoria, validade: people.cnhValidade,
+    }).from(people)
+      .where(and(eq(people.organizationId, orgId), isNull(people.deletedAt), eq(people.active, true)))
+      .orderBy(asc(people.name)),
+    db.select({ id: users.id, nome: users.name }).from(users)
+      .where(and(eq(users.organizationId, orgId), isNull(users.deletedAt)))
+      .orderBy(asc(users.name)),
+  ]);
+  return {
+    pessoas: pessoas.map((p) => ({ ...p, tipo: "person" as const })),
+    usuarios: contas.map((u) => ({ ...u, tipo: "user" as const, cnh: null, categoria: null, validade: null })),
+  };
+}
+
+async function dadosDoCondutor(orgId: number, tipo: string, id: number) {
+  if (tipo === "user") {
+    const [u] = await db.select({ nome: users.name }).from(users)
+      .where(and(eq(users.id, id), eq(users.organizationId, orgId)));
+    return { nome: u?.nome ?? null, cnh: null as string | null, categoria: null as string | null, validade: null as Date | null };
+  }
+  const [p] = await db.select({
+    nome: people.name, cnh: people.cnh, categoria: people.cnhCategoria, validade: people.cnhValidade,
+  }).from(people).where(and(eq(people.id, id), eq(people.organizationId, orgId)));
+  return { nome: p?.nome ?? null, cnh: p?.cnh ?? null, categoria: p?.categoria ?? null, validade: p?.validade ?? null };
+}
+
+// -------------------------------------------------------------------- saída
+
+export type SaidaInput = {
+  vehicleId: number;
+  condutorTipo: "person" | "user";
+  condutorId: number;
+  odometroSaida: number;
+  origem?: string | null;
+  destino?: string | null;
+  motivo?: string | null;
+  locationId?: number | null;
+  nivelTanqueSaida?: string | null;
+  observacaoSaida?: string | null;
+  fotoSaidaUrl?: string | null;
+  previsaoRetorno?: Date | null;
+  passageiros?: number | null;
+};
+
+/**
+ * Registra a saída do veículo.
+ *
+ * Recusa quando o veículo já está na rua, não está liberado, está em
+ * manutenção, ou quando o hodômetro informado é menor que o registrado —
+ * hodômetro não anda para trás, e aceitar isso arruína todo cálculo de
+ * consumo e de intervalo de troca daí em diante.
+ */
+export async function registrarSaida(ctx: AuditContext, data: SaidaInput) {
+  const org = ctx.orgId!;
+  const [v] = await db.select().from(vehicles)
+    .where(and(eq(vehicles.id, data.vehicleId), eq(vehicles.organizationId, org), isNull(vehicles.deletedAt)));
+  if (!v) throw new Error("Veículo não encontrado.");
+  if (!v.loanable) throw new Error("Este veículo não está liberado para saída.");
+  if (v.situacao === "manutencao") throw new Error("Veículo em manutenção. Conclua a ordem antes de liberá-lo.");
+  if (v.situacao === "baixado" || v.situacao === "indisponivel") throw new Error("Veículo indisponível.");
+
+  const aberta = await viagemAberta(org, data.vehicleId);
+  if (aberta) throw new Error(`Veículo já está em viagem desde ${aberta.saidaEm.toLocaleString("pt-BR")}.`);
+
+  if (data.odometroSaida < v.odometer) {
+    throw new Error(`Hodômetro informado (${data.odometroSaida.toLocaleString("pt-BR")} km) é menor que o registrado (${v.odometer.toLocaleString("pt-BR")} km).`);
+  }
+
+  const cond = await dadosDoCondutor(org, data.condutorTipo, data.condutorId);
+  if (!cond.nome) throw new Error("Condutor não encontrado.");
+  // A CNH vencida não impede a saída — quem opera decide — mas fica registrada
+  // no documento, que é o que interessa se houver sinistro.
+  if (v.cnhCategoriaExigida && cond.categoria && !cond.categoria.toUpperCase().includes(v.cnhCategoriaExigida.toUpperCase())) {
+    throw new Error(`Este veículo exige CNH categoria ${v.cnhCategoriaExigida}; o condutor tem ${cond.categoria}.`);
+  }
+
+  return withAudit(ctx, async (tx) => {
+    const [t] = await tx.insert(vehicleTrips).values({
+      organizationId: org,
+      vehicleId: data.vehicleId,
+      condutorTipo: data.condutorTipo,
+      condutorId: data.condutorId,
+      condutorNome: cond.nome,
+      condutorCnh: cond.cnh,
+      condutorCnhCategoria: cond.categoria,
+      saidaPor: ctx.userId ?? null,
+      odometroSaida: data.odometroSaida,
+      origem: data.origem || null,
+      destino: data.destino || null,
+      motivo: data.motivo || null,
+      locationId: data.locationId ?? null,
+      nivelTanqueSaida: (data.nivelTanqueSaida || null) as typeof vehicleTrips.$inferInsert.nivelTanqueSaida,
+      observacaoSaida: data.observacaoSaida || null,
+      fotoSaidaUrl: data.fotoSaidaUrl || null,
+      previsaoRetorno: data.previsaoRetorno ?? null,
+      passageiros: data.passageiros ?? null,
+      createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+    }).returning({ id: vehicleTrips.id });
+
+    await tx.update(vehicles).set({
+      situacao: "em_uso", odometer: data.odometroSaida,
+      updatedAt: new Date(), updatedBy: ctx.userId ?? null,
+    }).where(eq(vehicles.id, data.vehicleId));
+
+    return t.id;
+  });
+}
+
+// ------------------------------------------------------------------ retorno
+
+export type RetornoInput = {
+  tripId: number;
+  odometroRetorno: number;
+  destinoReal?: string | null;
+  nivelTanqueRetorno?: string | null;
+  observacaoRetorno?: string | null;
+  fotoRetornoUrl?: string | null;
+  avarias?: string | null;
+  avaliacaoNota?: number | null;
+  avaliacaoObservacao?: string | null;
+  /** Abre ordem de manutenção quando há avaria. */
+  abrirManutencao?: boolean;
+};
+
+/** Fecha a viagem, devolve o veículo e avalia o condutor. */
+export async function registrarRetorno(ctx: AuditContext, data: RetornoInput) {
+  const org = ctx.orgId!;
+  const [t] = await db.select().from(vehicleTrips)
+    .where(and(eq(vehicleTrips.id, data.tripId), eq(vehicleTrips.organizationId, org), isNull(vehicleTrips.deletedAt)));
+  if (!t) throw new Error("Viagem não encontrada.");
+  if (t.retornoEm) throw new Error("Esta viagem já foi encerrada.");
+  if (data.odometroRetorno < t.odometroSaida) {
+    throw new Error(`Hodômetro de retorno (${data.odometroRetorno.toLocaleString("pt-BR")} km) é menor que o da saída (${t.odometroSaida.toLocaleString("pt-BR")} km).`);
+  }
+  if (data.avaliacaoNota != null && (data.avaliacaoNota < 1 || data.avaliacaoNota > 5)) {
+    throw new Error("A avaliação do condutor vai de 1 a 5.");
+  }
+
+  const percorrido = data.odometroRetorno - t.odometroSaida;
+
+  return withAudit(ctx, async (tx) => {
+    await tx.update(vehicleTrips).set({
+      retornoEm: new Date(),
+      retornoPor: ctx.userId ?? null,
+      odometroRetorno: data.odometroRetorno,
+      destinoReal: data.destinoReal || null,
+      nivelTanqueRetorno: (data.nivelTanqueRetorno || null) as typeof vehicleTrips.$inferInsert.nivelTanqueRetorno,
+      observacaoRetorno: data.observacaoRetorno || null,
+      fotoRetornoUrl: data.fotoRetornoUrl || null,
+      avarias: data.avarias || null,
+      avaliacaoNota: data.avaliacaoNota ?? null,
+      avaliacaoObservacao: data.avaliacaoObservacao || null,
+      status: "concluida",
+      updatedAt: new Date(), updatedBy: ctx.userId ?? null,
+    }).where(eq(vehicleTrips.id, data.tripId));
+
+    // Avaria manda o veículo para manutenção; sem avaria, ele volta a ficar livre.
+    const paraManutencao = Boolean(data.abrirManutencao && data.avarias);
+    await tx.update(vehicles).set({
+      situacao: paraManutencao ? "manutencao" : "disponivel",
+      odometer: data.odometroRetorno,
+      updatedAt: new Date(), updatedBy: ctx.userId ?? null,
+    }).where(eq(vehicles.id, t.vehicleId));
+
+    let manutencaoId: number | null = null;
+    if (paraManutencao) {
+      const [m] = await tx.insert(maintenances).values({
+        organizationId: org, itemType: "vehicle", itemId: t.vehicleId,
+        maintenanceType: "repair",
+        title: `Avaria registrada no retorno — viagem #${t.id}`,
+        notes: data.avarias,
+        startDate: new Date(),
+        status: "scheduled",
+        createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+      }).returning({ id: maintenances.id });
+      manutencaoId = m.id;
+    }
+
+    return { percorrido, manutencaoId };
+  });
+}
+
+/** Cancela uma saída lançada por engano; o veículo volta a ficar disponível. */
+export async function cancelarViagem(ctx: AuditContext, tripId: number, motivo: string) {
+  const org = ctx.orgId!;
+  const [t] = await db.select().from(vehicleTrips)
+    .where(and(eq(vehicleTrips.id, tripId), eq(vehicleTrips.organizationId, org)));
+  if (!t) throw new Error("Viagem não encontrada.");
+  if (t.retornoEm) throw new Error("Viagem já encerrada não pode ser cancelada.");
+
+  return withAudit(ctx, async (tx) => {
+    await tx.update(vehicleTrips).set({
+      status: "cancelada",
+      observacaoRetorno: motivo,
+      updatedAt: new Date(), updatedBy: ctx.userId ?? null,
+    }).where(eq(vehicleTrips.id, tripId));
+    // o hodômetro volta ao da saída: a viagem não aconteceu
+    await tx.update(vehicles).set({
+      situacao: "disponivel", odometer: t.odometroSaida,
+      updatedAt: new Date(), updatedBy: ctx.userId ?? null,
+    }).where(eq(vehicles.id, t.vehicleId));
+  });
+}
+
+// ------------------------------------------------------------------ consultas
+
+export async function viagemAberta(orgId: number, vehicleId: number) {
+  const [t] = await db.select().from(vehicleTrips)
+    .where(and(
+      eq(vehicleTrips.organizationId, orgId),
+      eq(vehicleTrips.vehicleId, vehicleId),
+      isNull(vehicleTrips.retornoEm),
+      eq(vehicleTrips.status, "em_andamento"),
+      isNull(vehicleTrips.deletedAt),
+    ));
+  return t ?? null;
+}
+
+/** Veículos na rua agora, com há quanto tempo e previsão. */
+export async function viagensAbertas(orgId: number) {
+  return db.select({
+    id: vehicleTrips.id,
+    vehicleId: vehicleTrips.vehicleId,
+    placa: vehicles.plate,
+    marca: vehicles.brand,
+    modelo: vehicles.model,
+    tag: vehicles.assetTag,
+    condutorNome: vehicleTrips.condutorNome,
+    saidaEm: vehicleTrips.saidaEm,
+    odometroSaida: vehicleTrips.odometroSaida,
+    destino: vehicleTrips.destino,
+    motivo: vehicleTrips.motivo,
+    previsaoRetorno: vehicleTrips.previsaoRetorno,
+  })
+    .from(vehicleTrips)
+    .innerJoin(vehicles, eq(vehicles.id, vehicleTrips.vehicleId))
+    .where(and(
+      eq(vehicleTrips.organizationId, orgId),
+      isNull(vehicleTrips.retornoEm),
+      eq(vehicleTrips.status, "em_andamento"),
+      isNull(vehicleTrips.deletedAt),
+    ))
+    .orderBy(asc(vehicleTrips.saidaEm));
+}
+
+export async function historicoViagens(orgId: number, vehicleId: number, limite = 50) {
+  return db.select().from(vehicleTrips)
+    .where(and(
+      eq(vehicleTrips.organizationId, orgId),
+      eq(vehicleTrips.vehicleId, vehicleId),
+      isNull(vehicleTrips.deletedAt),
+    ))
+    .orderBy(desc(vehicleTrips.saidaEm)).limit(limite);
+}
+
+/** Veículos liberados para sair agora. */
+export async function veiculosDisponiveis(orgId: number) {
+  return db.select({
+    id: vehicles.id, placa: vehicles.plate, tag: vehicles.assetTag,
+    marca: vehicles.brand, modelo: vehicles.model, categoria: vehicles.category,
+    odometro: vehicles.odometer, situacao: vehicles.situacao,
+    cnhExigida: vehicles.cnhCategoriaExigida,
+  })
+    .from(vehicles)
+    .where(and(
+      eq(vehicles.organizationId, orgId), isNull(vehicles.deletedAt),
+      eq(vehicles.loanable, true), eq(vehicles.situacao, "disponivel"),
+    ))
+    .orderBy(asc(vehicles.plate));
+}
+
+// ------------------------------------------------------------------- consumo
+
+/**
+ * Consumo real medido entre abastecimentos.
+ *
+ * Só considera de um abastecimento ao seguinte, e ignora o primeiro: sem
+ * saber a quilometragem do tanque anterior não há km/l que se sustente.
+ */
+export async function consumoDoVeiculo(orgId: number, vehicleId: number) {
+  const abast = await db.select({
+    id: vehicleFuelings.id, data: vehicleFuelings.date, odometro: vehicleFuelings.odometer,
+    litros: vehicleFuelings.liters, total: vehicleFuelings.total,
+  })
+    .from(vehicleFuelings)
+    .where(and(
+      eq(vehicleFuelings.organizationId, orgId),
+      eq(vehicleFuelings.vehicleId, vehicleId),
+      isNull(vehicleFuelings.deletedAt),
+    ))
+    .orderBy(asc(vehicleFuelings.odometer));
+
+  const trechos: { de: number; ate: number; km: number; litros: number; kmPorLitro: number; custo: number }[] = [];
+  for (let i = 1; i < abast.length; i++) {
+    const ant = abast[i - 1], at = abast[i];
+    if (ant.odometro == null || at.odometro == null) continue;
+    const km = at.odometro - ant.odometro;
+    const litros = dec(at.litros);
+    if (km <= 0 || litros <= 0) continue;
+    trechos.push({
+      de: ant.odometro, ate: at.odometro, km, litros,
+      kmPorLitro: km / litros,
+      custo: dec(at.total),
+    });
+  }
+
+  const kmTotal = trechos.reduce((t, x) => t + x.km, 0);
+  const litrosTotal = trechos.reduce((t, x) => t + x.litros, 0);
+  const custoTotal = trechos.reduce((t, x) => t + x.custo, 0);
+
+  return {
+    trechos,
+    medio: litrosTotal > 0 ? kmTotal / litrosTotal : null,
+    custoPorKm: kmTotal > 0 ? custoTotal / kmTotal : null,
+    kmTotal, litrosTotal, custoTotal,
+    abastecimentos: abast.length,
+  };
+}
+
+// --------------------------------------------------------------------- pneus
+
+export async function pneusDoVeiculo(orgId: number, vehicleId: number) {
+  return db.select().from(vehicleTires)
+    .where(and(
+      eq(vehicleTires.organizationId, orgId),
+      eq(vehicleTires.vehicleId, vehicleId),
+      isNull(vehicleTires.deletedAt),
+    ))
+    .orderBy(asc(vehicleTires.status), asc(vehicleTires.posicao));
+}
+
+export async function registrarPneu(ctx: AuditContext, data: {
+  vehicleId: number; posicao: string; marca?: string | null; medida?: string | null;
+  serie?: string | null; odometroInstalacao?: number | null; kmVidaUtil?: number | null;
+  custo?: number | null; sulcoMm?: number | null; notas?: string | null;
+}) {
+  if (!data.posicao.trim()) throw new Error("Informe a posição do pneu.");
+  return withAudit(ctx, async (tx) => {
+    // A posição só aceita um pneu em uso: instalar outro aposenta o anterior.
+    await tx.update(vehicleTires).set({
+      status: "descartado", removidoEm: new Date(),
+      odometroRemocao: data.odometroInstalacao ?? null,
+      updatedAt: new Date(), updatedBy: ctx.userId ?? null,
+    }).where(and(
+      eq(vehicleTires.organizationId, ctx.orgId!),
+      eq(vehicleTires.vehicleId, data.vehicleId),
+      eq(vehicleTires.posicao, data.posicao.trim()),
+      inArray(vehicleTires.status, ["novo", "em_uso", "recapado"]),
+      isNull(vehicleTires.deletedAt),
+    ));
+
+    const [p] = await tx.insert(vehicleTires).values({
+      organizationId: ctx.orgId!, vehicleId: data.vehicleId,
+      posicao: data.posicao.trim(), marca: data.marca || null, medida: data.medida || null,
+      serie: data.serie || null, status: "em_uso",
+      instaladoEm: new Date(), odometroInstalacao: data.odometroInstalacao ?? null,
+      kmVidaUtil: data.kmVidaUtil ?? null,
+      custo: data.custo != null ? String(data.custo) : null,
+      sulcoMm: data.sulcoMm != null ? String(data.sulcoMm) : null,
+      notas: data.notas || null,
+      createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+    }).returning({ id: vehicleTires.id });
+    return p.id;
+  });
+}
+
+// ------------------------------------------------------------------- seguros
+
+export async function segurosDoVeiculo(orgId: number, vehicleId: number) {
+  return db.select().from(vehicleInsurances)
+    .where(and(
+      eq(vehicleInsurances.organizationId, orgId),
+      eq(vehicleInsurances.vehicleId, vehicleId),
+      isNull(vehicleInsurances.deletedAt),
+    ))
+    .orderBy(desc(vehicleInsurances.fimVigencia));
+}
+
+export async function registrarSeguro(ctx: AuditContext, data: {
+  vehicleId: number; seguradora: string; apolice?: string | null; corretor?: string | null;
+  supplierId?: number | null; inicioVigencia?: Date | null; fimVigencia?: Date | null;
+  premio?: number | null; franquia?: number | null; coberturas?: string | null;
+  telefoneAssistencia?: string | null; notas?: string | null;
+}) {
+  if (!data.seguradora.trim()) throw new Error("Informe a seguradora.");
+  if (data.inicioVigencia && data.fimVigencia && data.fimVigencia <= data.inicioVigencia) {
+    throw new Error("O fim da vigência precisa ser depois do início.");
+  }
+  return withAudit(ctx, async (tx) => {
+    const [s] = await tx.insert(vehicleInsurances).values({
+      organizationId: ctx.orgId!, vehicleId: data.vehicleId,
+      seguradora: data.seguradora.trim(), apolice: data.apolice || null, corretor: data.corretor || null,
+      supplierId: data.supplierId ?? null,
+      inicioVigencia: data.inicioVigencia ?? null, fimVigencia: data.fimVigencia ?? null,
+      premio: data.premio != null ? String(data.premio) : null,
+      franquia: data.franquia != null ? String(data.franquia) : null,
+      coberturas: data.coberturas || null,
+      telefoneAssistencia: data.telefoneAssistencia || null,
+      notas: data.notas || null,
+      createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+    }).returning({ id: vehicleInsurances.id });
+
+    // espelha no cadastro do veículo, que é onde o alerta de vencimento olha
+    if (data.fimVigencia) {
+      await tx.update(vehicles).set({
+        insuranceExpiry: data.fimVigencia, updatedAt: new Date(), updatedBy: ctx.userId ?? null,
+      }).where(eq(vehicles.id, data.vehicleId));
+    }
+    return s.id;
+  });
+}
+
+// -------------------------------------------------------- peças, óleo, trocas
+
+export async function pecasDoVeiculo(orgId: number, vehicleId: number, limite = 100) {
+  return db.select().from(vehicleParts)
+    .where(and(
+      eq(vehicleParts.organizationId, orgId),
+      eq(vehicleParts.vehicleId, vehicleId),
+      isNull(vehicleParts.deletedAt),
+    ))
+    .orderBy(desc(vehicleParts.trocadoEm)).limit(limite);
+}
+
+export async function registrarPeca(ctx: AuditContext, data: {
+  vehicleId: number; tipo: string; descricao: string; marca?: string | null;
+  codigoPeca?: string | null; quantidade?: number | null; unidade?: string | null;
+  custoUnitario?: number | null; odometro?: number | null; supplierId?: number | null;
+  proximaKm?: number | null; proximaEm?: Date | null; garantiaMeses?: number | null;
+  manutencaoId?: number | null; notas?: string | null;
+}) {
+  if (!data.descricao.trim()) throw new Error("Informe a descrição da peça ou serviço.");
+  const qtd = data.quantidade ?? 1;
+  const total = data.custoUnitario != null ? data.custoUnitario * qtd : null;
+
+  return withAudit(ctx, async (tx) => {
+    const [p] = await tx.insert(vehicleParts).values({
+      organizationId: ctx.orgId!, vehicleId: data.vehicleId,
+      manutencaoId: data.manutencaoId ?? null,
+      tipo: data.tipo || "peca",
+      descricao: data.descricao.trim(), marca: data.marca || null, codigoPeca: data.codigoPeca || null,
+      quantidade: String(qtd), unidade: data.unidade || "un",
+      custoUnitario: data.custoUnitario != null ? String(data.custoUnitario) : null,
+      custoTotal: total != null ? String(total) : null,
+      odometro: data.odometro ?? null,
+      supplierId: data.supplierId ?? null,
+      proximaKm: data.proximaKm ?? null, proximaEm: data.proximaEm ?? null,
+      garantiaMeses: data.garantiaMeses ?? null,
+      notas: data.notas || null,
+      createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+    }).returning({ id: vehicleParts.id });
+    return p.id;
+  });
+}
+
+/**
+ * Trocas vencidas ou próximas do vencimento.
+ * Vence pelo que chegar primeiro — quilometragem ou data.
+ */
+export async function trocasPendentes(orgId: number, margemKm = 1000, margemDias = 15) {
+  const limite = new Date();
+  limite.setDate(limite.getDate() + margemDias);
+
+  const linhas = await db.select({
+    id: vehicleParts.id, vehicleId: vehicleParts.vehicleId,
+    placa: vehicles.plate, marca: vehicles.brand, modelo: vehicles.model,
+    odometroAtual: vehicles.odometer,
+    tipo: vehicleParts.tipo, descricao: vehicleParts.descricao,
+    proximaKm: vehicleParts.proximaKm, proximaEm: vehicleParts.proximaEm,
+    trocadoEm: vehicleParts.trocadoEm,
+  })
+    .from(vehicleParts)
+    .innerJoin(vehicles, eq(vehicles.id, vehicleParts.vehicleId))
+    .where(and(
+      eq(vehicleParts.organizationId, orgId),
+      isNull(vehicleParts.deletedAt),
+      isNull(vehicles.deletedAt),
+      sql`(${vehicleParts.proximaKm} is not null or ${vehicleParts.proximaEm} is not null)`,
+    ));
+
+  const agora = new Date();
+  return linhas
+    .map((l) => {
+      const faltamKm = l.proximaKm != null ? l.proximaKm - l.odometroAtual : null;
+      const faltamDias = l.proximaEm ? Math.ceil((l.proximaEm.getTime() - agora.getTime()) / 86400000) : null;
+      const vencidoKm = faltamKm != null && faltamKm <= 0;
+      const vencidoData = faltamDias != null && faltamDias <= 0;
+      const perto = (faltamKm != null && faltamKm <= margemKm) || (faltamDias != null && faltamDias <= margemDias);
+      return { ...l, faltamKm, faltamDias, vencido: vencidoKm || vencidoData, perto };
+    })
+    .filter((l) => l.vencido || l.perto)
+    .sort((a, b) => Number(b.vencido) - Number(a.vencido) || (a.faltamKm ?? 9e9) - (b.faltamKm ?? 9e9));
+}
+
+// -------------------------------------------------------------------- multas
+
+export async function multasDoVeiculo(orgId: number, vehicleId: number) {
+  return db.select().from(vehicleFines)
+    .where(and(
+      eq(vehicleFines.organizationId, orgId),
+      eq(vehicleFines.vehicleId, vehicleId),
+      isNull(vehicleFines.deletedAt),
+    ))
+    .orderBy(desc(vehicleFines.ocorridaEm));
+}
+
+/**
+ * Registra a multa e, quando há data da infração, aponta quem estava com o
+ * veículo naquele momento — é o que sustenta a indicação do condutor.
+ */
+export async function registrarMulta(ctx: AuditContext, data: {
+  vehicleId: number; descricao: string; autoInfracao?: string | null; ocorridaEm?: Date | null;
+  local?: string | null; valor?: number | null; pontos?: number | null; vencimento?: Date | null;
+  notas?: string | null;
+}) {
+  if (!data.descricao.trim()) throw new Error("Informe a descrição da infração.");
+  const org = ctx.orgId!;
+
+  let condutorTipo: string | null = null;
+  let condutorId: number | null = null;
+  let tripId: number | null = null;
+  if (data.ocorridaEm) {
+    const [t] = await db.select({
+      id: vehicleTrips.id, tipo: vehicleTrips.condutorTipo, cid: vehicleTrips.condutorId,
+    })
+      .from(vehicleTrips)
+      .where(and(
+        eq(vehicleTrips.organizationId, org),
+        eq(vehicleTrips.vehicleId, data.vehicleId),
+        isNull(vehicleTrips.deletedAt),
+        eq(vehicleTrips.status, "concluida"),
+        lte(vehicleTrips.saidaEm, data.ocorridaEm),
+        gte(vehicleTrips.retornoEm, data.ocorridaEm),
+      ))
+      .limit(1);
+    if (t) { condutorTipo = t.tipo; condutorId = t.cid; tripId = t.id; }
+  }
+
+  return withAudit(ctx, async (tx) => {
+    const [m] = await tx.insert(vehicleFines).values({
+      organizationId: org, vehicleId: data.vehicleId, tripId,
+      autoInfracao: data.autoInfracao || null,
+      descricao: data.descricao.trim(),
+      ocorridaEm: data.ocorridaEm ?? null,
+      local: data.local || null,
+      valor: data.valor != null ? String(data.valor) : null,
+      pontos: data.pontos ?? null,
+      vencimento: data.vencimento ?? null,
+      condutorTipo, condutorId,
+      notas: data.notas || null,
+      createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+    }).returning({ id: vehicleFines.id });
+    return { id: m.id, condutorIdentificado: condutorId != null };
+  });
+}
+
+// ----------------------------------------------------------------- documentos
+
+export async function documentosDoVeiculo(orgId: number, vehicleId: number) {
+  return db.select().from(vehicleDocs)
+    .where(and(
+      eq(vehicleDocs.organizationId, orgId),
+      eq(vehicleDocs.vehicleId, vehicleId),
+      isNull(vehicleDocs.deletedAt),
+    ))
+    .orderBy(desc(vehicleDocs.validoAte));
+}
+
+export async function registrarDocumento(ctx: AuditContext, data: {
+  vehicleId: number; tipo: string; numero?: string | null;
+  emitidoEm?: Date | null; validoAte?: Date | null; valor?: number | null; notas?: string | null;
+}) {
+  if (!data.tipo.trim()) throw new Error("Informe o tipo do documento.");
+  return withAudit(ctx, async (tx) => {
+    await tx.insert(vehicleDocs).values({
+      organizationId: ctx.orgId!, vehicleId: data.vehicleId,
+      tipo: data.tipo.trim(), numero: data.numero || null,
+      emitidoEm: data.emitidoEm ?? null, validoAte: data.validoAte ?? null,
+      valor: data.valor != null ? String(data.valor) : null,
+      notas: data.notas || null,
+      createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+    });
+    // CRLV é o documento que o cadastro do veículo acompanha
+    if (data.validoAte && /crlv|licenciamento/i.test(data.tipo)) {
+      await tx.update(vehicles).set({
+        crlvExpiry: data.validoAte, updatedAt: new Date(), updatedBy: ctx.userId ?? null,
+      }).where(eq(vehicles.id, data.vehicleId));
+    }
+  });
+}
+
+// -------------------------------------------------------------------- painel
+
+/** Custo do veículo por origem, para saber onde o dinheiro está indo. */
+export async function custoTotalDoVeiculo(orgId: number, vehicleId: number) {
+  const [comb, pecas, mult, seg, manut] = await Promise.all([
+    db.select({ v: sql<number>`coalesce(sum(${vehicleFuelings.total}),0)::float` }).from(vehicleFuelings)
+      .where(and(eq(vehicleFuelings.vehicleId, vehicleId), eq(vehicleFuelings.organizationId, orgId), isNull(vehicleFuelings.deletedAt))),
+    db.select({ v: sql<number>`coalesce(sum(${vehicleParts.custoTotal}),0)::float` }).from(vehicleParts)
+      .where(and(eq(vehicleParts.vehicleId, vehicleId), eq(vehicleParts.organizationId, orgId), isNull(vehicleParts.deletedAt))),
+    db.select({ v: sql<number>`coalesce(sum(${vehicleFines.valor}),0)::float` }).from(vehicleFines)
+      .where(and(eq(vehicleFines.vehicleId, vehicleId), eq(vehicleFines.organizationId, orgId), isNull(vehicleFines.deletedAt))),
+    db.select({ v: sql<number>`coalesce(sum(${vehicleInsurances.premio}),0)::float` }).from(vehicleInsurances)
+      .where(and(eq(vehicleInsurances.vehicleId, vehicleId), eq(vehicleInsurances.organizationId, orgId), isNull(vehicleInsurances.deletedAt))),
+    db.select({ v: sql<number>`coalesce(sum(${maintenances.cost}),0)::float` }).from(maintenances)
+      .where(and(
+        eq(maintenances.itemType, "vehicle"), eq(maintenances.itemId, vehicleId),
+        eq(maintenances.organizationId, orgId), isNull(maintenances.deletedAt),
+      )),
+  ]);
+  const combustivel = comb[0]?.v ?? 0, pecasV = pecas[0]?.v ?? 0;
+  const multas = mult[0]?.v ?? 0, seguro = seg[0]?.v ?? 0, manutencao = manut[0]?.v ?? 0;
+  return {
+    combustivel, pecas: pecasV, multas, seguro, manutencao,
+    total: combustivel + pecasV + multas + seguro + manutencao,
+  };
+}
+
+/** Resumo da frota para o painel. */
+export async function resumoFrota(orgId: number) {
+  const [r] = await db.select({
+    total: sql<number>`count(*)::int`,
+    disponiveis: sql<number>`count(*) filter (where ${vehicles.situacao} = 'disponivel')::int`,
+    emUso: sql<number>`count(*) filter (where ${vehicles.situacao} = 'em_uso')::int`,
+    manutencao: sql<number>`count(*) filter (where ${vehicles.situacao} = 'manutencao')::int`,
+    semTag: sql<number>`count(*) filter (where ${vehicles.assetTag} is null)::int`,
+    crlvVencido: sql<number>`count(*) filter (where ${vehicles.crlvExpiry} < now())::int`,
+    seguroVencido: sql<number>`count(*) filter (where ${vehicles.insuranceExpiry} < now())::int`,
+  }).from(vehicles)
+    .where(and(eq(vehicles.organizationId, orgId), isNull(vehicles.deletedAt)));
+  return r ?? { total: 0, disponiveis: 0, emUso: 0, manutencao: 0, semTag: 0, crlvVencido: 0, seguroVencido: 0 };
+}
+
+/** Desempenho por condutor: quantas viagens, quantos km e que nota tirou. */
+export async function desempenhoCondutores(orgId: number, limite = 20) {
+  return db.select({
+    condutorTipo: vehicleTrips.condutorTipo,
+    condutorId: vehicleTrips.condutorId,
+    nome: sql<string>`max(${vehicleTrips.condutorNome})`,
+    viagens: sql<number>`count(*)::int`,
+    km: sql<number>`coalesce(sum(${vehicleTrips.odometroRetorno} - ${vehicleTrips.odometroSaida}),0)::int`,
+    notaMedia: sql<number | null>`round(avg(${vehicleTrips.avaliacaoNota}), 2)::float`,
+    avaliadas: sql<number>`count(${vehicleTrips.avaliacaoNota})::int`,
+    comAvaria: sql<number>`count(*) filter (where ${vehicleTrips.avarias} is not null and ${vehicleTrips.avarias} <> '')::int`,
+  })
+    .from(vehicleTrips)
+    .where(and(
+      eq(vehicleTrips.organizationId, orgId),
+      eq(vehicleTrips.status, "concluida"),
+      isNotNull(vehicleTrips.retornoEm),
+      isNull(vehicleTrips.deletedAt),
+    ))
+    .groupBy(vehicleTrips.condutorTipo, vehicleTrips.condutorId)
+    .orderBy(desc(sql`count(*)`))
+    .limit(limite);
+}

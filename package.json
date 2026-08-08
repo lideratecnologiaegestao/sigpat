@@ -15,6 +15,7 @@
     "db:push": "drizzle-kit push",
     "db:seed": "tsx src/db/seed.ts",
     "db:seed-contabil": "tsx src/db/seed-contabil.ts",
+    "db:permissoes": "tsx src/db/seed-permissoes.ts",
     "db:triggers": "tsx src/db/apply-triggers.ts",
     "db:backfill-terms": "tsx src/db/backfill-terms.ts",
     "db:backup": "tsx src/db/backup-cli.ts",

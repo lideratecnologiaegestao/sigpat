@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, BarChart3, Package, Contact, Boxes, KeyRound, Car, Building2, ClipboardList,
   Wrench, Inbox, ScanLine, QrCode, ArrowLeftRight, FileBarChart, ScrollText, Trash2, Settings, Bell,
-  Headphones, Cpu, Upload, HandCoins, CalendarDays, Landmark,
+  Headphones, Cpu, Upload, HandCoins, CalendarDays, Landmark, CarFront, Undo2,
 } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: React.ComponentType<{ size?: number }> };
@@ -50,6 +50,8 @@ export const NAV_GROUPS: NavGroup[] = [
     itens: [
       { href: "/agenda", label: "Agenda", icon: CalendarDays },
       { href: "/emprestimos", label: "Empréstimos", icon: HandCoins },
+      { href: "/frota/saida", label: "Saída de veículo", icon: CarFront },
+      { href: "/frota/retorno", label: "Retorno de veículo", icon: Undo2 },
       { href: "/inventario", label: "Inventário", icon: ClipboardList },
       { href: "/movimentacoes", label: "Movimentações", icon: ArrowLeftRight },
       { href: "/manutencao", label: "Manutenção", icon: Wrench },

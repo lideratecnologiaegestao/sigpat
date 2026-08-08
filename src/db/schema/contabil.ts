@@ -74,6 +74,12 @@ export const indiceValores = pgTable("indice_valores", {
 export const bemCompetencias = pgTable("bem_competencias", {
   id: pk(),
   organizationId: orgId().references(() => organizations.id),
+  /** Qual cadastro `assetId` endereça: asset (bem móvel) ou vehicle (frota). */
+  bemTipo: varchar("bem_tipo", { length: 16 }).notNull().default("asset"),
+  /**
+   * Id do bem no cadastro indicado por `bemTipo`. O nome ficou de quando só
+   * havia bens móveis; hoje um veículo também deprecia e é reavaliado aqui.
+   */
   assetId: bigint("asset_id", { mode: "number" }).notNull(),
   competencia: varchar("competencia", { length: 7 }).notNull(),
 
@@ -90,7 +96,7 @@ export const bemCompetencias = pgTable("bem_competencias", {
   fechadaEm: timestamp("fechada_em", { withTimezone: true }).notNull().defaultNow(),
   ...trail(),
 }, (t) => [
-  uniqueIndex("bem_competencias_uq").on(t.assetId, t.competencia),
+  uniqueIndex("bem_competencias_uq").on(t.bemTipo, t.assetId, t.competencia),
   index("bem_competencias_org_idx").on(t.organizationId, t.competencia),
 ]);
 

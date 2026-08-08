@@ -55,3 +55,12 @@ export const naturezaSaldoEnum = pgEnum("natureza_saldo", ["devedora", "credora"
 export const origemBemEnum = pgEnum("origem_bem", [
   "compra", "doacao", "comodato", "permuta", "producao_propria", "outra",
 ]);
+
+// ---- Frota ----
+// Aqui pelo mesmo motivo dos de contabilidade: phase3.ts (veículo) e frota.ts
+// (viagens) precisam deste enum, e um importa o outro.
+
+/** Situação operacional do veículo — separa "parado na oficina" de "disponível". */
+export const veiculoSituacaoEnum = pgEnum("veiculo_situacao", [
+  "disponivel", "em_uso", "manutencao", "indisponivel", "baixado",
+]);

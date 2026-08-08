@@ -3,7 +3,7 @@ import { and, eq, isNull, asc, desc, sql, lte, gte } from "drizzle-orm";
 import { db } from "@/db";
 import {
   contasContabeis, indicesEconomicos, indiceValores, bemCompetencias, fechamentos,
-  assets, categories, organizations,
+  assets, categories, organizations, vehicles,
 } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
 import { semearPlanoDeContas } from "@/db/seed-plano";
@@ -106,24 +106,47 @@ export async function fecharCompetencia(ctx: AuditContext, competencia: string):
   const anterior = compAnterior(competencia);
   const fimDoMes = new Date(Number(competencia.slice(0, 4)), Number(competencia.slice(5, 7)), 0, 23, 59, 59);
 
-  // bens ativos com custo conhecido
-  const bens = await db.select({
-    id: assets.id,
-    custo: assets.purchaseCost,
-    valorJusto: assets.valorJusto,
-    origem: assets.origem,
-    vidaUtil: assets.vidaUtilMeses,
-    residual: assets.valorResidual,
-    inicio: assets.inicioDepreciacao,
-    compra: assets.purchaseDate,
-    contaId: assets.contaContabilId,
-    categoriaId: assets.categoryId,
-    catConta: categories.contaContabilId,
-    catIndice: categories.indiceId,
-  })
-    .from(assets)
-    .leftJoin(categories, eq(categories.id, assets.categoryId))
-    .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt)));
+  // Bens móveis e veículos são apurados juntos: os dois são imobilizado,
+  // depreciam pela mesma regra e entram no mesmo relatório. `bemTipo` mantém
+  // as duas origens distinguíveis na linha de competência.
+  const [moveis, frota] = await Promise.all([
+    db.select({
+      id: assets.id,
+      custo: assets.purchaseCost,
+      valorJusto: assets.valorJusto,
+      origem: assets.origem,
+      vidaUtil: assets.vidaUtilMeses,
+      residual: assets.valorResidual,
+      inicio: assets.inicioDepreciacao,
+      compra: assets.purchaseDate,
+      contaId: assets.contaContabilId,
+      catConta: categories.contaContabilId,
+      catIndice: categories.indiceId,
+    })
+      .from(assets)
+      .leftJoin(categories, eq(categories.id, assets.categoryId))
+      .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt))),
+    db.select({
+      id: vehicles.id,
+      custo: vehicles.purchaseCost,
+      valorJusto: vehicles.valorJusto,
+      origem: vehicles.origem,
+      vidaUtil: vehicles.vidaUtilMeses,
+      residual: vehicles.valorResidual,
+      inicio: vehicles.inicioDepreciacao,
+      compra: vehicles.purchaseDate,
+      contaId: vehicles.contaContabilId,
+      catConta: categories.contaContabilId,
+      catIndice: categories.indiceId,
+    })
+      .from(vehicles)
+      .leftJoin(categories, eq(categories.id, vehicles.categoryId))
+      .where(and(eq(vehicles.organizationId, org), isNull(vehicles.deletedAt))),
+  ]);
+  const bens = [
+    ...moveis.map((b) => ({ ...b, bemTipo: "asset" as const })),
+    ...frota.map((b) => ({ ...b, bemTipo: "vehicle" as const })),
+  ];
 
   // Índice padrão de cada conta: o bem classificado só pela conta contábil
   // (sem categoria) também precisa ser corrigido.
@@ -134,7 +157,8 @@ export async function fecharCompetencia(ctx: AuditContext, competencia: string):
   // saldos do mês anterior, para acumular
   const anteriores = await db.select().from(bemCompetencias)
     .where(and(eq(bemCompetencias.organizationId, org), isNull(bemCompetencias.deletedAt), eq(bemCompetencias.competencia, anterior)));
-  const porBem = new Map(anteriores.map((a) => [a.assetId, a]));
+  // a chave carrega o tipo: bem móvel #7 e veículo #7 são coisas diferentes
+  const porBem = new Map(anteriores.map((a) => [`${a.bemTipo}:${a.assetId}`, a]));
 
   // variação de cada índice na competência
   const variacoes = await db.select({
@@ -158,7 +182,7 @@ export async function fecharCompetencia(ctx: AuditContext, competencia: string):
     if (custo <= 0) { semDados++; continue; }
 
     const inicio = b.inicio ?? b.compra;
-    const ant = porBem.get(b.id);
+    const ant = porBem.get(`${b.bemTipo}:${b.id}`);
     const acumuladaAnterior = dec(ant?.depreciacaoAcumulada);
     const residual = dec(b.residual);
 
@@ -183,7 +207,7 @@ export async function fecharCompetencia(ctx: AuditContext, competencia: string):
     const valorAtualizado = Math.max(residual * proporcao, custoAtualizado - acumulada * proporcao);
 
     linhas.push({
-      organizationId: org, assetId: b.id, competencia,
+      organizationId: org, bemTipo: b.bemTipo, assetId: b.id, competencia,
       custoOriginal: custo.toFixed(2),
       depreciacaoMes: depMes.toFixed(2),
       depreciacaoAcumulada: acumulada.toFixed(2),
@@ -207,7 +231,7 @@ export async function fecharCompetencia(ctx: AuditContext, competencia: string):
     for (let i = 0; i < linhas.length; i += BLOCO) {
       await tx.insert(bemCompetencias).values(linhas.slice(i, i + BLOCO))
         .onConflictDoUpdate({
-          target: [bemCompetencias.assetId, bemCompetencias.competencia],
+          target: [bemCompetencias.bemTipo, bemCompetencias.assetId, bemCompetencias.competencia],
           set: {
             custoOriginal: sql`excluded.custo_original`,
             depreciacaoMes: sql`excluded.depreciacao_mes`,
@@ -356,20 +380,45 @@ export async function listarFechamentos(orgId: number) {
  * É o formato que o contador usa para conferir com o Balanço.
  */
 export async function posicaoImobilizado(orgId: number, competencia: string) {
-  const linhas = await db.select({
-    assetId: bemCompetencias.assetId,
+  const onde = and(
+    eq(bemCompetencias.organizationId, orgId),
+    isNull(bemCompetencias.deletedAt),
+    eq(bemCompetencias.competencia, competencia),
+  );
+  const colunas = {
     custo: bemCompetencias.custoOriginal,
     depMes: bemCompetencias.depreciacaoMes,
     depAcum: bemCompetencias.depreciacaoAcumulada,
     contabil: bemCompetencias.valorContabil,
     atualizado: bemCompetencias.valorAtualizado,
-    nome: assets.name, tag: assets.assetTag, origem: assets.origem,
-    contaAsset: assets.contaContabilId, contaCategoria: categories.contaContabilId,
-  })
-    .from(bemCompetencias)
-    .innerJoin(assets, eq(assets.id, bemCompetencias.assetId))
-    .leftJoin(categories, eq(categories.id, assets.categoryId))
-    .where(and(eq(bemCompetencias.organizationId, orgId), isNull(bemCompetencias.deletedAt), eq(bemCompetencias.competencia, competencia)));
+  };
+
+  // Dois SELECTs porque cada tipo de bem mora numa tabela diferente; o innerJoin
+  // também descarta a linha cujo bem foi desativado depois do fechamento.
+  const [dosMoveis, daFrota] = await Promise.all([
+    db.select({
+      ...colunas,
+      bemTipo: bemCompetencias.bemTipo, assetId: bemCompetencias.assetId,
+      nome: assets.name, tag: assets.assetTag, origem: assets.origem,
+      contaAsset: assets.contaContabilId, contaCategoria: categories.contaContabilId,
+    })
+      .from(bemCompetencias)
+      .innerJoin(assets, eq(assets.id, bemCompetencias.assetId))
+      .leftJoin(categories, eq(categories.id, assets.categoryId))
+      .where(and(onde, eq(bemCompetencias.bemTipo, "asset"))),
+    db.select({
+      ...colunas,
+      bemTipo: bemCompetencias.bemTipo, assetId: bemCompetencias.assetId,
+      nome: sql<string>`concat_ws(' ', ${vehicles.brand}, ${vehicles.model}, '—', ${vehicles.plate})`,
+      tag: vehicles.assetTag, origem: vehicles.origem,
+      contaAsset: vehicles.contaContabilId, contaCategoria: categories.contaContabilId,
+    })
+      .from(bemCompetencias)
+      .innerJoin(vehicles, eq(vehicles.id, bemCompetencias.assetId))
+      .leftJoin(categories, eq(categories.id, vehicles.categoryId))
+      .where(and(onde, eq(bemCompetencias.bemTipo, "vehicle"))),
+  ]);
+  const linhas = [...dosMoveis, ...daFrota];
 
   const contas = await listarContas(orgId);
   const porId = new Map(contas.map((c) => [c.id, c]));
@@ -434,18 +483,38 @@ export async function prestacaoDeContas(orgId: number, de: string, ate: string) 
       )),
   ]);
 
-  // aquisições do período, por origem
-  const aquisicoes = await db.select({
-    origem: assets.origem,
-    quantidade: sql<number>`count(*)::int`,
-    valor: sql<number>`coalesce(sum(coalesce(${assets.valorJusto}, ${assets.purchaseCost})),0)::float`,
-  })
-    .from(assets)
-    .where(and(
-      eq(assets.organizationId, orgId), isNull(assets.deletedAt),
-      sql`to_char(${assets.purchaseDate}, 'YYYY-MM') between ${de} and ${ate}`,
-    ))
-    .groupBy(assets.origem);
+  // aquisições do período, por origem — bens móveis e veículos somados
+  const [aqMoveis, aqFrota] = await Promise.all([
+    db.select({
+      origem: assets.origem,
+      quantidade: sql<number>`count(*)::int`,
+      valor: sql<number>`coalesce(sum(coalesce(${assets.valorJusto}, ${assets.purchaseCost})),0)::float`,
+    })
+      .from(assets)
+      .where(and(
+        eq(assets.organizationId, orgId), isNull(assets.deletedAt),
+        sql`to_char(${assets.purchaseDate}, 'YYYY-MM') between ${de} and ${ate}`,
+      ))
+      .groupBy(assets.origem),
+    db.select({
+      origem: vehicles.origem,
+      quantidade: sql<number>`count(*)::int`,
+      valor: sql<number>`coalesce(sum(coalesce(${vehicles.valorJusto}, ${vehicles.purchaseCost})),0)::float`,
+    })
+      .from(vehicles)
+      .where(and(
+        eq(vehicles.organizationId, orgId), isNull(vehicles.deletedAt),
+        sql`to_char(${vehicles.purchaseDate}, 'YYYY-MM') between ${de} and ${ate}`,
+      ))
+      .groupBy(vehicles.origem),
+  ]);
+  const porOrigem = new Map<string, { origem: string; quantidade: number; valor: number }>();
+  for (const a of [...aqMoveis, ...aqFrota]) {
+    const at = porOrigem.get(a.origem) ?? { origem: a.origem, quantidade: 0, valor: 0 };
+    at.quantidade += a.quantidade; at.valor += a.valor;
+    porOrigem.set(a.origem, at);
+  }
+  const aquisicoes = [...porOrigem.values()];
 
   return {
     de, ate,
@@ -461,16 +530,35 @@ export async function prestacaoDeContas(orgId: number, de: string, ate: string) 
 
 /** Bens que impedem um fechamento completo, por faltar dado contábil. */
 export async function pendenciasContabeis(orgId: number) {
-  const [r] = await db.select({
-    semCusto: sql<number>`count(*) filter (where coalesce(${assets.purchaseCost}, ${assets.valorJusto}) is null)::int`,
-    semVidaUtil: sql<number>`count(*) filter (where ${assets.vidaUtilMeses} is null)::int`,
-    semConta: sql<number>`count(*) filter (where ${assets.contaContabilId} is null and ${categories.contaContabilId} is null)::int`,
-    total: sql<number>`count(*)::int`,
-  })
-    .from(assets)
-    .leftJoin(categories, eq(categories.id, assets.categoryId))
-    .where(and(eq(assets.organizationId, orgId), isNull(assets.deletedAt)));
-  return r ?? { semCusto: 0, semVidaUtil: 0, semConta: 0, total: 0 };
+  const [moveis, frota] = await Promise.all([
+    db.select({
+      semCusto: sql<number>`count(*) filter (where coalesce(${assets.purchaseCost}, ${assets.valorJusto}) is null)::int`,
+      semVidaUtil: sql<number>`count(*) filter (where ${assets.vidaUtilMeses} is null)::int`,
+      semConta: sql<number>`count(*) filter (where ${assets.contaContabilId} is null and ${categories.contaContabilId} is null)::int`,
+      total: sql<number>`count(*)::int`,
+    })
+      .from(assets)
+      .leftJoin(categories, eq(categories.id, assets.categoryId))
+      .where(and(eq(assets.organizationId, orgId), isNull(assets.deletedAt))),
+    db.select({
+      semCusto: sql<number>`count(*) filter (where coalesce(${vehicles.purchaseCost}, ${vehicles.valorJusto}) is null)::int`,
+      semVidaUtil: sql<number>`count(*) filter (where ${vehicles.vidaUtilMeses} is null)::int`,
+      semConta: sql<number>`count(*) filter (where ${vehicles.contaContabilId} is null and ${categories.contaContabilId} is null)::int`,
+      total: sql<number>`count(*)::int`,
+    })
+      .from(vehicles)
+      .leftJoin(categories, eq(categories.id, vehicles.categoryId))
+      .where(and(eq(vehicles.organizationId, orgId), isNull(vehicles.deletedAt))),
+  ]);
+  const a = moveis[0] ?? { semCusto: 0, semVidaUtil: 0, semConta: 0, total: 0 };
+  const v = frota[0] ?? { semCusto: 0, semVidaUtil: 0, semConta: 0, total: 0 };
+  return {
+    semCusto: a.semCusto + v.semCusto,
+    semVidaUtil: a.semVidaUtil + v.semVidaUtil,
+    semConta: a.semConta + v.semConta,
+    total: a.total + v.total,
+    veiculos: v,
+  };
 }
 
 /** Aplica a conta e o índice sugeridos a todas as categorias que ainda não têm. */

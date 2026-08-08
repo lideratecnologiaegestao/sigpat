@@ -4,20 +4,53 @@ import { vehicles, vehicleFuelings } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
 
 export type VehicleInput = {
-  plate: string; renavam?: string | null; chassi?: string | null; brand?: string | null; model?: string | null;
+  plate: string; assetTag?: string | null;
+  renavam?: string | null; chassi?: string | null; brand?: string | null; model?: string | null;
   yearManufacture?: number | null; yearModel?: number | null; color?: string | null;
   fuel?: string | null; category?: string | null; odometer?: number | null;
   crlvExpiry?: Date | null; insuranceExpiry?: Date | null; notes?: string | null;
   categoryId?: number | null; subcategoryId?: number | null;
+  // operação
+  situacao?: string | null; loanable?: boolean;
+  cnhCategoriaExigida?: string | null;
+  capacidadeTanque?: number | null; consumoReferencia?: number | null;
+  // contabilidade — só chegam preenchidos quando o módulo está habilitado
+  contaContabilId?: number | null; origem?: string | null;
+  purchaseDate?: Date | null; purchaseCost?: number | null; valorJusto?: number | null;
+  vidaUtilMeses?: number | null; valorResidual?: number | null; inicioDepreciacao?: Date | null;
 };
+
+/**
+ * Campos contábeis normalizados. `undefined` (módulo desligado) não vira `null`:
+ * apagaria valores já lançados de quem desligou o módulo temporariamente.
+ */
+function camposContabeis(d: VehicleInput) {
+  const v: Record<string, unknown> = {};
+  if (d.contaContabilId !== undefined) v.contaContabilId = d.contaContabilId;
+  if (d.origem !== undefined && d.origem) v.origem = d.origem;
+  if (d.purchaseDate !== undefined) v.purchaseDate = d.purchaseDate;
+  if (d.purchaseCost !== undefined) v.purchaseCost = d.purchaseCost != null ? String(d.purchaseCost) : null;
+  if (d.valorJusto !== undefined) v.valorJusto = d.valorJusto != null ? String(d.valorJusto) : null;
+  if (d.vidaUtilMeses !== undefined) v.vidaUtilMeses = d.vidaUtilMeses;
+  if (d.valorResidual !== undefined) v.valorResidual = d.valorResidual != null ? String(d.valorResidual) : null;
+  if (d.inicioDepreciacao !== undefined) v.inicioDepreciacao = d.inicioDepreciacao;
+  return v;
+}
 
 const clean = (d: VehicleInput) => ({
   plate: d.plate.toUpperCase(),
+  assetTag: d.assetTag || null,
   renavam: d.renavam || null, chassi: d.chassi || null, brand: d.brand || null, model: d.model || null,
   yearManufacture: d.yearManufacture ?? null, yearModel: d.yearModel ?? null, color: d.color || null,
   fuel: (d.fuel || "flex") as VehicleInput["fuel"], category: (d.category || "car") as VehicleInput["category"],
   odometer: d.odometer ?? 0, crlvExpiry: d.crlvExpiry ?? null, insuranceExpiry: d.insuranceExpiry ?? null, notes: d.notes || null,
   categoryId: d.categoryId ?? null, subcategoryId: d.subcategoryId ?? null,
+  situacao: (d.situacao || "disponivel") as "disponivel",
+  loanable: d.loanable ?? true,
+  cnhCategoriaExigida: d.cnhCategoriaExigida ? d.cnhCategoriaExigida.toUpperCase() : null,
+  capacidadeTanque: d.capacidadeTanque != null ? String(d.capacidadeTanque) : null,
+  consumoReferencia: d.consumoReferencia != null ? String(d.consumoReferencia) : null,
+  ...camposContabeis(d),
 });
 
 export async function createVehicle(ctx: AuditContext, data: VehicleInput) {

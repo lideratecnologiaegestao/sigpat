@@ -12,6 +12,7 @@ export * from "./licenses";
 export * from "./maintenance";
 export * from "./phase2";
 export * from "./phase3";
+export * from "./frota";
 export * from "./people";
 export * from "./terms";
 export * from "./app";

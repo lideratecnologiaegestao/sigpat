@@ -26,6 +26,7 @@ const DOMAIN_TABLES = [
   "accessories", "accessory_checkouts", "components", "component_assets",
   "capture_sessions", "device_tokens", "kit_loans", "kit_loan_photos", "reservas",
   "contas_contabeis", "indices_economicos", "indice_valores", "bem_competencias", "fechamentos",
+  "vehicle_trips", "vehicle_tires", "vehicle_insurances", "vehicle_parts", "vehicle_fines", "vehicle_docs",
 ];
 
 /**

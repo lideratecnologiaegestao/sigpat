@@ -9,10 +9,16 @@ const s = await import("./schema");
 const { withAudit } = await import("./context");
 const { sql } = await import("drizzle-orm");
 
+/**
+ * Recursos do catálogo de permissões.
+ * Precisa cobrir tudo que o código exige em `assertCan` — um recurso que falte
+ * aqui vira "Sem permissão" para todo mundo que não seja super-admin.
+ * Conferido por `npm run db:permissoes`.
+ */
 const RESOURCES = [
   "asset", "movement", "location", "department", "category", "manufacturer",
   "supplier", "asset_model", "status", "user", "role", "org", "audit", "report",
-  "contabil",
+  "contabil", "vehicle", "real_estate", "kit", "person", "tag", "webhook", "license",
 ];
 const ACTIONS = ["view", "create", "update", "delete", "restore", "checkout", "checkin", "export", "audit", "manage"];
 

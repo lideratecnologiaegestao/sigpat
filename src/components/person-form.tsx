@@ -6,6 +6,7 @@ type Opt = { id: number; name: string };
 export type PersonFormData = {
   id?: number; name?: string | null; type?: string | null; document?: string | null; rg?: string | null;
   email?: string | null; phone?: string | null; registration?: string | null; departmentId?: number | null; notes?: string | null;
+  cnh?: string | null; cnhCategoria?: string | null; cnhValidade?: Date | string | null;
 };
 
 export const PERSON_TYPES = [
@@ -34,6 +35,20 @@ export function PersonForm({ action, person, departments, submitLabel }: {
             <option value="">—</option>
             {departments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </Select>
+        </Field>
+
+        {/* Habilitação — preenchida só para quem dirige veículos da frota.
+            A validade é copiada para a viagem no momento da saída. */}
+        <div className="sm:col-span-3 mt-1 border-t pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Habilitação <span className="font-normal normal-case">(só para condutores da frota)</span>
+        </div>
+        <Field label="CNH" htmlFor="cnh"><Input id="cnh" name="cnh" defaultValue={person?.cnh ?? ""} /></Field>
+        <Field label="Categoria" htmlFor="cnhCategoria" hint="A, B, C, D, E ou combinações (AB).">
+          <Input id="cnhCategoria" name="cnhCategoria" maxLength={8} defaultValue={person?.cnhCategoria ?? ""} placeholder="B" />
+        </Field>
+        <Field label="Validade" htmlFor="cnhValidade">
+          <Input id="cnhValidade" name="cnhValidade" type="date"
+            defaultValue={person?.cnhValidade ? new Date(person.cnhValidade).toISOString().slice(0, 10) : ""} />
         </Field>
 
         <div className="sm:col-span-3"><Field label="Observações" htmlFor="notes"><Textarea id="notes" name="notes" defaultValue={person?.notes ?? ""} /></Field></div>

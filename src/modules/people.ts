@@ -7,12 +7,17 @@ export type PersonInput = {
   name: string; type?: string | null; document?: string | null; rg?: string | null;
   email?: string | null; phone?: string | null; registration?: string | null;
   departmentId?: number | null; notes?: string | null;
+  // habilitação — só para quem dirige veículos da frota
+  cnh?: string | null; cnhCategoria?: string | null; cnhValidade?: Date | null;
 };
 
 const clean = (d: PersonInput) => ({
   name: d.name, type: (d.type || "member") as PersonInput["type"],
   document: d.document || null, rg: d.rg || null, email: d.email || null, phone: d.phone || null,
   registration: d.registration || null, departmentId: d.departmentId ?? null, notes: d.notes || null,
+  cnh: d.cnh || null,
+  cnhCategoria: d.cnhCategoria ? d.cnhCategoria.toUpperCase() : null,
+  cnhValidade: d.cnhValidade ?? null,
 });
 
 export async function createPerson(ctx: AuditContext, data: PersonInput) {
