@@ -1,24 +1,42 @@
 # 04 — Segurança & Auditoria
 
 > Princípio-mestre: **nada é apagado; tudo é auditado.**
+> Este documento distingue o que está **implementado** do que continua **previsto**.
 
-## 1. Autenticação
-- **Auth.js (NextAuth v5)** com provedor de credenciais (senha via Argon2id) + OAuth opcional (Google/Microsoft para escolas/empresas).
-- **2FA TOTP** (app autenticador) com códigos de backup; pode ser **obrigatório por organização**.
-- Política de senha configurável (tamanho, complexidade, expiração), bloqueio por tentativas (`login_attempts`), lockout temporário.
-- Sessões com expiração, "lembrar-me", revogação; cookies `HttpOnly`, `Secure`, `SameSite`.
-- Recuperação de senha por token de uso único com expiração.
+## 1. Autenticação — implementado
 
-## 2. Autorização (RBAC + escopo)
-- Modelo **`roles` × `permissions`** (recurso × ação) com efeito `allow|deny`.
-- Recursos: asset, license, consumable, accessory, component, vehicle, real_estate, movement, inventory, maintenance, report, audit, user, role, org, settings, webhook, tag.
-- Ações: `view, create, update, delete(desativar), restore, checkout, checkin, approve, audit, export, purge, manage`.
-- **Escopo por organização** (obrigatório) e opcional por **local/departamento** (ex.: operador só do Prédio A).
-- Papéis do sistema pré-definidos: Super-Admin, Admin da Org, Gestor de Patrimônio, Almoxarife, Operador, Colaborador, Auditor (read-only).
-- Aplicação em **3 camadas**: middleware de rota (coarse) → Server Action/service (fina, `assertCan(user, 'asset:checkout', asset)`) → **RLS** no banco (defesa final).
+- Sessão própria: JWT HS256 assinado com `jose`, no cookie `sigpat_session`
+  (`httpOnly`, `sameSite=lax`, `secure` quando `NODE_ENV=production`).
+- Senhas em **Argon2id** (`@node-rs/argon2`).
+- Recuperação de senha por token de uso único e validade curta, enviado por e-mail.
+- Usuário desativado não entra, mesmo com a senha correta.
+- Proteção de rotas por middleware sobre o grupo `(app)`.
 
-## 3. Row-Level Security (opcional, recomendado)
-Mesmo no modelo multi-org "mesma instância", ativar RLS por `organization_id` protege contra vazamento entre orgs, inclusive em SQL cru:
+**Previsto e não implementado:** 2FA TOTP, OAuth (Google/Microsoft), política de senha
+configurável, bloqueio por tentativas, revogação de sessão individual.
+
+## 2. Autorização — implementado
+
+Três camadas independentes, detalhadas em [11 — Controle de acesso](11-controle-de-acesso.md).
+
+1. **Permissões** `recurso:ação` em `permissions` × `role_permissions`.
+   22 recursos, 10 ações. Sincronizadas por `npm run db:permissoes`.
+2. **Abrangência** em `role_scopes`: recortes por filial, departamento, empresa e categoria,
+   com marcador de somente leitura. Filiais em profundidade livre; o recorte desce a árvore.
+3. **Guardas na gravação**: `autorizar(permissao, alvo)` e `autorizarCriacao(permissao, destino)`
+   conferem permissão **e** área antes de qualquer alteração.
+
+Papéis de sistema: Super-Admin, Administrador, Gestor de Patrimônio, Operador, Colaborador,
+Auditor.
+
+O **contexto de trabalho** (cookie `sigpat_contexto`) é revalidado contra a abrangência a cada
+leitura — um cookie adulterado não concede acesso a filial alheia.
+
+## 3. Row-Level Security — previsto, não implementado
+
+O isolamento entre organizações é garantido pelo filtro obrigatório por `organizationId` em toda
+consulta. RLS no PostgreSQL continua desejável como rede de segurança contra SQL escrito à mão:
+
 ```sql
 ALTER TABLE assets ENABLE ROW LEVEL SECURITY;
 CREATE POLICY org_isolation ON assets USING (
@@ -27,50 +45,68 @@ CREATE POLICY org_isolation ON assets USING (
 );
 ```
 
-## 4. Auditoria imutável (journal)
-- Trigger `AFTER INSERT/UPDATE/DELETE` em todas as tabelas de domínio grava em `audit_log` (JSONB old/new + campos alterados). Ver [02 — Modelo de Dados](02-modelo-dados.md).
-- `audit_log` é **append-only**: `REVOKE UPDATE, DELETE` do papel da aplicação + trigger que bloqueia alteração; particionada por mês.
-- Contexto do ator (`app.current_user_id`, `app.client_ip`, `app.request_id`) injetado por transação — a trilha sabe **quem/de onde/em qual requisição**.
-- Ações especiais registradas: `SOFT_DELETE`, `RESTORE`, `PURGE`, `LOGIN`, `LOGIN_FAIL`, `PERMISSION_CHANGE`, `EXPORT`.
+## 4. Auditoria imutável — implementado
 
-## 5. Soft-delete universal ("nada é apagado")
-- Toda tabela de domínio tem `deleted_at` / `deleted_by`.
-- Desativar = set `deleted_at`; restaurar = limpar. Listas do app filtram `deleted_at IS NULL`.
-- Trigger `BEFORE DELETE` **impede hard-delete** (ou converte em soft) salvo purga administrativa autorizada (`SET LOCAL app.allow_purge = 'on'` + permissão `purge`).
-- **Lixeira lógica** (tela L2) para ver e restaurar desativados.
-- **Purga** só por retenção (ex.: dados soft-deletados há > N anos), sempre logada e sob permissão especial.
+- `fn_audit_log_change()` dispara `AFTER INSERT/UPDATE/DELETE` nas tabelas de domínio e grava em
+  `audit_log`: tabela, registro, ação, valores antes e depois em JSONB, autor, IP e requisição.
+- O contexto do ator é estabelecido **na transação** por `withAudit(ctx, tx => …)` — a trilha sabe
+  quem agiu, de onde e em qual requisição.
+- `audit_log` é **somente-inclusão**: não há tela, permissão ou script que altere ou remova um
+  evento gravado.
+- `apply-triggers.ts` separa `DOMAIN_TABLES` (auditoria + guarda) de `APPEND_ONLY_TABLES`.
+- A consulta da trilha respeita a abrangência: `condicaoAuditoria` filtra por subconsulta `EXISTS`
+  sobre a tabela de cada registro. Tabelas de administração só aparecem para quem é irrestrito.
+
+**Previsto e não implementado:** particionamento mensal de `audit_log`, eventos de
+`LOGIN`/`LOGIN_FAIL`/`EXPORT` como ações próprias.
+
+## 5. Soft-delete universal — implementado
+
+- Toda tabela de domínio tem `deleted_at` e `deleted_by`; as listas filtram `deleted_at IS NULL`.
+- `fn_guard_no_hard_delete()` **recusa `DELETE`** nas tabelas de domínio. A regra é do banco:
+  nem o super-admin a contorna, e nenhum caminho de código a evita.
+- **Lixeira** em `/lixeira`, com restauração.
+- Consequência prática: rotinas que precisariam "apagar e regravar" usam
+  `onConflictDoUpdate` limpando `deletedAt` — é assim que o refazimento de um fechamento contábil
+  revive as linhas anteriores.
+
+**Não implementado:** purga por retenção. Hoje não há caminho para remoção física, e isso é
+intencional.
 
 ## 6. Proteções da aplicação
-- **Validação Zod** em toda entrada (client + server); nunca confiar no cliente.
-- Server Actions já mitigam CSRF; APIs externas exigem token assinado.
-- **Rate limiting** (por IP/usuário/rota) para login, API e scanners.
-- **Upload seguro**: tipos permitidos, verificação de conteúdo, **sanitização de SVG**, antivírus opcional, storage fora do webroot.
-- **Headers de segurança**: CSP, HSTS, X-Frame-Options, Referrer-Policy; `ALLOW_IFRAMING` configurável.
-- **Segredos**: `.env` fora do versionamento; chaves de licença e campos sensíveis **criptografados** (pgcrypto/coluna encrypted).
-- **Webhooks** assinados (HMAC), com allowlist de destino (evita SSRF a alvos internos).
-- **API tokens** com escopo, expiração e hash; revogáveis.
 
-## 7. LGPD / Privacidade
-- Dados pessoais mínimos; base legal registrada.
-- Exportar/portar dados de um titular; anonimização em vez de exclusão (coerente com soft-delete + auditoria).
-- Registro de consentimento para termos de responsabilidade.
-- Trilha de acesso a dados sensíveis (quem exportou/visualizou).
+| Proteção | Situação |
+|----------|----------|
+| Validação de entrada (Zod) nas ações | Implementado |
+| CSRF | Coberto pelas Server Actions |
+| Uploads servidos por rota própria, fora do estático | Implementado |
+| Segredos em `.env`, fora do versionamento | Implementado |
+| Rotinas protegidas por `CRON_SECRET` | Implementado |
+| Rate limiting em login e API | **Não implementado** |
+| Headers de segurança (CSP, HSTS) | **Não implementado** |
+| Sanitização de SVG no upload | **Não implementado** |
+| Webhooks com assinatura HMAC e allowlist de destino | **Não implementado** — risco de SSRF registrado em [07](07-roadmap-fases.md) |
+| Criptografia de campos sensíveis (chaves de licença) | **Não implementado** |
 
-## 8. Backup & continuidade
-- `pg_dump` agendado + snapshot de storage; retenção configurável.
-- Restauração testada; migrations idempotentes; healthchecks.
+## 7. LGPD e privacidade
 
-## 9. Matriz de permissões (exemplo resumido)
+- Dados pessoais mínimos: nome, documento, contato e vínculo.
+- O aceite de termo de responsabilidade é registrado com data, hora e IP.
+- Toda consulta e alteração de dados de pessoas passa pela trilha de auditoria.
+- **Anonimização em vez de exclusão** é a única via coerente com o soft-delete e com a trilha
+  imutável — a rotina de anonimização ainda **não** existe.
 
-| Recurso \ Papel | Super-Admin | Admin Org | Gestor | Almoxarife | Operador | Colaborador | Auditor |
-|-----------------|:-----------:|:---------:|:------:|:----------:|:--------:|:-----------:|:-------:|
-| Ativos ver | ✔ | ✔ | ✔ | ✔ | ✔ | próprios | ✔ |
-| Ativos criar/editar | ✔ | ✔ | ✔ | – | – | – | – |
-| Check-out/in | ✔ | ✔ | ✔ | ✔ | ✔ | – | – |
-| Desativar (soft) | ✔ | ✔ | ✔ | – | – | – | – |
-| Restaurar | ✔ | ✔ | – | – | – | – | – |
-| Purga física | ✔ | – | – | – | – | – | – |
-| Estoque mov. | ✔ | ✔ | ✔ | ✔ | – | – | – |
-| Config/Usuários | ✔ | ✔ | – | – | – | – | – |
-| Auditoria ler | ✔ | ✔ | ✔ | – | – | – | ✔ |
-| Exportar | ✔ | ✔ | ✔ | ✔ | – | – | ✔ |
+## 8. Backup e continuidade
+
+- `npm run db:backup` (`pg_dump`) e `npm run db:restore`; geração e listagem também pela tela
+  **Configurações › Backups**.
+- Poda automática de backups antigos pela rotina.
+- **Backup no mesmo servidor não é backup.** Leve as cópias para fora e teste a restauração.
+
+## 9. Ao acrescentar uma tabela de domínio
+
+1. Incluir `deleted_at` / `deleted_by` e `organization_id`.
+2. Registrar a tabela em `DOMAIN_TABLES` e rodar `npm run db:triggers`.
+3. Acrescentar o recurso em `RESOURCES` e rodar `npm run db:permissoes`.
+4. Filtrar por escopo nas listagens e guardar as gravações — ver
+   [11](11-controle-de-acesso.md).

@@ -1,70 +1,83 @@
-# 07 — Roadmap Faseado
+# 07 — Roadmap e situação
 
-Estimativas em semanas de desenvolvimento (1 dev sênior full-stack; paralelizável). Cada fase entrega software utilizável.
+> O plano original previa quatro fases. As três primeiras estão entregues, com desvios
+> registrados abaixo. Esta página é o retrato do que existe — não do que se pretendia.
 
-## 🟢 Fase 1 — MVP (núcleo) — ~6–8 semanas
-**Objetivo:** substituir o essencial do Snipe-IT, já com auditoria e soft-delete.
-- Infra: repo, Docker (app+postgres+redis), CI, Drizzle + migrations, seed.
-- Auth.js + 2FA, RBAC (papéis/permissões), multi-org, RLS opcional.
-- **Auditoria por trigger** + **soft-delete universal** + lixeira lógica (desde o dia 1).
-- Cadastros base: organizações, usuários, papéis, locais, departamentos, categorias, fabricantes, fornecedores, modelos, status.
-- **Ativos**: lista, ficha, novo/editar, check-out/in, baixa, campos por modelo.
-- **Movimentações**: painel + nova + termos de responsabilidade.
-- **Etiquetas** QR+barcode (geração/impressão) e busca por código.
-- **Dashboard** básico; **Trilha de auditoria** (L1); relatório de auditoria (K3).
-- Telas: ~28 (grupo 🟢).
+## Fase 1 — Núcleo · **entregue**
 
-## 🟡 Fase 2 — Operação completa — ~6–8 semanas
-**Objetivo:** almoxarifado, licenças, manutenção, inventário e mobilidade.
-- **Almoxarifado/Consumíveis** com kardex e alerta de mínimo; **acessórios**.
-- **Licenças** de software (assentos, vencimento, conformidade).
-- **Inventário em tempo real** (sessões, contagem multiusuário, conciliação).
-- **Manutenção** (ordens, custos, garantia).
-- **PWA mobile**: scanner universal, captura de foto/assinatura.
-- **Campos personalizados** (fieldsets), **depreciações**.
-- **Relatórios** (catálogo + exportações CSV/XLSX/PDF), **importação CSV** (inclui migração do Snipe-IT).
-- **Solicitações** (requests) e aprovação; **terminal de entrada/saída** (quiosque).
-- **Notificações** in-app + e-mail; central de alertas.
-- Telas: ~26 (grupo 🟡).
+Sessão própria em JWT (`jose`) com Argon2id, RBAC por papéis e permissões, multi-organização,
+**auditoria por gatilho** e **soft-delete universal** desde o primeiro dia, lixeira lógica,
+cadastros base, bens móveis com ficha e ciclo completo, movimentações, termos de
+responsabilidade, etiquetas QR e código de barras, dashboard e trilha de auditoria.
 
-## 🔵 Fase 3 — Patrimônio ampliado — ~6–8 semanas
-**Objetivo:** frota, imóveis, preventiva, relatórios avançados, RFID.
-- **Frota/Veículos** (documentos, abastecimento, manutenção, condução).
-- **Bens imóveis** (matrícula, área, valor, depreciação, mapa).
-- **Manutenção preventiva** (recorrência por dias/km/horas) + agenda.
-- **Construtor de relatórios** + agendamento de envio.
-- **Kits**; **inventário offline** (PWA); **RFID/portais** fixos.
-- **Webhooks & integrações** (Teams/Slack/custom); consulta pública por QR.
-- Telas: ~18 (grupo 🔵).
+*Desvio:* o plano previa Auth.js com 2FA e Redis. A sessão foi implementada sob medida (cookie
+`sigpat_session` assinado) e não há Redis — o volume não justifica o componente a mais.
+**2FA não foi implementado.**
 
-## 🟣 Fase 4 — Inteligência & escala — contínuo
-**Objetivo:** IA em produção, BI, integrações profundas.
-- **MCP de domínio** em produção (consultas em linguagem natural, relatórios sob demanda).
-- BI/analytics avançado; previsões (estoque, manutenção).
-- Integrações: contabilidade/ERP, SSO corporativo (SAML), diretórios (LDAP/Azure AD).
-- App portais RFID em larga escala; multi-idioma completo.
+## Fase 2 — Operação · **entregue**
 
----
+Almoxarifado com estoque mínimo, acessórios, componentes, licenças com assentos e conformidade,
+sessões de inventário com tela de campo, manutenção corretiva e preventiva, campos
+personalizados, depreciações, catálogo de relatórios com exportação CSV/XLSX/PDF, importação de
+planilhas com mapeamento e prévia, solicitações com aprovação, terminal de balcão, leitura por
+câmera, central de alertas e envio de e-mail.
 
-## Dependências entre fases
-```
-Fase 1 (núcleo + auditoria) ──▶ Fase 2 (operação + mobile)
-                                   │
-                                   ├─▶ Fase 3 (frota/imóveis/RFID)
-                                   └─▶ Fase 4 (IA/BI/integrações)
-```
+## Fase 3 — Patrimônio ampliado · **entregue**
 
-## Riscos & mitigação
-| Risco | Mitigação |
-|-------|-----------|
-| Escopo grande | Faseamento estrito; MVP entrega valor sozinho |
-| RFID (hardware) | Abstrair via `/api/scan`; começar por QR/barcode |
-| Migração do Snipe-IT | Importador CSV + mapeamento na Fase 2 |
-| Performance de auditoria | Particionamento + índices + append-only |
-| Acessibilidade | Radix/shadcn + testes axe desde a Fase 1 |
+Bens imóveis, kits, construtor de relatórios, webhooks, cadastro de dispositivos RFID e portais,
+e o módulo de frota — que cresceu bem além do previsto:
 
-## Definição de pronto (cada fase)
-- Testes (unit + e2e Playwright dos fluxos-chave) verdes.
-- Auditoria e soft-delete cobrindo todas as entidades novas.
-- Auditoria de acessibilidade (axe) sem violações críticas.
-- Documentação e seed atualizados.
+- viagem completa (hodômetro antes e depois, origem, destino, motivo, passageiros, tanque,
+  avarias) com **uma viagem aberta por veículo** garantida por índice parcial;
+- **avaliação do condutor** a cada retorno, com quadro de desempenho por pessoa;
+- abastecimentos com consumo real em km/l;
+- pneus por posição, seguro, peças e óleo com próxima troca, multas e documentos;
+- custo total e custo por quilômetro rodado.
+
+## Entregas fora do plano original
+
+Vieram de necessidades reais, depois do desenho inicial:
+
+| Entrega | Documento |
+|---------|-----------|
+| **Contabilidade do patrimônio** — plano de contas por natureza jurídica, índices, depreciação, fechamento, prestação de contas | [12](12-contabilidade.md) |
+| **Abrangência de grupos** — recortes por filial, departamento, empresa e categoria, com filiais em profundidade livre | [11](11-controle-de-acesso.md) |
+| **Contexto de trabalho** — filial e departamento ativos no cabeçalho, preenchendo os cadastros | [11](11-controle-de-acesso.md) |
+| **Listas cadastráveis** — nenhuma classificação fixa no código | [14](14-listas-cadastraveis.md) |
+| **Manual do usuário** — na tela e em Markdown, de fonte única | [manual](manual/README.md) |
+| Agenda de reservas com fila | [03](03-modulos-e-telas.md) |
+| Identidade visual por organização | [03](03-modulos-e-telas.md) |
+| Backup e restauração pela interface | [COMO-RODAR](../COMO-RODAR.md) |
+
+## Fase 4 — Inteligência e escala · **parcial**
+
+| Item | Situação |
+|------|----------|
+| Servidores MCP | Existem em `mcp/`, para uso em desenvolvimento |
+| API pública `v1` | Entregue: ativos, resumo, relatórios, resolução de etiqueta, lote de leitura |
+| Analytics | Entregue no nível de gráficos; sem previsões |
+| SSO corporativo (SAML/LDAP) | Tela de configuração existe; a integração **não** |
+| Multi-idioma | Não iniciado — o sistema é em português |
+| Portais RFID em escala | Cadastro pronto; operação com hardware não validada |
+
+## Lacunas conhecidas
+
+Registradas aqui porque negá-las custa mais caro do que admiti-las.
+
+| Lacuna | Efeito |
+|--------|--------|
+| **Sem testes automatizados** | Toda verificação é manual. É a maior dívida do projeto. |
+| Fila de reservas avança sem avisar | Quem estava esperando não é notificado da promoção |
+| Acessórios de kit não baixam estoque | O empréstimo do kit não desconta os acessórios |
+| E-mail único global | A mesma pessoa não pode ter conta em duas organizações |
+| Webhooks sem proteção contra SSRF | Endereço de destino não é validado |
+| 2FA não implementado | Previsto na Fase 1, não entregue |
+| Acessibilidade sem auditoria automática | O design segue WCAG 2.2 AA; não há verificação por ferramenta |
+
+## Próximos passos sugeridos
+
+1. Testes automatizados dos fluxos críticos: empréstimo, viagem, fechamento contábil e abrangência.
+2. Notificação na promoção da fila de reservas.
+3. Validação de destino nos webhooks.
+4. 2FA para os perfis administrativos.
+5. Auditoria de acessibilidade com ferramenta.

@@ -1,0 +1,214 @@
+import type { Capitulo } from "./tipos";
+
+export const PRIMEIROS_PASSOS: Capitulo = {
+  slug: "primeiros-passos",
+  titulo: "Primeiros passos",
+  resumo: "O que o SIGPAT faz, como entrar e como se orientar nas telas.",
+  secoes: [
+    {
+      id: "o-que-e",
+      titulo: "O que é o SIGPAT",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "O SIGPAT é o sistema onde a entidade registra tudo o que possui e acompanha o que acontece com cada bem: quem está com ele, onde ele fica, quanto custou, quando foi consertado e quanto vale hoje. Serve a igrejas, escolas, empresas, institutos e associações — a mesma instalação atende várias organizações, cada uma enxergando apenas os próprios dados.",
+        },
+        {
+          t: "p",
+          texto:
+            "O patrimônio vai muito além de computador: o sistema controla **bens móveis**, **veículos**, **bens imóveis**, **licenças de software**, **kits**, **acessórios**, **componentes** e o **almoxarifado** por quantidade.",
+        },
+        {
+          t: "nota",
+          tom: "info",
+          texto:
+            "Nada é apagado no SIGPAT. O que sai de circulação é **desativado**, continua na lixeira e pode voltar. Toda alteração fica registrada na trilha de auditoria com autor, data e valores antes e depois.",
+        },
+      ],
+    },
+    {
+      id: "entrar",
+      titulo: "Entrar no sistema",
+      blocos: [
+        {
+          t: "passos",
+          itens: [
+            "Abra o endereço do SIGPAT no navegador.",
+            "Informe o e-mail (ou usuário) e a senha que o administrador cadastrou.",
+            "Esqueceu a senha? Use **Esqueci minha senha** — chega um link por e-mail, válido por tempo limitado.",
+          ],
+        },
+        {
+          t: "p",
+          texto:
+            "Se o seu usuário estiver desativado, o acesso é recusado mesmo com a senha certa. Nesse caso procure quem administra o sistema na sua organização.",
+        },
+      ],
+    },
+    {
+      id: "cabecalho",
+      titulo: "O cabeçalho: onde você está trabalhando",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "No alto de toda tela aparece a **filial** e o **departamento** em que você está trabalhando. Não é enfeite: é o que o sistema usa para preencher sozinho os cadastros que você fizer.",
+        },
+        {
+          t: "lista",
+          itens: [
+            "Quem atua em uma única filial e um único departamento vê apenas o nome escrito — não há o que escolher.",
+            "Quem atende mais de uma área vê um seletor; basta clicar e trocar. A troca vale para as próximas telas e continua valendo no próximo acesso.",
+            "Quem tem acesso geral vê a organização inteira nas opções.",
+          ],
+        },
+        {
+          t: "p",
+          texto:
+            "Cadastrou um bem sem informar a filial? Ele entra na filial ativa. O mesmo vale para o departamento. Se você preencher esses campos à mão, o que você escreveu prevalece — desde que esteja dentro da sua área de atuação.",
+        },
+        {
+          t: "nota",
+          tom: "atencao",
+          texto:
+            "Trocar de filial no cabeçalho **não esconde** os registros das outras. Ele diz onde você está trabalhando; quem decide o que você enxerga é a abrangência do seu grupo.",
+        },
+      ],
+    },
+    {
+      id: "menu",
+      titulo: "O menu",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "No computador o menu fica à esquerda, dividido em seções que abrem e fecham (Patrimônio, Estoque, Operação, Pessoas, Contabilidade, Relatórios, Administração). O sistema lembra quais você deixou abertas. No celular o menu vira uma grade de atalhos.",
+        },
+        {
+          t: "p",
+          texto:
+            "O menu mostra apenas o que você pode usar: seções de módulos desligados (a Contabilidade, por exemplo) simplesmente não aparecem.",
+        },
+      ],
+    },
+    {
+      id: "listas",
+      titulo: "Como as listas funcionam",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "Quase toda tela de listagem segue o mesmo padrão: campo de busca, filtros, paginação e um botão de novo cadastro. Os filtros ficam gravados no endereço da página — dá para salvar nos favoritos ou mandar o link pronto para um colega.",
+        },
+        {
+          t: "lista",
+          itens: [
+            "A busca procura por nome, etiqueta, número de série e afins, conforme a tela.",
+            "As listas nunca mostram itens desativados; para vê-los, use **Desativados** em Administração.",
+            "As colunas de valor (preço, custo) só aparecem para quem tem permissão de ver valores.",
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+export const ESTRUTURA: Capitulo = {
+  slug: "estrutura",
+  titulo: "Estrutura da organização",
+  resumo: "Filiais em níveis, departamentos, locais, categorias e o catálogo padrão.",
+  secoes: [
+    {
+      id: "organizacao",
+      titulo: "A organização",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "Toda informação do SIGPAT pertence a uma organização. No cadastro dela vão o nome, o CNPJ, o tipo (igreja, escola, empresa, instituto, associação) e a **natureza jurídica**, que define qual plano de contas será instalado se a contabilidade for usada.",
+        },
+        {
+          t: "p",
+          texto:
+            "Em **Configurações › Organizações** o super-administrador cria e edita organizações. Uma instalação pode atender várias — os dados nunca se cruzam.",
+        },
+      ],
+    },
+    {
+      id: "filiais",
+      titulo: "Filiais em vários níveis",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "As unidades ficam em **Configurações › Locais**, e formam uma árvore de profundidade livre. A Matriz tem filiais; uma filial pode ter as suas próprias:",
+        },
+        { t: "codigo", texto: "Matriz\n├── Filial A\n│   ├── Filial AA\n│   └── Filial AB\n└── Filial B" },
+        {
+          t: "p",
+          texto:
+            "O campo **Tipo** de cada local diz o que ele é. Locais do tipo *filial* (e a raiz da árvore) são unidades de trabalho e aparecem no seletor do cabeçalho. Os demais — prédio, andar, sala, prateleira — descrevem onde o bem está fisicamente e não viram opção de trabalho.",
+        },
+        {
+          t: "nota",
+          tom: "info",
+          texto:
+            "Quem responde por uma filial responde automaticamente pelas filiais abaixo dela. Dar acesso à Filial A alcança a AA e a AB sem precisar cadastrar cada uma.",
+        },
+      ],
+    },
+    {
+      id: "departamentos",
+      titulo: "Departamentos",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "Departamentos são as áreas internas — Louvor, Mídia, Secretaria, TI, Manutenção, Ensino. Também aceitam hierarquia (um departamento pai). Ficam em **Configurações › Departamentos**.",
+        },
+        {
+          t: "p",
+          texto:
+            "Filial e departamento são coisas diferentes e se cruzam: o Ministério de Louvor da Filial B é a filial *Filial B* mais o departamento *Louvor*. É esse cruzamento que a abrangência dos grupos usa.",
+        },
+      ],
+    },
+    {
+      id: "categorias",
+      titulo: "Categorias, modelos, fabricantes e fornecedores",
+      blocos: [
+        {
+          t: "tabela",
+          colunas: ["Cadastro", "Para que serve"],
+          linhas: [
+            ["Categorias", "Agrupam os itens (Informática, Instrumentos, Mobiliário). Definem se a entrega exige termo de responsabilidade e ligam o item à conta contábil e ao índice de correção."],
+            ["Modelos", "O modelo de fábrica (Notebook Dell 3420). Diz se o item exige número de série e já traz categoria e fabricante."],
+            ["Fabricantes", "Marca, site, telefone de suporte e página de garantia."],
+            ["Fornecedores", "De quem se comprou: contato, CNPJ, telefone, endereço."],
+            ["Status", "As situações que um bem pode ter (Disponível, Em uso, Manutenção, Baixado), com cor e comportamento."],
+            ["Depreciações", "Tabelas de vida útil aplicadas aos modelos."],
+            ["Campos personalizados", "Campos extras seus, específicos da entidade."],
+          ],
+        },
+      ],
+    },
+    {
+      id: "catalogo",
+      titulo: "Catálogo padrão",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "Em **Configurações › Catálogo padrão** o sistema instala de uma vez um conjunto pronto de categorias, status, fabricantes e modelos coerente com o tipo da sua entidade. É o caminho mais rápido para sair do zero.",
+        },
+        {
+          t: "nota",
+          tom: "info",
+          texto:
+            "A instalação é idempotente: rodar de novo não duplica nada, apenas completa o que faltava.",
+        },
+      ],
+    },
+  ],
+};

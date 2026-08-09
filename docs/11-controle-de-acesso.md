@@ -1,0 +1,112 @@
+# 11 — Controle de acesso
+
+> Como o SIGPAT decide o que cada pessoa pode fazer e sobre o que pode fazer.
+> A versão para quem opera está no [manual](manual/11-acessos.md).
+
+## As três camadas
+
+O acesso é resolvido por três mecanismos independentes. Confundi-los é a causa da maioria dos
+"não estou vendo o que deveria".
+
+| Camada | Pergunta | Onde mora |
+|--------|----------|-----------|
+| **Permissão** | O que pode fazer? | `permissions`, `role_permissions` → `src/lib/rbac.ts` |
+| **Abrangência** | Sobre o que pode fazer? | `role_scopes` → `src/modules/escopo.ts` |
+| **Contexto** | Onde está trabalhando agora? | cookie `sigpat_contexto` → `src/modules/contexto.ts` |
+
+Permissão sem abrangência não concede nada; abrangência sem permissão também não. O contexto
+**não restringe** — ele preenche formulários.
+
+## Camada 1 — permissões
+
+Cada permissão é o par `recurso:ação`.
+
+- **Recursos:** `asset`, `movement`, `location`, `department`, `category`, `manufacturer`,
+  `supplier`, `asset_model`, `status`, `user`, `role`, `org`, `audit`, `report`, `contabil`,
+  `vehicle`, `real_estate`, `kit`, `person`, `tag`, `webhook`, `license`.
+- **Ações:** `view`, `create`, `update`, `delete`, `restore`, `checkout`, `checkin`, `export`,
+  `audit`, `manage`.
+
+O catálogo é sincronizado por `npm run db:permissoes` — idempotente, cria só o que falta.
+**Módulo novo sem essa sincronização fica inacessível a todo mundo menos ao super-admin.**
+
+Papéis de sistema: Super-Admin, Administrador, Gestor de Patrimônio, Operador, Colaborador, Auditor.
+
+## Camada 2 — abrangência
+
+`role_scopes` guarda **recortes**. Cada linha tem até quatro dimensões, todas opcionais:
+`locationId`, `departmentId`, `companyId`, `categoryId` — mais o marcador `somenteLeitura`.
+
+- **Dentro de um recorte, conjunção.** Filial B + departamento Louvor + categoria Instrumentos
+  significa "os instrumentos do louvor na filial B".
+- **Entre recortes, disjunção.** Um segundo recorte amplia o alcance.
+- **Grupo sem nenhum recorte enxerga a organização inteira** — é o padrão e o comportamento
+  de quem nunca abriu essa tela.
+- As dimensões hierárquicas **descem a árvore**: dar a Filial A dá também a AA e a AB, e dar um
+  departamento dá os seus subordinados.
+
+### Por que a expansão é por raiz, e não uma lista só
+
+`Escopo` guarda `locaisPorRaiz` e `departamentosPorRaiz`, não um conjunto único de locais e outro
+de departamentos. Com dois recortes — "Filial A + Louvor" e "Filial B + Mídia" — a união ingênua
+produziria `locais = {A, B}` e `departamentos = {Louvor, Mídia}`, e a condição
+`local ∈ locais AND departamento ∈ departamentos` deixaria passar **Filial B + Louvor**, que
+nenhum recorte concedeu. A condição correta é a disjunção das conjunções, recorte a recorte.
+
+### Onde se aplica
+
+```ts
+const { s, escopo } = await requireUserComEscopo();
+const cond = condicaoDeEscopo(escopo, { locationId: assets.locationId, departmentId: assets.departmentId });
+```
+
+Para gravação e alteração, os guardas de `src/lib/guarda.ts`:
+
+```ts
+await autorizar("asset:update", { tipo: "asset", id });   // lê o registro e confere o recorte
+await autorizarCriacao("asset:create", destino);          // confere o destino antes de gravar
+```
+
+`autorizar` também recusa quando o recorte que alcança o registro é `somenteLeitura`.
+
+### Entidades polimórficas
+
+Manutenção, reserva e trilha de auditoria não têm filial nem departamento próprios: apontam para
+um bem, um veículo, um imóvel. Nesses casos o filtro é uma subconsulta `EXISTS` sobre a tabela
+alvo (`condicaoManutencao`, `condicaoReserva`, `condicaoAuditoria`).
+
+> A subconsulta **não usa alias**, de propósito: a condição de escopo já cita as colunas pelo nome
+> real da tabela (`"assets"."location_id"`), e um alias as deixaria sem referência.
+
+Na auditoria, as tabelas de administração (papéis, tipos, contas contábeis, organizações) só
+aparecem para quem é irrestrito — não há registro de área para recortar.
+
+## Camada 3 — contexto de trabalho
+
+Cookie `sigpat_contexto`, no formato `locId:depId`.
+
+- É **revalidado contra a abrangência a cada leitura**: valor fora do alcance é descartado em
+  silêncio e substituído pela primeira opção válida. Sem isso, bastaria editar o cookie para
+  cadastrar em filial alheia.
+- As opções vêm de `montarUnidades()`: são unidades os locais de tipo `branch` **em qualquer
+  profundidade**, mais os locais sem pai. Um local intermediário que não seja unidade (um prédio)
+  não vira opção, mas as unidades abaixo dele continuam sendo alcançadas.
+- `comContexto(dados, ctx)` preenche `locationId` e `departmentId` em branco.
+  `localDoContexto()` faz o mesmo para as entidades que têm local mas não departamento
+  (veículo, kit, acessório, componente, consumível, imóvel).
+- Quem tem uma única opção de cada não vê seletor — vê o rótulo.
+
+## Multi-organização
+
+Toda tabela de domínio tem `organizationId` e **toda** consulta o filtra. A abrangência atua
+dentro da organização; nunca a atravessa.
+
+## Checklist ao criar um módulo
+
+1. Acrescentar o recurso em `RESOURCES` (`src/db/seed-permissoes.ts`) e rodar `npm run db:permissoes`.
+2. Dar à tabela `locationId` e/ou `departmentId` — sem isso ela não é recortável.
+3. Filtrar as listagens com `condicaoDeEscopo`.
+4. Guardar as gravações com `autorizar` / `autorizarCriacao`.
+5. Preencher a área a partir do contexto na criação.
+6. Acrescentar o tipo em `recorteDoRegistro` (`src/lib/guarda.ts`) e, se o módulo for auditável
+   por bem, em `condicaoAuditoria`.

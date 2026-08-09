@@ -1,5 +1,10 @@
 # 02 — Modelo de Dados (PostgreSQL)
 
+> **Fonte da verdade é `src/db/schema/`** — 67 tabelas, migrações versionadas em
+> `src/db/migrations/`. Este documento descreve o desenho e as decisões; ao divergir do código,
+> o código está certo. As tabelas acrescentadas depois do desenho inicial estão na
+> [seção 12](#12-tabelas-acrescentadas-depois-do-desenho-inicial).
+
 > Convenções: toda tabela org-scoped tem `organization_id`. **Todas** as tabelas de domínio têm colunas de trilha: `created_at`, `updated_at`, `created_by`, `updated_by`, `deleted_at`, `deleted_by` (soft-delete universal). IDs são `bigint identity` (ou `uuid` onde exposto publicamente, ex.: tags).
 
 ## 1. Núcleo / Organização & Acesso
@@ -290,3 +295,81 @@ Implementados como **eventos de domínio → BullMQ** (não em PL/pgSQL, para l�
 - `stock_movements (consumable_id, performed_at)`.
 
 Veja o [Diagrama ER](diagramas/er-diagram.md).
+
+---
+
+<a id="12-tabelas-acrescentadas-depois-do-desenho-inicial"></a>
+
+## 12. Tabelas acrescentadas depois do desenho inicial
+
+Vieram de necessidades que o desenho original não previa. Todas seguem as mesmas convenções:
+`organization_id`, colunas de trilha, soft-delete e auditoria por gatilho.
+
+### Abrangência de grupos — `src/db/schema/escopo.ts`
+
+| Tabela | Guarda |
+|--------|--------|
+| `role_scopes` | Recorte de um grupo: `role_id`, `location_id`, `department_id`, `company_id`, `category_id`, `somente_leitura`, `descricao` |
+
+Índice único com `coalesce(coluna, -1)` nas quatro dimensões. O `coalesce` é indispensável: sem
+ele o PostgreSQL trata cada nulo como distinto e o mesmo recorte "filial B, sem departamento"
+poderia ser cadastrado quantas vezes quisessem — e dimensões em branco são justamente as mais
+comuns. `nullsNotDistinct` não estava disponível na versão do Drizzle em uso.
+
+Detalhe do modelo em [11 — Controle de acesso](11-controle-de-acesso.md).
+
+### Listas cadastráveis — `src/db/schema/tipos.ts`
+
+| Tabela | Guarda |
+|--------|--------|
+| `tipos` | `dominio`, `codigo` (estável), `rotulo` (editável), `cor`, `ordem`, `ativo`, `padrao`, `sistema` |
+
+18 domínios. Os registros guardam o **código**, nunca o rótulo — renomear na tela não toca em
+dado histórico. Ver [14 — Listas cadastráveis](14-listas-cadastraveis.md).
+
+### Contabilidade — `src/db/schema/contabil.ts`
+
+| Tabela | Guarda |
+|--------|--------|
+| `contas_contabeis` | Plano de contas: código, nome, grupo, natureza, analítica, taxa anual, se deprecia, `indice_id` |
+| `indices_economicos` | IPCA, IGP-M, INCC, INPC, FIPE |
+| `indice_valores` | Percentual de cada índice por competência |
+| `bem_competencias` | Apuração por bem e mês: `bem_tipo` + `asset_id`, depreciação, `valor_contabil`, `valor_atualizado` — único em `(bem_tipo, asset_id, competencia)` |
+| `fechamentos` | Competências fechadas |
+
+`bem_competencias` é polimórfica porque bem móvel, veículo e imóvel depreciam pela mesma regra.
+Ver [12 — Contabilidade](12-contabilidade.md).
+
+### Frota — `src/db/schema/frota.ts`
+
+| Tabela | Guarda |
+|--------|--------|
+| `vehicle_trips` | Saída **e** retorno na mesma linha, mais a avaliação do condutor |
+| `vehicle_tires` | Pneu por posição, com sulco, custo e vida útil em km |
+| `vehicle_insurances` | Seguradora, apólice, vigência, prêmio, franquia, coberturas |
+| `vehicle_parts` | Peça ou óleo, com fornecedor, garantia e próxima troca por data ou km |
+| `vehicle_fines` | Multa, pontos, vencimento, pagamento, indicação de condutor |
+| `vehicle_docs` | CRLV, licenciamento e laudos, com validade e arquivo |
+
+Índice único **parcial** garante uma viagem aberta por veículo:
+
+```sql
+create unique index vehicle_trips_uma_aberta_uq on vehicle_trips (vehicle_id)
+ where retorno_em is null and deleted_at is null and status = 'em_andamento';
+```
+
+Ver [13 — Frota](13-frota.md).
+
+### Reservas — `src/db/schema/reservas.ts`
+
+| Tabela | Guarda |
+|--------|--------|
+| `reservas` | Período reservado de bem, kit, acessório ou local, com fila quando há colisão |
+
+Situações: solicitada, fila, confirmada, em uso, concluída, cancelada, recusada. Só algumas
+ocupam de fato o período — as demais não colidem.
+
+### Nota sobre ciclos de importação
+
+`enums.ts` existe como módulo-folha justamente para quebrar ciclos: `org.ts` ↔ `contabil.ts` e
+`phase3.ts` ↔ `frota.ts` precisavam dos mesmos enums. Enum compartilhado vai para `enums.ts`.

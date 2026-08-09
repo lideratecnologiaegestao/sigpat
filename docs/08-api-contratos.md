@@ -1,5 +1,22 @@
 # 08 — API & Contratos
 
+> **O que existe hoje.** A superfície pública implementada é menor do que o desenho abaixo:
+>
+> | Rota | Faz |
+> |------|-----|
+> | `GET /api/v1/assets` | Lista de bens com filtros |
+> | `GET /api/v1/summary` | Resumo do patrimônio |
+> | `GET /api/v1/reports/[key]` | Execução de relatório do catálogo |
+> | `GET /api/v1/tags/[code]/resolve` | Resolve etiqueta → registro |
+> | `POST /api/v1/scan/batch` | Lote de leituras (portais, coletores) |
+>
+> Rotas internas: `/api/scan`, `/api/inventario/count`, `/api/relatorios/[key]`,
+> `/api/termos/[id]/pdf`, `/api/branding/[tipo]`, `/api/media/[...path]`,
+> `/api/backups/[nome]`, `/api/captura`, `/api/captura/[token]`, `/api/cron/run`.
+>
+> As mutações do próprio app são **Server Actions**, não REST. O que segue é o contrato-alvo
+> para quando a API pública for ampliada.
+
 ## Padrões gerais
 - **Server Actions** (Next.js) para mutações internas do app: recebem input validado por **Zod**, checam RBAC (`assertCan`), executam service, revalidam cache.
 - **Route Handlers** (`/api/v1/*`) para integrações externas (scanners, webhooks, tokens de API, SSE/WS).

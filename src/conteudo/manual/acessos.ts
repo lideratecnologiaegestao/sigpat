@@ -1,0 +1,318 @@
+import type { Capitulo } from "./tipos";
+
+export const ACESSOS: Capitulo = {
+  slug: "acessos",
+  titulo: "Usuários, grupos e acesso",
+  resumo: "Quem entra, o que pode fazer e até onde enxerga — permissões, abrangência e contexto.",
+  secoes: [
+    {
+      id: "tres-camadas",
+      titulo: "As três perguntas do controle de acesso",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "O acesso no SIGPAT responde a três perguntas independentes. Confundi-las é a causa mais comum de \"não estou vendo o que deveria\":",
+        },
+        {
+          t: "tabela",
+          colunas: ["Pergunta", "Quem responde", "Onde se configura"],
+          linhas: [
+            ["O que a pessoa pode fazer?", "As **permissões** do grupo", "Configurações › Papéis e permissões"],
+            ["Sobre o que ela pode fazer isso?", "A **abrangência** do grupo", "Na tela do grupo, aba de áreas"],
+            ["Onde ela está trabalhando agora?", "O **contexto**", "Seletor no cabeçalho"],
+          ],
+        },
+        {
+          t: "nota",
+          tom: "atencao",
+          texto:
+            "Permissão sem abrangência não serve de nada, e abrangência sem permissão também não. As duas precisam concordar. O contexto é só conveniência — ele preenche formulários, não restringe nada.",
+        },
+      ],
+    },
+    {
+      id: "usuarios",
+      titulo: "Usuários",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "Em **Configurações › Usuários** cadastram-se quem entra no sistema: nome, e-mail, usuário, senha e os grupos a que pertence. Um usuário pode estar em mais de um grupo — nesse caso ele soma as permissões e soma as áreas de todos eles.",
+        },
+        {
+          t: "p",
+          texto:
+            "Usuário que sai da entidade é **desativado**, nunca apagado: o histórico do que ele fez precisa continuar apontando para alguém.",
+        },
+      ],
+    },
+    {
+      id: "grupos",
+      titulo: "Grupos e permissões",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "Grupo (ou papel) é um conjunto de permissões. O sistema já vem com seis: **Super-Admin**, **Administrador**, **Gestor de Patrimônio**, **Operador**, **Colaborador** e **Auditor**. Você pode criar quantos quiser — Frota da Sede, Louvor Filial B, Secretaria Escolar.",
+        },
+        {
+          t: "p",
+          texto:
+            "Cada permissão é um par **recurso : ação**. Os recursos vão de bens, veículos, imóveis, kits, licenças e pessoas até usuários, papéis, auditoria e contabilidade. As ações são ver, criar, alterar, desativar, restaurar, entregar, receber, exportar, conferir e administrar.",
+        },
+        {
+          t: "p",
+          texto:
+            "Na tela do grupo, a matriz de permissões cruza recursos e ações; marque o que aquele grupo pode fazer.",
+        },
+      ],
+    },
+    {
+      id: "abrangencia",
+      titulo: "Abrangência: até onde o grupo enxerga",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "Na mesma tela do grupo você cadastra as **áreas de atuação**. Cada área é um recorte com até quatro dimensões, todas opcionais:",
+        },
+        {
+          t: "lista",
+          itens: [
+            "**Filial** — a unidade e tudo o que estiver abaixo dela na árvore.",
+            "**Departamento** — o setor e os seus subordinados.",
+            "**Empresa** — a pessoa jurídica proprietária, quando a entidade separa por CNPJ.",
+            "**Categoria** — o tipo de bem (instrumentos, informática, veículos).",
+            "**Somente leitura** — o grupo acompanha aquela área, mas não altera nada nela.",
+          ],
+        },
+        {
+          t: "p",
+          texto:
+            "Dentro de um recorte as dimensões **se somam**: filial B + departamento Louvor + categoria Instrumentos significa \"os instrumentos do louvor na filial B\". Entre recortes vale a **união**: acrescentar um segundo recorte amplia o alcance do grupo.",
+        },
+        {
+          t: "nota",
+          tom: "info",
+          texto:
+            "Grupo **sem nenhuma área cadastrada enxerga a organização inteira**. É o comportamento de acesso geral — e é o padrão de quem nunca mexeu nessa tela.",
+        },
+      ],
+    },
+    {
+      id: "exemplos",
+      titulo: "Exemplos práticos",
+      blocos: [
+        {
+          t: "tabela",
+          colunas: ["Precisa de", "Permissões", "Áreas"],
+          linhas: [
+            ["Grupo que só cuida dos veículos da Sede", "veículo: ver, criar, alterar, saída, retorno", "Uma área: filial **Sede**"],
+            ["Ministério de Louvor da Filial B, responsável pelos instrumentos, cabos e microfones", "bem: ver, criar, alterar; empréstimo: entregar e receber", "Uma área: filial **Filial B** + departamento **Louvor** + categoria **Instrumentos**"],
+            ["Coordenador que opera a Filial A e acompanha a Filial B", "as permissões de operação", "Duas áreas: **Filial A**; e **Filial B** marcada como somente leitura"],
+            ["Responsável pela Filial A e por tudo abaixo dela (AA e AB)", "as permissões da função", "Uma área: filial **Filial A** — as filhas entram sozinhas"],
+            ["Auditor da entidade inteira", "ver, exportar, conferir", "Nenhuma área (acesso geral)"],
+          ],
+        },
+      ],
+    },
+    {
+      id: "contexto",
+      titulo: "Contexto de trabalho",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "O seletor do cabeçalho diz **onde a pessoa está trabalhando agora**. Ele só oferece filiais e departamentos dentro da abrangência do grupo — e o sistema confere isso de novo a cada gravação, então não adianta forçar.",
+        },
+        {
+          t: "p",
+          texto:
+            "Quem tem uma única filial e um único departamento não vê seletor nenhum: o contexto é o que ele tem, e pronto.",
+        },
+        {
+          t: "p",
+          texto:
+            "Serve para preencher: o bem cadastrado herda a filial e o departamento ativos. Não serve para esconder: as listas continuam mostrando tudo o que a abrangência alcança.",
+        },
+      ],
+    },
+    {
+      id: "diagnostico",
+      titulo: "Quando alguém não vê o que deveria",
+      blocos: [
+        {
+          t: "passos",
+          itens: [
+            "Confira o **grupo** da pessoa em Configurações › Usuários.",
+            "Na tela do grupo, veja se a **permissão** daquele recurso e daquela ação está marcada.",
+            "Veja as **áreas** do grupo: a filial, o departamento ou a categoria do registro está dentro de alguma delas?",
+            "Se a área existe mas nada pode ser alterado, confira se ela não está marcada como **somente leitura**.",
+            "Se tudo parece certo e ainda assim falta acesso, verifique se o registro tem filial e departamento preenchidos — registro sem área não é alcançado por recorte nenhum.",
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+export const ADMINISTRACAO: Capitulo = {
+  slug: "administracao",
+  titulo: "Administração",
+  resumo: "Preferências, identidade visual, listas do sistema, termos, backups, rotinas e lixeira.",
+  secoes: [
+    {
+      id: "preferencias",
+      titulo: "Preferências",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "**Configurações › Preferências** define o comportamento geral: exibir ou esconder valores nas listas, ligar o módulo contábil, formato da etiqueta de patrimônio, prazo padrão de devolução e afins.",
+        },
+      ],
+    },
+    {
+      id: "identidade",
+      titulo: "Identidade visual",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "**Configurações › Identidade visual** aceita o logotipo da entidade e a cor principal, aplicados nas telas, nos relatórios em PDF e nos termos de responsabilidade.",
+        },
+      ],
+    },
+    {
+      id: "listas",
+      titulo: "Listas do sistema",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "**Configurações › Listas do sistema** é onde toda classificação do SIGPAT é cadastrada. Não existe lista fixa no código: tipo de pessoa, tipo de local, tipo de movimentação, tipo de manutenção, combustível, categoria de veículo, situação do veículo, tipo de documento, posição de pneu e outras — todas se editam aqui.",
+        },
+        {
+          t: "lista",
+          itens: [
+            "Cada item tem **rótulo** (o que aparece na tela, livre para mudar) e **código** (a chave interna, estável).",
+            "Renomear é seguro: os registros antigos continuam ligados pelo código.",
+            "Itens fora de uso são **desativados**, não apagados — os registros históricos continuam mostrando o nome certo.",
+            "O sistema sugere listas iniciais conforme o tipo da entidade: a igreja recebe pastor, diácono e líder de célula; a escola recebe professor e aluno.",
+          ],
+        },
+        {
+          t: "nota",
+          tom: "atencao",
+          texto:
+            "Algumas listas têm itens de sistema, que não podem ser removidos porque uma regra depende deles. Eles aparecem marcados e só aceitam mudança de rótulo.",
+        },
+      ],
+    },
+    {
+      id: "termos",
+      titulo: "Termos de responsabilidade",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "**Configurações › Termos** guarda os modelos de termo. Cada categoria pode exigir termo na entrega e ter texto próprio. O termo é gerado em PDF, enviado para aceite e arquivado com data, hora e IP do aceite.",
+        },
+      ],
+    },
+    {
+      id: "backups",
+      titulo: "Backups",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "**Configurações › Backups** gera e lista as cópias do banco de dados. O arquivo fica na pasta de armazenamento do servidor.",
+        },
+        {
+          t: "nota",
+          tom: "cuidado",
+          texto:
+            "Backup guardado no mesmo servidor não protege contra perda do servidor. Leve as cópias para outro lugar — nuvem, disco externo, outra máquina.",
+        },
+      ],
+    },
+    {
+      id: "rotinas",
+      titulo: "Rotinas e integrações",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "**Configurações › Rotinas e integrações** dispara e acompanha as tarefas automáticas: envio de alertas por e-mail, backup programado e chamadas de webhook para outros sistemas.",
+        },
+      ],
+    },
+    {
+      id: "lixeira",
+      titulo: "Desativados (lixeira)",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "**Administração › Desativados** reúne tudo o que saiu de circulação, de qualquer módulo. Dali se restaura o que foi desativado por engano. O registro nunca deixa o banco.",
+        },
+      ],
+    },
+    {
+      id: "rfid-sso",
+      titulo: "RFID e SSO",
+      blocos: [
+        {
+          t: "lista",
+          itens: [
+            "**RFID e portais** — cadastro dos leitores fixos e das antenas, para leitura em massa na entrada e na saída.",
+            "**SSO e diretórios** — integração com login corporativo, para quem já tem um diretório de usuários.",
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+export const DUVIDAS: Capitulo = {
+  slug: "duvidas",
+  titulo: "Dúvidas frequentes",
+  resumo: "As perguntas que aparecem toda semana, com a resposta curta.",
+  secoes: [
+    {
+      id: "faq",
+      titulo: "Perguntas e respostas",
+      blocos: [
+        {
+          t: "tabela",
+          colunas: ["Pergunta", "Resposta"],
+          linhas: [
+            ["Apaguei um bem sem querer. E agora?", "Ele não foi apagado, foi desativado. Vá em Administração › Desativados e restaure."],
+            ["Cadastrei o bem na filial errada.", "Edite o bem e mude a filial, ou use Operação › Movimentações para transferir — a transferência fica no histórico."],
+            ["O menu não mostra a Contabilidade.", "O módulo está desligado. Ligue em Configurações › Preferências."],
+            ["Não consigo tirar o veículo.", "Provavelmente há uma viagem aberta. Registre o retorno da anterior."],
+            ["O hodômetro foi recusado.", "O valor informado é menor que o último registrado. Confira o número no painel do veículo."],
+            ["Não vejo os bens de outra filial.", "A abrangência do seu grupo não alcança aquela filial. Ver o capítulo de acessos."],
+            ["Preciso de um tipo de pessoa que não existe.", "Cadastre em Configurações › Listas do sistema, domínio Tipo de pessoa."],
+            ["A câmera não abre para escanear.", "O leitor exige HTTPS. Em endereço sem certificado o navegador bloqueia a câmera."],
+            ["Quero o histórico de quem mexeu em um registro.", "Abra a ficha do registro e veja a trilha de auditoria, ou use Relatórios › Auditoria."],
+            ["Como levo os dados da planilha antiga?", "Administração › Importar. Teste com poucas linhas antes de subir tudo."],
+          ],
+        },
+      ],
+    },
+    {
+      id: "suporte",
+      titulo: "Suporte",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "O SIGPAT é desenvolvido pela **Lidera Tecnologia e Gestão**. Ao pedir ajuda, informe a tela em que estava, o que tentou fazer e o que apareceu na mensagem — isso encurta o atendimento pela metade.",
+        },
+      ],
+    },
+  ],
+};

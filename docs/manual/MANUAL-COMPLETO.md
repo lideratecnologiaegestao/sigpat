@@ -1,0 +1,604 @@
+# Manual do SIGPAT — completo
+
+> Todos os capítulos em um arquivo só, para leitura corrida ou impressão.
+
+1. **Primeiros passos** — O que o SIGPAT faz, como entrar e como se orientar nas telas.
+2. **Estrutura da organização** — Filiais em níveis, departamentos, locais, categorias e o catálogo padrão.
+3. **Bens móveis** — Cadastro, etiquetas, cadastro em lote, importação e a ficha do bem.
+4. **Frota** — Veículos, saída e retorno, avaliação do condutor, abastecimento, pneus, seguro, peças e multas.
+5. **Imóveis, licenças e kits** — Bens imóveis, softwares com assentos e conjuntos que saem juntos.
+6. **Estoque** — Almoxarifado por quantidade, acessórios e componentes.
+7. **Operação do dia a dia** — Empréstimos, agenda, movimentações, manutenção, solicitações, terminal e inventário.
+8. **Pessoas** — Cadastro de pessoas, tipos próprios da entidade e habilitação de condutor.
+9. **Contabilidade do patrimônio** — Plano de contas, índices, depreciação, fechamento mensal e prestação de contas.
+10. **Relatórios e auditoria** — Catálogo de relatórios, construtor, analytics, trilha de auditoria e alertas.
+11. **Usuários, grupos e acesso** — Quem entra, o que pode fazer e até onde enxerga — permissões, abrangência e contexto.
+12. **Administração** — Preferências, identidade visual, listas do sistema, termos, backups, rotinas e lixeira.
+13. **Dúvidas frequentes** — As perguntas que aparecem toda semana, com a resposta curta.
+
+---
+
+# 1. Primeiros passos
+
+> O que o SIGPAT faz, como entrar e como se orientar nas telas.
+
+## O que é o SIGPAT
+
+O SIGPAT é o sistema onde a entidade registra tudo o que possui e acompanha o que acontece com cada bem: quem está com ele, onde ele fica, quanto custou, quando foi consertado e quanto vale hoje. Serve a igrejas, escolas, empresas, institutos e associações — a mesma instalação atende várias organizações, cada uma enxergando apenas os próprios dados.
+
+O patrimônio vai muito além de computador: o sistema controla **bens móveis**, **veículos**, **bens imóveis**, **licenças de software**, **kits**, **acessórios**, **componentes** e o **almoxarifado** por quantidade.
+
+> **Nota —** Nada é apagado no SIGPAT. O que sai de circulação é **desativado**, continua na lixeira e pode voltar. Toda alteração fica registrada na trilha de auditoria com autor, data e valores antes e depois.
+
+## Entrar no sistema
+
+1. Abra o endereço do SIGPAT no navegador.
+2. Informe o e-mail (ou usuário) e a senha que o administrador cadastrou.
+3. Esqueceu a senha? Use **Esqueci minha senha** — chega um link por e-mail, válido por tempo limitado.
+
+Se o seu usuário estiver desativado, o acesso é recusado mesmo com a senha certa. Nesse caso procure quem administra o sistema na sua organização.
+
+## O cabeçalho: onde você está trabalhando
+
+No alto de toda tela aparece a **filial** e o **departamento** em que você está trabalhando. Não é enfeite: é o que o sistema usa para preencher sozinho os cadastros que você fizer.
+
+- Quem atua em uma única filial e um único departamento vê apenas o nome escrito — não há o que escolher.
+- Quem atende mais de uma área vê um seletor; basta clicar e trocar. A troca vale para as próximas telas e continua valendo no próximo acesso.
+- Quem tem acesso geral vê a organização inteira nas opções.
+
+Cadastrou um bem sem informar a filial? Ele entra na filial ativa. O mesmo vale para o departamento. Se você preencher esses campos à mão, o que você escreveu prevalece — desde que esteja dentro da sua área de atuação.
+
+> **Atenção —** Trocar de filial no cabeçalho **não esconde** os registros das outras. Ele diz onde você está trabalhando; quem decide o que você enxerga é a abrangência do seu grupo.
+
+## O menu
+
+No computador o menu fica à esquerda, dividido em seções que abrem e fecham (Patrimônio, Estoque, Operação, Pessoas, Contabilidade, Relatórios, Administração). O sistema lembra quais você deixou abertas. No celular o menu vira uma grade de atalhos.
+
+O menu mostra apenas o que você pode usar: seções de módulos desligados (a Contabilidade, por exemplo) simplesmente não aparecem.
+
+## Como as listas funcionam
+
+Quase toda tela de listagem segue o mesmo padrão: campo de busca, filtros, paginação e um botão de novo cadastro. Os filtros ficam gravados no endereço da página — dá para salvar nos favoritos ou mandar o link pronto para um colega.
+
+- A busca procura por nome, etiqueta, número de série e afins, conforme a tela.
+- As listas nunca mostram itens desativados; para vê-los, use **Desativados** em Administração.
+- As colunas de valor (preço, custo) só aparecem para quem tem permissão de ver valores.
+
+---
+
+# 2. Estrutura da organização
+
+> Filiais em níveis, departamentos, locais, categorias e o catálogo padrão.
+
+## A organização
+
+Toda informação do SIGPAT pertence a uma organização. No cadastro dela vão o nome, o CNPJ, o tipo (igreja, escola, empresa, instituto, associação) e a **natureza jurídica**, que define qual plano de contas será instalado se a contabilidade for usada.
+
+Em **Configurações › Organizações** o super-administrador cria e edita organizações. Uma instalação pode atender várias — os dados nunca se cruzam.
+
+## Filiais em vários níveis
+
+As unidades ficam em **Configurações › Locais**, e formam uma árvore de profundidade livre. A Matriz tem filiais; uma filial pode ter as suas próprias:
+
+```
+Matriz
+├── Filial A
+│   ├── Filial AA
+│   └── Filial AB
+└── Filial B
+```
+
+O campo **Tipo** de cada local diz o que ele é. Locais do tipo *filial* (e a raiz da árvore) são unidades de trabalho e aparecem no seletor do cabeçalho. Os demais — prédio, andar, sala, prateleira — descrevem onde o bem está fisicamente e não viram opção de trabalho.
+
+> **Nota —** Quem responde por uma filial responde automaticamente pelas filiais abaixo dela. Dar acesso à Filial A alcança a AA e a AB sem precisar cadastrar cada uma.
+
+## Departamentos
+
+Departamentos são as áreas internas — Louvor, Mídia, Secretaria, TI, Manutenção, Ensino. Também aceitam hierarquia (um departamento pai). Ficam em **Configurações › Departamentos**.
+
+Filial e departamento são coisas diferentes e se cruzam: o Ministério de Louvor da Filial B é a filial *Filial B* mais o departamento *Louvor*. É esse cruzamento que a abrangência dos grupos usa.
+
+## Categorias, modelos, fabricantes e fornecedores
+
+| Cadastro | Para que serve |
+|---|---|
+| Categorias | Agrupam os itens (Informática, Instrumentos, Mobiliário). Definem se a entrega exige termo de responsabilidade e ligam o item à conta contábil e ao índice de correção. |
+| Modelos | O modelo de fábrica (Notebook Dell 3420). Diz se o item exige número de série e já traz categoria e fabricante. |
+| Fabricantes | Marca, site, telefone de suporte e página de garantia. |
+| Fornecedores | De quem se comprou: contato, CNPJ, telefone, endereço. |
+| Status | As situações que um bem pode ter (Disponível, Em uso, Manutenção, Baixado), com cor e comportamento. |
+| Depreciações | Tabelas de vida útil aplicadas aos modelos. |
+| Campos personalizados | Campos extras seus, específicos da entidade. |
+
+## Catálogo padrão
+
+Em **Configurações › Catálogo padrão** o sistema instala de uma vez um conjunto pronto de categorias, status, fabricantes e modelos coerente com o tipo da sua entidade. É o caminho mais rápido para sair do zero.
+
+> **Nota —** A instalação é idempotente: rodar de novo não duplica nada, apenas completa o que faltava.
+
+---
+
+# 3. Bens móveis
+
+> Cadastro, etiquetas, cadastro em lote, importação e a ficha do bem.
+
+## Cadastrar um bem
+
+Em **Patrimônio › Bens móveis**, clique em **Novo**. Só dois campos são obrigatórios: a **etiqueta** (o número de patrimônio, único na organização) e o **nome**.
+
+| Campo | Para que serve |
+|---|---|
+| Etiqueta | Número de patrimônio. É por ele que o bem é procurado, escaneado e conferido. |
+| Nome | Como as pessoas chamam o bem. |
+| Modelo / Fabricante | Puxam categoria e dados de fábrica; o modelo pode exigir número de série. |
+| Número de série | Identificador do fabricante. |
+| Status | Disponível, Em uso, Manutenção, Baixado — conforme os status cadastrados. |
+| Local | Onde o bem está fisicamente (sala, prateleira). |
+| Departamento | A área responsável por ele. |
+| Compra | Fornecedor, nota fiscal, data e valor de aquisição, fim da garantia. |
+| Contábeis | Conta, vida útil, valor residual e início da depreciação — aparecem só com o módulo contábil ligado. |
+
+> **Nota —** Deixando local e departamento em branco, o bem entra na filial e no departamento do cabeçalho. É o caso normal do dia a dia.
+
+## Cadastro em lote e importação
+
+- **Bens móveis › Lote** — cadastra vários itens iguais de uma vez (dez cadeiras, vinte carteiras), gerando as etiquetas em sequência.
+- **Administração › Importar** — sobe uma planilha (CSV ou XLSX), mostra a correspondência entre as colunas da planilha e os campos do sistema, exibe uma prévia e só grava depois da sua conferência.
+
+> **Atenção —** Antes de importar em massa, importe cinco linhas e confira o resultado. Corrigir a planilha é muito mais barato do que corrigir mil registros.
+
+## Etiquetas, QR e código de barras
+
+A ficha de cada bem tem **Etiqueta**: uma folha pronta para impressão com QR Code e código de barras. Lida pelo celular em **Operação › Escanear**, ela abre a ficha do bem na hora.
+
+O uso do leitor de câmera exige que o sistema esteja publicado em HTTPS — os navegadores só liberam a câmera em conexão segura.
+
+## A ficha do bem
+
+A ficha reúne, em um só lugar, tudo o que aconteceu com o bem: dados de cadastro, quem está com ele, histórico de empréstimos e devoluções, movimentações, ordens de manutenção, componentes instalados, acessórios entregues, arquivos anexados e a trilha de auditoria daquele registro.
+
+Nela também ficam as ações: editar, entregar, receber de volta, mandar para manutenção, transferir de local e desativar.
+
+## Desativar e restaurar
+
+Bem quebrado, vendido ou doado não é apagado: é **desativado**. Ele sai das listas, continua em **Administração › Desativados** e pode ser restaurado a qualquer momento, com todo o histórico intacto.
+
+> **Importante —** O banco de dados recusa exclusão física de registro. Nem o administrador consegue apagar o histórico — é assim de propósito.
+
+---
+
+# 4. Frota
+
+> Veículos, saída e retorno, avaliação do condutor, abastecimento, pneus, seguro, peças e multas.
+
+## Cadastrar o veículo
+
+Em **Patrimônio › Frota › Novo**. O veículo é um bem patrimonial como qualquer outro: tem **número de patrimônio**, entra na conta contábil, deprecia e é corrigido pelos índices — a tabela FIPE, quando escolhida.
+
+| Grupo | Campos |
+|---|---|
+| Identificação | Placa, etiqueta de patrimônio, Renavam, chassi, marca, modelo, ano de fabricação e do modelo, cor |
+| Operação | Combustível, categoria, hodômetro atual, situação, se pode ser emprestado, categoria de CNH exigida |
+| Consumo | Capacidade do tanque e consumo de referência (km/l) — base para comparar o consumo real |
+| Documentos | Vencimento do CRLV e do seguro |
+| Unidade | A filial dona do veículo — é o que permite dar a um grupo o controle da frota de uma filial só |
+| Contábeis | Conta, data e valor de compra, valor justo, vida útil, valor residual |
+
+## Saída do veículo
+
+**Operação › Saída de veículo** registra a retirada. O sistema copia a CNH do condutor no momento da saída, para que o registro continue verdadeiro mesmo que a habilitação mude depois.
+
+1. Escolha o veículo e o condutor.
+2. Informe o **hodômetro de saída** — o sistema não aceita valor menor que o último conhecido.
+3. Preencha origem, destino e o motivo da viagem.
+4. Se quiser, registre nível do tanque, número de passageiros, previsão de retorno, observações e foto do veículo.
+
+> **Atenção —** Um veículo só pode ter **uma viagem aberta por vez**. Enquanto não houver retorno, ele não sai de novo — a regra é garantida pelo próprio banco, não só pela tela.
+
+## Retorno e avaliação do condutor
+
+**Operação › Retorno de veículo** fecha a viagem. Informe o hodômetro de retorno, o destino realmente cumprido, o nível do tanque, avarias notadas e observações. A quilometragem rodada sai da diferença entre os dois hodômetros e o hodômetro do veículo é atualizado.
+
+No mesmo momento entra a **avaliação do condutor**: uma nota e um comentário sobre a condução, a devolução e o estado em que o veículo voltou. Em **Frota › Condutores** as notas viram um quadro de desempenho por pessoa — média, número de viagens, quilometragem rodada e ocorrências.
+
+## Abastecimentos e consumo
+
+Cada abastecimento registra hodômetro, litros, preço por litro e posto; o total é calculado. Com dois abastecimentos o sistema já calcula o **consumo real em km/l** e compara com o consumo de referência do veículo.
+
+> **Nota —** Consumo muito abaixo do esperado costuma indicar problema mecânico, pneu murcho ou abastecimento não lançado. Vale investigar.
+
+## Manutenção, peças, pneus, seguro, multas e documentos
+
+A ficha do veículo se divide em abas, cada uma com o seu histórico completo:
+
+| Aba | O que se registra |
+|---|---|
+| Viagens | Todas as saídas e retornos, com quilometragem, motivo e avaliação |
+| Abastecimentos | Litros, preço, posto e consumo apurado |
+| Manutenção | Ordens preventivas e corretivas, oficina, custo e situação |
+| Peças e óleo | Descrição, código, marca, quantidade, custo, fornecedor, garantia e **a próxima troca** (por data ou por quilometragem) |
+| Pneus | Posição no veículo, marca, medida, série, sulco, custo, instalação e remoção, vida útil em km |
+| Seguro | Seguradora, apólice, corretor, vigência, prêmio, franquia, coberturas e telefone da assistência |
+| Multas | Auto de infração, data, local, valor, pontos, vencimento, pagamento e indicação do condutor |
+| Documentos | CRLV, licenciamento, laudos — número, validade, valor e arquivo |
+
+Peças e pneus com próxima troca marcada aparecem como **trocas pendentes** no painel da frota assim que a data chega ou a quilometragem se aproxima.
+
+## Custo total do veículo
+
+O painel de cada veículo soma tudo o que ele consumiu — combustível, manutenção, peças, pneus, seguro e multas — e mostra o custo por quilômetro rodado. É o número que responde se vale a pena manter o veículo na frota.
+
+---
+
+# 5. Imóveis, licenças e kits
+
+> Bens imóveis, softwares com assentos e conjuntos que saem juntos.
+
+## Bens imóveis
+
+**Patrimônio › Bens imóveis** guarda terrenos, templos, salões e prédios: matrícula, cartório, área do terreno e construída, endereço, IPTU, valor venal, data e valor de aquisição, benfeitorias e documentos digitalizados.
+
+Imóveis também entram na contabilidade. Terreno não deprecia; edificação deprecia — o plano de contas já separa os dois.
+
+## Licenças de software
+
+Em **Patrimônio › Licenças** cada licença tem um número de **assentos**. Ao atribuir a licença a uma pessoa ou a um computador, um assento é consumido; ao liberar, ele volta.
+
+O relatório de conformidade mostra assentos usados contra o total e o vencimento de cada licença — é a resposta rápida para "estamos usando mais do que compramos?".
+
+## Kits
+
+Kit é um conjunto que anda junto: o kit de som (mesa, dois microfones, cabos), o kit de transmissão (câmera, tripé, cartão). Monte o kit uma vez e empreste o conjunto inteiro em uma operação só.
+
+> **Nota —** O kit não substitui o cadastro dos itens: cada peça continua com a sua etiqueta e o seu histórico próprio.
+
+---
+
+# 6. Estoque
+
+> Almoxarifado por quantidade, acessórios e componentes.
+
+## Almoxarifado
+
+O almoxarifado controla o que se conta por quantidade e acaba: papel, café, material de limpeza, pilhas, cabos. Cada item tem unidade, saldo e **estoque mínimo**.
+
+As saídas dão baixa no saldo e ficam registradas com quem retirou e para quê. Quando o saldo chega ao mínimo, o item aparece no relatório de estoque baixo e na central de alertas.
+
+> **Nota —** A regra prática: se o item tem número de série e volta, é bem móvel; se some no uso e se conta em unidades, é almoxarifado.
+
+## Acessórios
+
+Acessórios são itens que se entregam a pessoas mas não recebem etiqueta individual — mouses, teclados, fones, carregadores. Você controla a quantidade total e a quem cada unidade foi entregue.
+
+## Componentes
+
+Componentes são peças que ficam **dentro** de um bem: memória, disco, placa de vídeo. Ao instalar um componente em um bem, ele passa a constar na ficha daquele bem; ao remover, volta ao estoque.
+
+---
+
+# 7. Operação do dia a dia
+
+> Empréstimos, agenda, movimentações, manutenção, solicitações, terminal e inventário.
+
+## Empréstimos (entrega e devolução)
+
+**Operação › Empréstimos** registra a entrega de um bem a uma pessoa e a devolução. Na entrega informa-se o responsável, a data prevista de devolução e observações; na devolução, o estado em que o bem voltou.
+
+Se a categoria do bem exigir **termo de responsabilidade**, o sistema gera o termo em PDF e o envia para aceite. O termo aceito fica guardado com data, hora e IP de quem assinou.
+
+Empréstimos vencidos aparecem na central de alertas e podem gerar aviso por e-mail, se a rotina de alertas estiver configurada.
+
+## Agenda e reservas
+
+**Operação › Agenda** reserva um bem, um kit, um acessório ou uma sala para um período. Serve ao caso clássico da igreja e da escola: o kit de som do culto de domingo, o projetor da aula de terça, o salão para o evento do mês.
+
+| Situação | O que significa |
+|---|---|
+| Solicitada | Pedido feito, aguardando confirmação |
+| Fila | O período já estava ocupado; a reserva espera a vaga |
+| Confirmada | Aprovada — o período está garantido |
+| Em uso | O item foi retirado |
+| Concluída | Devolvido, período encerrado |
+| Cancelada / Recusada | Não vai acontecer; o período volta a ficar livre |
+
+Ao cancelar ou concluir uma reserva, a primeira da fila daquele item é promovida automaticamente para solicitada.
+
+> **Atenção —** A promoção da fila é automática, mas o sistema ainda **não avisa** quem estava esperando. Confira a agenda depois de cancelamentos.
+
+## Movimentações
+
+**Operação › Movimentações** é o livro de entradas, saídas, transferências e baixas. Toda transferência entre locais ou departamentos passa por aqui e fica registrada com origem, destino, data e responsável.
+
+## Manutenção
+
+Abra uma ordem em **Operação › Manutenção › Nova**: tipo (preventiva, corretiva, garantia), bem ou veículo, fornecedor/oficina, datas de início e conclusão, custo e descrição do serviço.
+
+Em **Manutenção › Preventiva** ficam os planos recorrentes — a revisão dos 10.000 km, a limpeza semestral do ar-condicionado. O sistema avisa quando a data ou a quilometragem chega.
+
+## Solicitações
+
+Em **Operação › Solicitações** qualquer pessoa pede um item, informando quantidade e motivo. Quem tem permissão aprova ou recusa, e o pedido aprovado vira entrega ou compra.
+
+## Terminal e escanear
+
+- **Terminal** — tela de balcão: digita-se ou lê-se a etiqueta e a entrega/devolução é feita em sequência, sem sair da tela. Feito para o almoxarife atendendo fila.
+- **Escanear** — usa a câmera do celular para ler QR Code ou código de barras e abrir a ficha do bem. Requer HTTPS.
+
+## Inventário
+
+O inventário é a conferência física do patrimônio. Em **Operação › Inventário** abre-se uma **sessão de contagem** delimitando o que será conferido (uma filial, um local, uma categoria).
+
+1. Crie a sessão e defina o recorte a conferir.
+2. Em campo, pelo celular, leia as etiquetas — cada leitura marca o bem como encontrado.
+3. Acompanhe o andamento: encontrados, pendentes e itens achados fora do lugar.
+4. Ao encerrar, o sistema apresenta as divergências para conciliação.
+
+> **Nota —** Divergência não é erro de quem contou: é informação. O relatório final mostra o que não foi encontrado e o que apareceu em local diferente do cadastrado.
+
+---
+
+# 8. Pessoas
+
+> Cadastro de pessoas, tipos próprios da entidade e habilitação de condutor.
+
+## Cadastrar pessoas
+
+**Pessoas** guarda quem se relaciona com o patrimônio: quem recebe bens, quem dirige, quem responde por um departamento. Nome e tipo são obrigatórios; CPF, RG, matrícula, e-mail, telefone, departamento e observações são opcionais.
+
+Pessoa não é o mesmo que usuário. Pessoa é quem aparece nos empréstimos e nas viagens; usuário é quem entra no sistema. A mesma pessoa pode ser as duas coisas, ou apenas uma.
+
+## Tipos de pessoa
+
+O tipo de pessoa é **cadastrável**: cada entidade usa os seus. A igreja cadastra pastor, diácono, presbítero, líder de célula, líder de louvor, líder de mídia, obreiro, membro; a escola cadastra professor, coordenador, aluno, responsável; a empresa cadastra colaborador, terceirizado, estagiário.
+
+Os tipos ficam em **Configurações › Listas do sistema**, no domínio *Tipo de pessoa*. Ver o capítulo de administração.
+
+## Habilitação (condutores)
+
+Quem dirige veículos da frota tem, no cadastro, o número da **CNH**, a categoria e a validade. Na saída do veículo esses dados são copiados para a viagem, e o sistema confere a categoria exigida pelo veículo.
+
+> **Atenção —** CNH vencida aparece na central de alertas. Mantenha a validade em dia no cadastro.
+
+---
+
+# 9. Contabilidade do patrimônio
+
+> Plano de contas, índices, depreciação, fechamento mensal e prestação de contas.
+
+## Ligar o módulo
+
+A contabilidade é **opcional**. Quem só quer saber onde estão as coisas não precisa dela. Para ligar, vá em **Configurações › Preferências** e marque o módulo contábil; a seção Contabilidade passa a aparecer no menu e os campos contábeis surgem nos cadastros de bens.
+
+> **Nota —** Desligar o módulo depois não apaga nada: os lançamentos ficam guardados e voltam a aparecer quando o módulo for religado.
+
+## Plano de contas
+
+O plano de contas é instalado conforme a **natureza jurídica** da organização, escolhida no cadastro da entidade. Há dois modelos prontos: um para **empresas** e outro para **entidades sem fins lucrativos** (igrejas, institutos, associações), que seguem convenções contábeis diferentes.
+
+Cada conta traz código, nome, grupo, natureza, se é analítica, a taxa anual de depreciação, se deprecia e qual índice a corrige. Exemplo de contas do imobilizado: terrenos, edificações, móveis e utensílios, máquinas e equipamentos, equipamentos de informática, veículos, instrumentos musicais.
+
+Em **Contabilidade › Plano de contas** você revisa e ajusta as contas. Mudar a natureza jurídica da entidade realinha os nomes padrão sem mexer no que você personalizou.
+
+## Ligar os bens às contas
+
+Um bem chega à conta contábil por dois caminhos: pela **categoria** (todo instrumento musical vai para a conta de instrumentos) ou diretamente no cadastro do bem. A categoria é o caminho recomendado — configura-se uma vez e vale para todos.
+
+O painel contábil lista as **pendências**: bens sem conta, sem valor de aquisição ou sem início de depreciação. É a lista de trabalho antes do primeiro fechamento.
+
+## Índices econômicos
+
+Em **Contabilidade › Índices** ficam os índices usados para atualizar valores: IPCA, IGP-M, INCC, INPC e FIPE. Cada um recebe o percentual de cada mês (competência), lançado manualmente ou importado.
+
+O índice aplicado a um bem vem da categoria; se ela não tiver índice, vem da conta contábil. Assim é possível corrigir veículo pela FIPE, imóvel pelo INCC e o restante pelo IPCA — cada tipo de bem pelo índice que faz sentido para ele.
+
+## Fechamento de competência
+
+**Contabilidade › Fechamento** apura um mês. Para cada bem o sistema calcula a **depreciação linear** do período — a partir do valor de aquisição, da vida útil, do valor residual e da data de início — e a **correção pelo índice**, composta mês a mês.
+
+O resultado guarda dois valores diferentes para o mesmo bem, e a distinção é importante:
+
+| Valor | O que é | Onde usar |
+|---|---|---|
+| Valor contábil | Custo de aquisição menos a depreciação acumulada | Balanço, prestação de contas, obrigações legais |
+| Valor atualizado | O mesmo valor corrigido pelos índices | Gestão, seguro, decisão de renovação, valor de reposição |
+
+> **Importante —** A Lei 11.638/07 proíbe reavaliação espontânea de ativos na escrituração. Por isso a correção pelos índices é **gerencial** e fica separada: ela informa a gestão, não substitui o valor contábil nos livros.
+
+Refazer o fechamento de um mês já apurado é permitido e recalcula os valores — útil quando um índice é publicado depois ou um bem entra com atraso.
+
+## Relatórios e prestação de contas
+
+**Contabilidade › Relatório** apresenta a posição do imobilizado por conta, grupo, filial ou departamento, no período que você escolher: **mensal, bimestral, semestral ou anual**.
+
+**Contabilidade › Prestação de contas** monta o documento para a assembleia, o conselho fiscal ou a diretoria: saldo inicial, aquisições, baixas, depreciação do período e saldo final, com o detalhamento por conta.
+
+> **Nota —** Para entidades sem fins lucrativos, é esse relatório que acompanha a prestação de contas anual aos associados e aos órgãos que exigem comprovação do patrimônio.
+
+---
+
+# 10. Relatórios e auditoria
+
+> Catálogo de relatórios, construtor, analytics, trilha de auditoria e alertas.
+
+## Catálogo de relatórios
+
+**Relatórios** traz relatórios prontos, todos exportáveis em **CSV**, **XLSX** e **PDF** (impressão):
+
+| Relatório | Responde |
+|---|---|
+| Inventário geral | Todos os bens com status e localização |
+| Ativos por pessoa | O que cada pessoa tem sob guarda |
+| Empréstimos por pessoa | O que está emprestado, desde quando e até quando |
+| Almoxarifado — estoque baixo | O que está no mínimo ou abaixo dele |
+| Licenças — conformidade | Assentos usados contra comprados e vencimentos |
+| Manutenções | Ordens, situação e custos |
+| Auditoria | Os últimos eventos da trilha |
+
+Precisa de um recorte que não está na lista? **Relatórios › Construtor** monta o seu: escolha as colunas, os filtros e a ordenação, e exporte.
+
+## Analytics
+
+**Analytics** mostra os números em gráficos: patrimônio por categoria, por filial e por departamento, evolução das aquisições, custos de manutenção e uso da frota.
+
+## Trilha de auditoria
+
+Toda criação, alteração e desativação é registrada por gatilhos no banco de dados — não pelo programa. O registro guarda a tabela, o registro afetado, a ação, o autor, a data, o IP e os valores **antes e depois**.
+
+Em **Relatórios › Auditoria** a trilha é consultável e exportável. Ela respeita a sua área de atuação: você vê os eventos dos registros que alcança, e não os das outras filiais.
+
+> **Importante —** A trilha é somente-inclusão: não existe tela, permissão ou comando que altere ou apague um evento já gravado.
+
+## Alertas e notificações
+
+A **central de alertas** reúne o que precisa de atenção: garantia vencendo, empréstimo atrasado, estoque no mínimo, manutenção preventiva na data, CRLV e seguro vencendo, CNH vencida, trocas de peça e pneu pendentes.
+
+Com o envio de e-mail configurado, a rotina diária manda esses avisos para os responsáveis. Ver **Configurações › Rotinas e integrações**.
+
+---
+
+# 11. Usuários, grupos e acesso
+
+> Quem entra, o que pode fazer e até onde enxerga — permissões, abrangência e contexto.
+
+## As três perguntas do controle de acesso
+
+O acesso no SIGPAT responde a três perguntas independentes. Confundi-las é a causa mais comum de "não estou vendo o que deveria":
+
+| Pergunta | Quem responde | Onde se configura |
+|---|---|---|
+| O que a pessoa pode fazer? | As **permissões** do grupo | Configurações › Papéis e permissões |
+| Sobre o que ela pode fazer isso? | A **abrangência** do grupo | Na tela do grupo, aba de áreas |
+| Onde ela está trabalhando agora? | O **contexto** | Seletor no cabeçalho |
+
+> **Atenção —** Permissão sem abrangência não serve de nada, e abrangência sem permissão também não. As duas precisam concordar. O contexto é só conveniência — ele preenche formulários, não restringe nada.
+
+## Usuários
+
+Em **Configurações › Usuários** cadastram-se quem entra no sistema: nome, e-mail, usuário, senha e os grupos a que pertence. Um usuário pode estar em mais de um grupo — nesse caso ele soma as permissões e soma as áreas de todos eles.
+
+Usuário que sai da entidade é **desativado**, nunca apagado: o histórico do que ele fez precisa continuar apontando para alguém.
+
+## Grupos e permissões
+
+Grupo (ou papel) é um conjunto de permissões. O sistema já vem com seis: **Super-Admin**, **Administrador**, **Gestor de Patrimônio**, **Operador**, **Colaborador** e **Auditor**. Você pode criar quantos quiser — Frota da Sede, Louvor Filial B, Secretaria Escolar.
+
+Cada permissão é um par **recurso : ação**. Os recursos vão de bens, veículos, imóveis, kits, licenças e pessoas até usuários, papéis, auditoria e contabilidade. As ações são ver, criar, alterar, desativar, restaurar, entregar, receber, exportar, conferir e administrar.
+
+Na tela do grupo, a matriz de permissões cruza recursos e ações; marque o que aquele grupo pode fazer.
+
+## Abrangência: até onde o grupo enxerga
+
+Na mesma tela do grupo você cadastra as **áreas de atuação**. Cada área é um recorte com até quatro dimensões, todas opcionais:
+
+- **Filial** — a unidade e tudo o que estiver abaixo dela na árvore.
+- **Departamento** — o setor e os seus subordinados.
+- **Empresa** — a pessoa jurídica proprietária, quando a entidade separa por CNPJ.
+- **Categoria** — o tipo de bem (instrumentos, informática, veículos).
+- **Somente leitura** — o grupo acompanha aquela área, mas não altera nada nela.
+
+Dentro de um recorte as dimensões **se somam**: filial B + departamento Louvor + categoria Instrumentos significa "os instrumentos do louvor na filial B". Entre recortes vale a **união**: acrescentar um segundo recorte amplia o alcance do grupo.
+
+> **Nota —** Grupo **sem nenhuma área cadastrada enxerga a organização inteira**. É o comportamento de acesso geral — e é o padrão de quem nunca mexeu nessa tela.
+
+## Exemplos práticos
+
+| Precisa de | Permissões | Áreas |
+|---|---|---|
+| Grupo que só cuida dos veículos da Sede | veículo: ver, criar, alterar, saída, retorno | Uma área: filial **Sede** |
+| Ministério de Louvor da Filial B, responsável pelos instrumentos, cabos e microfones | bem: ver, criar, alterar; empréstimo: entregar e receber | Uma área: filial **Filial B** + departamento **Louvor** + categoria **Instrumentos** |
+| Coordenador que opera a Filial A e acompanha a Filial B | as permissões de operação | Duas áreas: **Filial A**; e **Filial B** marcada como somente leitura |
+| Responsável pela Filial A e por tudo abaixo dela (AA e AB) | as permissões da função | Uma área: filial **Filial A** — as filhas entram sozinhas |
+| Auditor da entidade inteira | ver, exportar, conferir | Nenhuma área (acesso geral) |
+
+## Contexto de trabalho
+
+O seletor do cabeçalho diz **onde a pessoa está trabalhando agora**. Ele só oferece filiais e departamentos dentro da abrangência do grupo — e o sistema confere isso de novo a cada gravação, então não adianta forçar.
+
+Quem tem uma única filial e um único departamento não vê seletor nenhum: o contexto é o que ele tem, e pronto.
+
+Serve para preencher: o bem cadastrado herda a filial e o departamento ativos. Não serve para esconder: as listas continuam mostrando tudo o que a abrangência alcança.
+
+## Quando alguém não vê o que deveria
+
+1. Confira o **grupo** da pessoa em Configurações › Usuários.
+2. Na tela do grupo, veja se a **permissão** daquele recurso e daquela ação está marcada.
+3. Veja as **áreas** do grupo: a filial, o departamento ou a categoria do registro está dentro de alguma delas?
+4. Se a área existe mas nada pode ser alterado, confira se ela não está marcada como **somente leitura**.
+5. Se tudo parece certo e ainda assim falta acesso, verifique se o registro tem filial e departamento preenchidos — registro sem área não é alcançado por recorte nenhum.
+
+---
+
+# 12. Administração
+
+> Preferências, identidade visual, listas do sistema, termos, backups, rotinas e lixeira.
+
+## Preferências
+
+**Configurações › Preferências** define o comportamento geral: exibir ou esconder valores nas listas, ligar o módulo contábil, formato da etiqueta de patrimônio, prazo padrão de devolução e afins.
+
+## Identidade visual
+
+**Configurações › Identidade visual** aceita o logotipo da entidade e a cor principal, aplicados nas telas, nos relatórios em PDF e nos termos de responsabilidade.
+
+## Listas do sistema
+
+**Configurações › Listas do sistema** é onde toda classificação do SIGPAT é cadastrada. Não existe lista fixa no código: tipo de pessoa, tipo de local, tipo de movimentação, tipo de manutenção, combustível, categoria de veículo, situação do veículo, tipo de documento, posição de pneu e outras — todas se editam aqui.
+
+- Cada item tem **rótulo** (o que aparece na tela, livre para mudar) e **código** (a chave interna, estável).
+- Renomear é seguro: os registros antigos continuam ligados pelo código.
+- Itens fora de uso são **desativados**, não apagados — os registros históricos continuam mostrando o nome certo.
+- O sistema sugere listas iniciais conforme o tipo da entidade: a igreja recebe pastor, diácono e líder de célula; a escola recebe professor e aluno.
+
+> **Atenção —** Algumas listas têm itens de sistema, que não podem ser removidos porque uma regra depende deles. Eles aparecem marcados e só aceitam mudança de rótulo.
+
+## Termos de responsabilidade
+
+**Configurações › Termos** guarda os modelos de termo. Cada categoria pode exigir termo na entrega e ter texto próprio. O termo é gerado em PDF, enviado para aceite e arquivado com data, hora e IP do aceite.
+
+## Backups
+
+**Configurações › Backups** gera e lista as cópias do banco de dados. O arquivo fica na pasta de armazenamento do servidor.
+
+> **Importante —** Backup guardado no mesmo servidor não protege contra perda do servidor. Leve as cópias para outro lugar — nuvem, disco externo, outra máquina.
+
+## Rotinas e integrações
+
+**Configurações › Rotinas e integrações** dispara e acompanha as tarefas automáticas: envio de alertas por e-mail, backup programado e chamadas de webhook para outros sistemas.
+
+## Desativados (lixeira)
+
+**Administração › Desativados** reúne tudo o que saiu de circulação, de qualquer módulo. Dali se restaura o que foi desativado por engano. O registro nunca deixa o banco.
+
+## RFID e SSO
+
+- **RFID e portais** — cadastro dos leitores fixos e das antenas, para leitura em massa na entrada e na saída.
+- **SSO e diretórios** — integração com login corporativo, para quem já tem um diretório de usuários.
+
+---
+
+# 13. Dúvidas frequentes
+
+> As perguntas que aparecem toda semana, com a resposta curta.
+
+## Perguntas e respostas
+
+| Pergunta | Resposta |
+|---|---|
+| Apaguei um bem sem querer. E agora? | Ele não foi apagado, foi desativado. Vá em Administração › Desativados e restaure. |
+| Cadastrei o bem na filial errada. | Edite o bem e mude a filial, ou use Operação › Movimentações para transferir — a transferência fica no histórico. |
+| O menu não mostra a Contabilidade. | O módulo está desligado. Ligue em Configurações › Preferências. |
+| Não consigo tirar o veículo. | Provavelmente há uma viagem aberta. Registre o retorno da anterior. |
+| O hodômetro foi recusado. | O valor informado é menor que o último registrado. Confira o número no painel do veículo. |
+| Não vejo os bens de outra filial. | A abrangência do seu grupo não alcança aquela filial. Ver o capítulo de acessos. |
+| Preciso de um tipo de pessoa que não existe. | Cadastre em Configurações › Listas do sistema, domínio Tipo de pessoa. |
+| A câmera não abre para escanear. | O leitor exige HTTPS. Em endereço sem certificado o navegador bloqueia a câmera. |
+| Quero o histórico de quem mexeu em um registro. | Abra a ficha do registro e veja a trilha de auditoria, ou use Relatórios › Auditoria. |
+| Como levo os dados da planilha antiga? | Administração › Importar. Teste com poucas linhas antes de subir tudo. |
+
+## Suporte
+
+O SIGPAT é desenvolvido pela **Lidera Tecnologia e Gestão**. Ao pedir ajuda, informe a tela em que estava, o que tentou fazer e o que apareceu na mensagem — isso encurta o atendimento pela metade.
+
+---
+
+*Gerado por `npm run docs:manual`. SIGPAT — Lidera Tecnologia e Gestão.*

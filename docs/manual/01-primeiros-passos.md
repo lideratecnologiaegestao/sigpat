@@ -1,0 +1,69 @@
+# 1. Primeiros passos
+
+> O que o SIGPAT faz, como entrar e como se orientar nas telas.
+
+- [O que é o SIGPAT](#o-que-e)
+- [Entrar no sistema](#entrar)
+- [O cabeçalho: onde você está trabalhando](#cabecalho)
+- [O menu](#menu)
+- [Como as listas funcionam](#listas)
+
+---
+
+<a id="o-que-e"></a>
+
+## O que é o SIGPAT
+
+O SIGPAT é o sistema onde a entidade registra tudo o que possui e acompanha o que acontece com cada bem: quem está com ele, onde ele fica, quanto custou, quando foi consertado e quanto vale hoje. Serve a igrejas, escolas, empresas, institutos e associações — a mesma instalação atende várias organizações, cada uma enxergando apenas os próprios dados.
+
+O patrimônio vai muito além de computador: o sistema controla **bens móveis**, **veículos**, **bens imóveis**, **licenças de software**, **kits**, **acessórios**, **componentes** e o **almoxarifado** por quantidade.
+
+> **Nota —** Nada é apagado no SIGPAT. O que sai de circulação é **desativado**, continua na lixeira e pode voltar. Toda alteração fica registrada na trilha de auditoria com autor, data e valores antes e depois.
+
+<a id="entrar"></a>
+
+## Entrar no sistema
+
+1. Abra o endereço do SIGPAT no navegador.
+2. Informe o e-mail (ou usuário) e a senha que o administrador cadastrou.
+3. Esqueceu a senha? Use **Esqueci minha senha** — chega um link por e-mail, válido por tempo limitado.
+
+Se o seu usuário estiver desativado, o acesso é recusado mesmo com a senha certa. Nesse caso procure quem administra o sistema na sua organização.
+
+<a id="cabecalho"></a>
+
+## O cabeçalho: onde você está trabalhando
+
+No alto de toda tela aparece a **filial** e o **departamento** em que você está trabalhando. Não é enfeite: é o que o sistema usa para preencher sozinho os cadastros que você fizer.
+
+- Quem atua em uma única filial e um único departamento vê apenas o nome escrito — não há o que escolher.
+- Quem atende mais de uma área vê um seletor; basta clicar e trocar. A troca vale para as próximas telas e continua valendo no próximo acesso.
+- Quem tem acesso geral vê a organização inteira nas opções.
+
+Cadastrou um bem sem informar a filial? Ele entra na filial ativa. O mesmo vale para o departamento. Se você preencher esses campos à mão, o que você escreveu prevalece — desde que esteja dentro da sua área de atuação.
+
+> **Atenção —** Trocar de filial no cabeçalho **não esconde** os registros das outras. Ele diz onde você está trabalhando; quem decide o que você enxerga é a abrangência do seu grupo.
+
+<a id="menu"></a>
+
+## O menu
+
+No computador o menu fica à esquerda, dividido em seções que abrem e fecham (Patrimônio, Estoque, Operação, Pessoas, Contabilidade, Relatórios, Administração). O sistema lembra quais você deixou abertas. No celular o menu vira uma grade de atalhos.
+
+O menu mostra apenas o que você pode usar: seções de módulos desligados (a Contabilidade, por exemplo) simplesmente não aparecem.
+
+<a id="listas"></a>
+
+## Como as listas funcionam
+
+Quase toda tela de listagem segue o mesmo padrão: campo de busca, filtros, paginação e um botão de novo cadastro. Os filtros ficam gravados no endereço da página — dá para salvar nos favoritos ou mandar o link pronto para um colega.
+
+- A busca procura por nome, etiqueta, número de série e afins, conforme a tela.
+- As listas nunca mostram itens desativados; para vê-los, use **Desativados** em Administração.
+- As colunas de valor (preço, custo) só aparecem para quem tem permissão de ver valores.
+
+---
+
+[Índice](README.md) · [Estrutura da organização](02-estrutura.md) →
+
+*Capítulo 1 de 13 — Manual do SIGPAT*

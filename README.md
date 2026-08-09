@@ -1,73 +1,129 @@
 # SIGPAT — Sistema Integrado de Gestão de Patrimônio
 
-> Plataforma moderna de gestão de patrimônio, inventário e controle de entrada/saída — inspirada no Snipe-IT, reescrita em **Next.js + PostgreSQL**, com melhorias de UX, acessibilidade, auditoria total e suporte a QR Code, código de barras e RFID.
->
-> Adaptável a **igrejas, escolas e empresas** (multi-organização na mesma instância).
+> Gestão de patrimônio, inventário e controle de uso para **igrejas, escolas, empresas, institutos e associações**.
+> Next.js 15 + PostgreSQL 18 + Drizzle, com auditoria imutável, soft-delete universal e multi-organização na mesma instância.
 
-**Status:** 📐 Planejamento (nenhuma linha de aplicação escrita ainda — este diretório contém o plano completo)
-**Código do projeto:** `LD-SIG-PAT`
-**Data do plano:** 2026-08-04
+**Código do projeto:** `LD-SIG-PAT` · **Desenvolvido por** Lidera Tecnologia e Gestão
 
 ---
 
-## 🎯 O que este diretório contém
+## O que o sistema faz
 
-Este é o **pacote de planejamento**. Antes de escrever qualquer código, aqui está tudo desenhado: arquitetura, banco, telas, segurança, MCPs, skills e agents.
+| Área | Módulos |
+|------|---------|
+| **Patrimônio** | Bens móveis, frota de veículos, bens imóveis, licenças de software, kits |
+| **Estoque** | Almoxarifado por quantidade, acessórios, componentes |
+| **Operação** | Empréstimos com termo de responsabilidade, agenda de reservas com fila, movimentações, manutenção preventiva e corretiva, solicitações, terminal de balcão, leitura por QR/código de barras, sessões de inventário |
+| **Pessoas** | Cadastro com tipos definidos pela própria entidade, habilitação de condutores |
+| **Contabilidade** *(opcional)* | Plano de contas por natureza jurídica, índices econômicos, depreciação linear, fechamento de competência, prestação de contas |
+| **Relatórios** | Catálogo pronto + construtor, exportação CSV/XLSX/PDF, analytics, trilha de auditoria, central de alertas |
+| **Administração** | Usuários, grupos com abrangência por filial/departamento/categoria, listas cadastráveis, identidade visual, backups, rotinas, importação de planilhas |
 
-| # | Documento | Descrição |
-|---|-----------|-----------|
-| 00 | [Visão do Produto](docs/00-visao-produto.md) | Objetivo, personas, verticais (igreja/escola/empresa), princípios |
-| 01 | [Arquitetura & Stack](docs/01-arquitetura.md) | Next.js 15, Drizzle, PostgreSQL, camadas, deploy |
-| 02 | [Modelo de Dados](docs/02-modelo-dados.md) | Entidades, ERD, triggers, auditoria, soft-delete |
-| 03 | [Módulos & Telas](docs/03-modulos-e-telas.md) | **Tela por tela**, todos os módulos |
-| 04 | [Segurança & Auditoria](docs/04-seguranca-auditoria.md) | RBAC, RLS, triggers, "nada é apagado", LGPD |
-| 05 | [QR / Código de Barras / RFID](docs/05-identificacao.md) | Etiquetas, leitura mobile, tempo real |
-| 06 | [Inventário & Relatórios](docs/06-inventario-relatorios.md) | Inventário em tempo real, relatórios, exportações |
-| 07 | [Roadmap Faseado](docs/07-roadmap-fases.md) | Fases de entrega, do MVP ao completo |
-| 08 | [API & Contratos](docs/08-api-contratos.md) | Endpoints, DTOs, padrões REST |
-| 09 | [UX & Acessibilidade](docs/09-ux-acessibilidade.md) | WCAG 2.2 AA, design system, i18n |
-| 10 | [Pesquisa & Benchmark](docs/10-pesquisa-benchmark.md) | Concorrentes, decisões e fontes |
+### Frota — controle completo de uso
 
-### Diagramas (Mermaid)
-- [Arquitetura do sistema](docs/diagramas/arquitetura.md)
-- [Diagrama ER (banco)](docs/diagramas/er-diagram.md)
-- [Fluxo de check-out / check-in](docs/diagramas/fluxo-checkout.md)
-- [Fluxo de auditoria & soft-delete](docs/diagramas/fluxo-auditoria.md)
-- [Fluxo de inventário em tempo real](docs/diagramas/fluxo-inventario.md)
-- [Máquina de estados do ativo](docs/diagramas/estados-ativo.md)
+Saída e retorno em um só registro (hodômetro antes e depois, origem, destino, motivo, passageiros, nível do tanque, avarias), **avaliação do condutor** a cada viagem, abastecimentos com consumo real em km/l, pneus por posição, seguro, peças e óleo com próxima troca por data ou quilometragem, multas com indicação de condutor, documentos e **custo total por quilômetro rodado**. O veículo é um bem patrimonial: tem etiqueta, entra na conta contábil, deprecia e é corrigido pela FIPE.
 
-### Ferramentas de IA (Claude Code)
-- [MCP de Domínio](mcp/sigpat-dominio/) — expõe o patrimônio como ferramentas de IA
-- [MCP de Desenvolvimento](mcp/sigpat-dev/) — scaffolding de módulos/telas/migrations
-- [Skills](.claude/skills/) — fluxos repetíveis (nova entidade, nova tela, auditoria)
-- [Agents](.claude/agents/) — especialistas (arquiteto, DBA, frontend, QA, segurança)
+### Contabilidade — legal e gerencial separadas
 
-### Planejamento visual
-- [Inventário de telas](planejamento/telas.md) — lista mestre de todas as telas
-- **Artefato visual interativo** — gerado ao final (link fornecido no chat)
+O fechamento apura dois valores para o mesmo bem: o **valor contábil** (custo menos depreciação acumulada, para o balanço) e o **valor atualizado** (corrigido pelos índices, para a gestão). A Lei 11.638/07 proíbe reavaliação espontânea na escrituração — por isso a correção é gerencial e fica em campo próprio. Planos de contas distintos para empresa e para entidade sem fins lucrativos, aplicados conforme a natureza jurídica da organização.
+
+### Controle de acesso em três camadas
+
+1. **Permissões** — o que o grupo pode fazer (recurso × ação).
+2. **Abrangência** — sobre o que pode fazer: recortes de filial, departamento, empresa e categoria, com opção de somente leitura. Dentro de um recorte as dimensões se somam; entre recortes vale a união. Filiais têm profundidade livre (Matriz › Filial A › Filial AA) e o recorte desce a árvore inteira.
+3. **Contexto de trabalho** — a filial e o departamento ativos no cabeçalho, que preenchem os cadastros sozinhos. Conveniência, não restrição.
 
 ---
 
-## 🧭 Resumo executivo
+## Documentação
 
-**Problema:** o Snipe-IT é sólido para TI, mas é PHP/Laravel (mais lento no front, UI datada em AdminLTE/Bootstrap 3), focado em ativos de TI e sem bom suporte nativo a RFID, veículos, imóveis, almoxarifado por quantidade e inventário em tempo real.
+### Para quem usa o sistema
 
-**Solução:** SIGPAT reescreve a ideia em stack moderna, adiciona os módulos que faltam e trata **auditoria e rastreabilidade como requisito de primeira classe** (nada é apagado — tudo é desativado e versionado).
+**[Manual do SIGPAT](docs/manual/README.md)** — 13 capítulos, do primeiro acesso à prestação de contas.
+O mesmo manual está **dentro do sistema**, em **Ajuda › Manual do sistema**. Os dois saem da mesma fonte
+(`src/conteudo/manual/`) e são regenerados com `npm run docs:manual` — não existe versão de papel desatualizada.
 
-**Diferenciais frente ao Snipe-IT:**
-1. Front reativo e rápido (React Server Components), UX repensada, **WCAG 2.2 AA**.
-2. **Multi-organização** com perfis por vertical (igreja / escola / empresa).
-3. Patrimônio além de TI: **veículos (frota), bens imóveis, almoxarifado por quantidade, softwares/licenças**.
-4. **RFID + QR + código de barras** de fábrica, com leitura por celular (PWA) e portais fixos.
-5. **Inventário em tempo real** (SSE/WebSocket) com contagem por sessão e conciliação.
-6. **Auditoria imutável** via triggers no PostgreSQL (journal append-only em JSONB) + soft-delete universal.
-7. **Triggers de negócio**: alertas de garantia, manutenção preventiva, estoque mínimo, devolução atrasada.
-8. **IA integrada** via MCP: "onde está o notebook X?", "gere o inventário da sala 3", "quais itens vencem garantia este mês?".
+### Para quem instala e mantém
+
+- **[COMO-RODAR.md](COMO-RODAR.md)** — instalação, scripts e operação.
+- **[.env.example](.env.example)** — todas as variáveis, comentadas.
+
+### Para quem desenvolve
+
+| # | Documento | Assunto |
+|---|-----------|---------|
+| 01 | [Arquitetura & Stack](docs/01-arquitetura.md) | Camadas, tenancy, deploy |
+| 02 | [Modelo de Dados](docs/02-modelo-dados.md) | Entidades, ERD, triggers, soft-delete |
+| 03 | [Módulos & Telas](docs/03-modulos-e-telas.md) | Todas as telas em operação |
+| 04 | [Segurança & Auditoria](docs/04-seguranca-auditoria.md) | RBAC, journal imutável, LGPD |
+| 05 | [QR / Código de barras / RFID](docs/05-identificacao.md) | Etiquetas e leitura |
+| 06 | [Inventário & Relatórios](docs/06-inventario-relatorios.md) | Contagem e exportações |
+| 07 | [Roadmap](docs/07-roadmap-fases.md) | O que está pronto e o que falta |
+| 08 | [API & Contratos](docs/08-api-contratos.md) | Endpoints e DTOs |
+| 09 | [UX & Acessibilidade](docs/09-ux-acessibilidade.md) | WCAG 2.2 AA, design system |
+| 10 | [Pesquisa & Benchmark](docs/10-pesquisa-benchmark.md) | Concorrentes e decisões |
+| 11 | [Controle de acesso](docs/11-controle-de-acesso.md) | Permissões, abrangência e contexto |
+| 12 | [Contabilidade do patrimônio](docs/12-contabilidade.md) | Plano de contas, depreciação, índices |
+| 13 | [Frota](docs/13-frota.md) | Viagens, custos e manutenção veicular |
+| 14 | [Listas cadastráveis](docs/14-listas-cadastraveis.md) | Como não existe lista fixa no código |
+| 00 | [Visão do produto](docs/00-visao-produto.md) | Objetivo, personas, princípios |
+
+Diagramas em Mermaid: [arquitetura](docs/diagramas/arquitetura.md) · [ER](docs/diagramas/er-diagram.md) · [check-out/check-in](docs/diagramas/fluxo-checkout.md) · [auditoria](docs/diagramas/fluxo-auditoria.md) · [inventário](docs/diagramas/fluxo-inventario.md) · [estados do ativo](docs/diagramas/estados-ativo.md)
 
 ---
 
-## 🏗️ Como usar este plano
+## Começando
 
-1. Leia [00-visao-produto](docs/00-visao-produto.md) e [01-arquitetura](docs/01-arquitetura.md).
-2. Aprove/ajuste o [modelo de dados](docs/02-modelo-dados.md) e as [telas](docs/03-modulos-e-telas.md).
-3. Ao dar o OK, a implementação começa pela **Fase 1 (MVP)** do [roadmap](docs/07-roadmap-fases.md).
+```bash
+npm install
+cp .env.example .env      # preencha DATABASE_URL e AUTH_SECRET
+npm run db:migrate        # cria o esquema
+npm run db:triggers       # auditoria imutável + guarda contra exclusão física
+npm run db:seed           # organização, papéis e administrador inicial
+npm run dev               # http://localhost:3000
+```
+
+Detalhes, scripts de manutenção e checklist de produção em **[COMO-RODAR.md](COMO-RODAR.md)**.
+
+---
+
+## Como o sistema é construído
+
+- **Next.js 15** (App Router, React Server Components, Server Actions) e **TypeScript** estrito.
+- **PostgreSQL 18** com **Drizzle ORM**; migrações versionadas em `src/db/migrations/`.
+- Sessão própria em JWT assinado (`jose`) e senhas em **Argon2id**.
+- **Auditoria por gatilho PL/pgSQL**: toda alteração é gravada por `fn_audit_log_change()` num journal somente-inclusão, com valores antes e depois. Não é o programa que registra — é o banco.
+- **Nada é apagado**: `fn_guard_no_hard_delete()` recusa `DELETE` nas tabelas de domínio. O que sai de uso é desativado e restaurável.
+- **Multi-organização** por coluna, com toda consulta filtrada por `organizationId`.
+
+### Princípios que não se negociam
+
+1. Nenhum registro é excluído fisicamente.
+2. Nenhuma alteração passa sem trilha de auditoria.
+3. Nenhuma lista de classificação é fixa no código — todas se cadastram.
+4. Nenhuma consulta escapa do filtro de organização e de abrangência.
+
+---
+
+## Estrutura do repositório
+
+```
+src/
+  app/(app)/       telas autenticadas
+  app/api/         rotas HTTP (scan, relatórios, cron, mídia, API v1)
+  components/      componentes de UI
+  conteudo/manual/ fonte única do manual do usuário
+  config/          registro dos cadastros genéricos de configuração
+  db/              esquema, migrações, gatilhos e seeds
+  lib/             sessão, RBAC, guardas, utilidades
+  modules/         regras de negócio por assunto
+  reports/         registro dos relatórios
+docs/              documentação técnica + manual gerado
+scripts/           utilitários (gerador do manual)
+mcp/               servidores MCP para uso com IA
+mobile/            aplicativo de campo
+```
+
+---
+
+© Lidera Tecnologia e Gestão. Repositório privado.

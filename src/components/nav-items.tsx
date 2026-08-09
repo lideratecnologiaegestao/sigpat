@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, BarChart3, Package, Contact, Boxes, KeyRound, Car, Building2, ClipboardList,
   Wrench, Inbox, ScanLine, QrCode, ArrowLeftRight, FileBarChart, ScrollText, Trash2, Settings, Bell,
-  Headphones, Cpu, Upload, HandCoins, CalendarDays, Landmark, CarFront, Undo2,
+  Headphones, Cpu, Upload, HandCoins, CalendarDays, Landmark, CarFront, Undo2, BookOpen,
 } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: React.ComponentType<{ size?: number }> };
@@ -91,6 +91,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/importar", label: "Importar", icon: Upload },
       { href: "/lixeira", label: "Desativados", icon: Trash2 },
       { href: "/config", label: "Configurações", icon: Settings },
+    ],
+  },
+  {
+    titulo: "Ajuda",
+    itens: [
+      { href: "/manual", label: "Manual do sistema", icon: BookOpen },
     ],
   },
 ];

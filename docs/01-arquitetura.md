@@ -1,106 +1,118 @@
 # 01 — Arquitetura & Stack
 
+> Retrato do que está construído. Onde a implementação divergiu do plano original, a divergência
+> está registrada e justificada — não corrigida no papel.
+
 ## Visão em uma frase
-Aplicação **full-stack Next.js 15 (App Router)** em TypeScript, com **PostgreSQL 18 + Drizzle ORM**, UI **shadcn/ui + Tailwind**, autenticação/RBAC, tempo real via **SSE/WebSocket**, filas/triggers de negócio com **BullMQ**, empacotada em **Docker**.
 
-## Stack definitiva
+Aplicação **full-stack Next.js 15 (App Router)** em TypeScript estrito, sobre **PostgreSQL 18 +
+Drizzle ORM**, com UI em **Tailwind + Radix**, sessão e RBAC próprios, e **auditoria garantida por
+gatilho no banco**.
 
-| Camada | Tecnologia | Por quê |
-|--------|-----------|---------|
-| **Framework** | Next.js 15 (App Router, React Server Components, Server Actions) | Full-stack num só projeto, SSR rápido, streaming |
-| **Linguagem** | TypeScript (strict) | Type-safety ponta a ponta |
-| **Banco** | PostgreSQL 18 | Robusto, triggers, RLS, JSONB, particionamento |
-| **ORM** | Drizzle ORM + drizzle-kit | Type-safe sem geração extra, SQL próximo, migrations versionadas |
-| **UI** | shadcn/ui + Radix + TailwindCSS | Acessível (Radix = WCAG), customizável, sem lock-in |
-| **Tabelas/Dados** | TanStack Table + TanStack Query | Grids performáticas, cache, paginação server-side |
-| **Validação** | Zod (compartilhado client/server) | Um schema, valida nos dois lados |
-| **Auth** | Auth.js (NextAuth v5) + RBAC próprio + TOTP 2FA | Sessões, OAuth, credenciais. *(Alt. avaliada: Better Auth — ver nota)* |
-| **Tempo real** | SSE para push simples; WebSocket (ws) para inventário colaborativo | Inventário e movimentações ao vivo |
-| **Filas/Jobs** | BullMQ + Redis | Triggers de negócio, notificações, geração de relatório/PDF |
-| **Arquivos** | S3-compatível (MinIO local) ou disco | Fotos de ativos, anexos, PDFs de termo |
-| **PDF/Etiquetas** | @react-pdf/renderer + bwip-js (barcode) + qrcode | Etiquetas QR/barcode, termos assinados |
-| **E-mail** | Nodemailer + templates React Email | Alertas e notificações |
-| **i18n** | next-intl (pt-BR padrão, en, es) | Multi-idioma |
-| **Testes** | Vitest (unit), Playwright (e2e), Testing Library | Qualidade |
-| **Qualidade** | ESLint, Prettier, TypeScript, Husky, Commitlint | Padrão de código |
-| **Observabilidade** | Pino (logs), OpenTelemetry, Sentry | Monitoramento |
-| **Deploy** | Docker Compose (app + postgres + redis + minio) | Self-host simples; escalável |
-| **IA** | 2 servidores **MCP** (domínio + dev) | Operação e desenvolvimento assistidos |
+## Stack em uso
 
-> **Nota sobre Auth:** foi aprovado **Auth.js**. Em 2026, **Better Auth** integra nativamente com Drizzle e traz organizações, RBAC e 2FA prontos — fica registrado como alternativa de baixo atrito caso se queira trocar na Fase 1. A decisão não bloqueia nada: a camada de permissão do SIGPAT é própria (tabela `roles`/`permissions`).
+| Camada | Tecnologia |
+|--------|-----------|
+| **Framework** | Next.js 15 — App Router, React Server Components, Server Actions |
+| **Linguagem** | TypeScript estrito |
+| **Banco** | PostgreSQL 18 |
+| **ORM** | Drizzle ORM + drizzle-kit, migrações versionadas em `src/db/migrations/` |
+| **Driver** | `postgres` (postgres.js) |
+| **UI** | TailwindCSS + Radix Slot + `class-variance-authority` + `lucide-react` |
+| **Sessão** | JWT HS256 assinado com `jose`, cookie `sigpat_session` |
+| **Senhas** | Argon2id (`@node-rs/argon2`) |
+| **Autorização** | RBAC próprio (`roles` × `permissions`) + abrangência (`role_scopes`) |
+| **Validação** | Zod |
+| **Etiquetas** | `qrcode` + `bwip-js` |
+| **PDF** | `pdfkit` — termos de responsabilidade e relatórios |
+| **Planilhas** | `xlsx` — importação e exportação |
+| **E-mail** | Nodemailer |
+| **IA** | Servidores **MCP** em `mcp/` |
 
-## Estrutura de pastas (monorepo leve)
+### O que foi descartado do plano original
 
-```
-NEW/
-├─ app/                      # Next.js App Router
-│  ├─ (auth)/                # login, 2FA, recuperar senha
-│  ├─ (app)/                 # área logada
-│  │  ├─ dashboard/
-│  │  ├─ ativos/             # assets
-│  │  ├─ softwares/          # licenças
-│  │  ├─ almoxarifado/       # consumíveis/estoque
-│  │  ├─ frota/              # veículos
-│  │  ├─ imoveis/            # bens imóveis
-│  │  ├─ movimentacoes/      # entrada/saída, check-in/out
-│  │  ├─ inventario/         # inventário em tempo real
-│  │  ├─ manutencao/
-│  │  ├─ relatorios/
-│  │  ├─ solicitacoes/
-│  │  ├─ auditoria/
-│  │  └─ config/             # organizações, usuários, papéis, campos
-│  ├─ p/[tag]/               # página pública de consulta via QR
-│  └─ api/                   # route handlers (webhooks, scanners, SSE)
-├─ src/
-│  ├─ db/                    # Drizzle: schema, migrations, seed
-│  │  ├─ schema/             # 1 arquivo por domínio
-│  │  ├─ triggers/           # SQL de triggers (auditoria, soft-delete)
-│  │  └─ migrations/
-│  ├─ modules/               # regra de negócio por domínio (services)
-│  ├─ lib/                   # auth, rbac, realtime, scanner, pdf, mail
-│  ├─ components/            # UI compartilhada (shadcn + próprias)
-│  └─ jobs/                  # workers BullMQ (triggers, alertas)
-├─ mcp/                      # servidores MCP (domínio + dev)
-├─ .claude/                  # skills + agents do projeto
-├─ docs/                     # esta documentação
-└─ docker-compose.yml
-```
+| Previsto | O que se fez | Por quê |
+|----------|--------------|---------|
+| Auth.js (NextAuth v5) | Sessão própria com `jose` | A camada de permissão do SIGPAT sempre foi própria; o Auth.js entraria só para emitir cookie. Menos dependência, menos superfície. |
+| BullMQ + Redis | Rotinas por endpoint (`/api/cron/run`) disparadas por agendador externo | O volume não justifica um serviço a mais na instalação de uma entidade pequena. |
+| MinIO / S3 | Disco local em `storage/`, servido por `/api/media/[...path]` | Idem — o self-host típico é um servidor só. |
+| Docker Compose | Instalação direta (Node + PostgreSQL) | O ambiente de destino é um Windows Server com PostgreSQL já instalado. |
+| TanStack Table/Query | Listagens em RSC com filtros na URL | Sem estado de cliente para sincronizar; o link filtrado é compartilhável. |
+| SSE / WebSocket | Revalidação por Server Action | O inventário colaborativo em tempo real não foi exercido na prática. |
+| RLS no PostgreSQL | Filtro obrigatório por `organizationId` no serviço | Continua desejável como rede de segurança; **não implementado**. |
+| 2FA TOTP | — | **Não implementado.** Registrado como lacuna em [07](07-roadmap-fases.md). |
+| next-intl | Somente pt-BR | Multi-idioma não foi exercido. |
+| Vitest / Playwright | — | **Não implementado.** É a maior dívida do projeto. |
 
-## Camadas (Clean-ish)
+## Estrutura de pastas
 
 ```
-UI (RSC/Client) ─▶ Server Actions / Route Handlers ─▶ Services (modules/*)
-                                                        │
-                                        Drizzle (repos) ─▶ PostgreSQL
-                                                        │
-                              Triggers de banco ─▶ audit_log (imutável)
-                                                        │
-              Eventos de domínio ─▶ BullMQ ─▶ Workers (alertas, PDF, webhooks)
+src/
+├─ app/
+│  ├─ (auth)/           login, recuperação de senha
+│  ├─ (app)/            área logada — uma pasta por módulo
+│  └─ api/              route handlers: scan, relatórios, mídia, cron, captura, v1
+├─ components/          UI compartilhada
+├─ config/              registro dos cadastros genéricos de configuração
+├─ conteudo/manual/     fonte única do manual do usuário
+├─ db/
+│  ├─ schema/           um arquivo por domínio
+│  ├─ triggers/         SQL de auditoria e da guarda de exclusão
+│  ├─ migrations/       migrações versionadas
+│  └─ *.ts              seeds e utilitários de CLI
+├─ lib/                 sessão, RBAC, guardas de escopo, utilidades
+├─ modules/             regra de negócio por assunto
+└─ reports/             registro dos relatórios
+docs/                   documentação técnica + manual gerado
+scripts/                utilitários (gerador do manual)
+mcp/                    servidores MCP
+mobile/                 aplicativo de campo
 ```
 
-- **Server Actions** para mutações do próprio app (com validação Zod + checagem RBAC).
-- **Route Handlers** (`/api/*`) para integrações externas: leitores RFID/portais, webhooks, SSE, scanners.
-- **Services** concentram regra de negócio e emitem eventos de domínio.
-- **Auditoria** é garantida no banco (não depende do app) via triggers.
+## Camadas
 
-## Multi-organização (tenancy escolhido)
-- Modelo **"mesma instância, admin central"**: `organization_id` em toda tabela org-scoped.
-- Escopo aplicado em 3 camadas: (1) middleware de rota, (2) service (filtro obrigatório por org do usuário), (3) **RLS opcional** no PostgreSQL como rede de segurança.
-- Índices compostos `(organization_id, ...)` em todas as consultas quentes.
+```
+UI (RSC / Client) ─▶ Server Actions / Route Handlers ─▶ Modules (regra de negócio)
+                                                          │
+                                          Drizzle (withAudit) ─▶ PostgreSQL
+                                                          │
+                                Gatilhos do banco ─▶ audit_log (somente-inclusão)
+```
 
-## Tempo real
-- **SSE** (`/api/stream`): dashboard, contadores, notificações — barato e simples.
-- **WebSocket**: sessão de inventário colaborativa (vários operadores contando a mesma sala veem uns aos outros).
+- **Server Actions** para as mutações do próprio app, com validação e checagem de permissão e
+  abrangência antes de gravar.
+- **Route Handlers** para o que vem de fora: leitores, integrações, exportações, rotinas.
+- **Modules** concentram a regra de negócio; recebem um `AuditContext` e trabalham dentro de
+  `withAudit(ctx, tx => …)`, que estabelece na transação quem está agindo.
+- **Auditoria** é do banco, não do programa. Nenhum caminho de código a contorna.
 
-## Segurança (resumo — detalhe em 04)
-- Auth.js com credenciais + OAuth opcional; **2FA TOTP**; políticas de senha.
-- RBAC próprio: `roles` × `permissions` (granular por recurso/ação) + escopo por org.
-- Rate limiting, CSRF (Server Actions já protegidas), headers de segurança/CSP, sanitização de upload (SVG), assinatura de webhooks.
+### `server-only` e os scripts de CLI
+
+Módulos com `import "server-only"` não carregam sob `tsx`. Quando uma regra precisa rodar tanto no
+Next quanto num script (o plano de contas é o caso), a lógica em nível de transação fica em
+`src/db/` **sem** `server-only`, e o módulo de `src/modules/` apenas a envolve.
+
+## Multi-organização
+
+`organizationId` em toda tabela de domínio, filtrado em **toda** consulta. Dentro da organização,
+a abrangência dos grupos recorta por filial, departamento, empresa e categoria — ver
+[11](11-controle-de-acesso.md). Índices compostos `(organization_id, …)` nas consultas quentes.
+
+## Segurança
+
+Resumo; o detalhe está em [04](04-seguranca-auditoria.md).
+
+- Sessão em cookie `httpOnly`, `sameSite=lax`, `secure` em produção.
+- Senhas em Argon2id; recuperação por token de validade curta.
+- RBAC granular por `recurso:ação`, mais abrangência por área, mais guardas na gravação.
+- Server Actions já trazem proteção contra CSRF.
+- Uploads servidos por rota própria, nunca como estático arbitrário.
 
 ## Deploy
-- `docker-compose.yml`: `app` (Next standalone) + `postgres` + `redis` + `minio` + `worker` (BullMQ).
-- Migrations aplicadas no boot; healthchecks; backups agendados (pg_dump + storage).
-- Roda no Windows Server atual (já tem PostgreSQL 18 e Node), ou em Linux/containers.
 
-## Requisitos de ambiente
-- Node.js 20+ (já há Node no servidor), PostgreSQL 18 (já instalado), Redis (via Docker), opcional MinIO.
+Instalação direta: Node.js 20+ e PostgreSQL 18. `npm run build && npm start`, com as migrações e
+os gatilhos aplicados antes. **HTTPS é requisito de funcionalidade**, não só de segurança: sem
+ele o navegador bloqueia câmera e NFC, e a leitura de etiquetas pelo celular deixa de funcionar.
+
+Backup por `pg_dump` (`npm run db:backup`), com `PG_BIN_DIR` apontando para a pasta dos binários
+quando eles não estiverem no PATH. Passo a passo em [COMO-RODAR](../COMO-RODAR.md).

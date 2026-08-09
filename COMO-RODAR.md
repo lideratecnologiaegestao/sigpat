@@ -1,63 +1,156 @@
-# SIGPAT — Como rodar (Fase 1)
+# SIGPAT — Instalação e operação
 
-Aplicação Next.js 15 + PostgreSQL 18 + Drizzle. Fundação da Fase 1 (MVP) com auditoria imutável e soft-delete.
+Next.js 15 + PostgreSQL 18 + Drizzle. Este documento é para quem instala e mantém o sistema.
+Quem vai **usar** o SIGPAT procura o [Manual do SIGPAT](docs/manual/README.md).
 
 ## Pré-requisitos
-- Node.js 20+ e PostgreSQL 18 rodando (serviço `postgresql-x64-18`).
-- Banco `sigpat` e usuário `sigpat` já criados (ver `.env`).
 
-## Primeira vez
-```bash
-npm install
-npm run db:migrate     # cria as 19 tabelas
-npm run db:triggers    # auditoria (journal imutável) + guard de soft-delete
-npm run db:seed        # org, papéis, admin e dados de exemplo
+- **Node.js 20+**
+- **PostgreSQL 18** (no Windows, o serviço `postgresql-x64-18`)
+- Um banco e um usuário para a aplicação. O usuário precisa poder criar funções e gatilhos:
+
+```sql
+CREATE USER sigpat WITH PASSWORD 'defina-uma-senha';
+CREATE DATABASE sigpat OWNER sigpat;
 ```
 
-O seed cria o administrador inicial e **imprime a senha uma única vez** ao final —
-anote antes de fechar o terminal. Para escolher a senha em vez de recebê-la
-gerada, defina as variáveis antes de rodar:
+## Primeira instalação
+
+```bash
+npm install
+cp .env.example .env
+```
+
+Preencha o `.env`. Dois valores são obrigatórios:
+
+- `DATABASE_URL` — a conexão com o banco.
+- `AUTH_SECRET` — a chave que assina o cookie de sessão. Gere uma:
+  ```bash
+  node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+  ```
+
+Depois monte o banco:
+
+```bash
+npm run db:migrate     # aplica as migrações (esquema completo)
+npm run db:triggers    # auditoria imutável + guarda contra exclusão física
+npm run db:seed        # organização, papéis, permissões e administrador inicial
+```
+
+O seed **imprime a senha do administrador uma única vez** ao final — anote antes de fechar o
+terminal. Para escolher a senha em vez de recebê-la gerada:
 
 ```bash
 SEED_ADMIN_EMAIL=voce@suaentidade.org SEED_ADMIN_PASSWORD='sua-senha-forte' npm run db:seed
 ```
 
 No PowerShell:
+
 ```powershell
 $env:SEED_ADMIN_EMAIL="voce@suaentidade.org"; $env:SEED_ADMIN_PASSWORD="sua-senha-forte"; npm run db:seed
 ```
 
 ## Rodar
+
 ```bash
-npm run dev            # http://localhost:3000
+npm run dev            # desenvolvimento — http://localhost:3000
+npm run build && npm start   # produção
 ```
-Entre com o usuário e a senha que o seed mostrou.
+
+## Primeiros passos dentro do sistema
+
+1. Entre com o administrador criado pelo seed.
+2. **Configurações › Organizações** — ajuste os dados da entidade e a **natureza jurídica**
+   (ela define o plano de contas, se a contabilidade for usada).
+3. **Configurações › Catálogo padrão** — instale categorias, status, fabricantes e modelos prontos.
+4. **Configurações › Locais** — monte a árvore de unidades (Matriz › Filial A › Filial AA).
+5. **Configurações › Departamentos** — cadastre os setores.
+6. **Configurações › Listas do sistema** — ajuste os tipos de pessoa e demais classificações.
+7. **Configurações › Papéis e permissões** — crie os grupos e defina a abrangência de cada um.
+8. **Configurações › Usuários** — cadastre quem vai usar.
+
+O passo a passo de cada tela está no [manual](docs/manual/README.md).
 
 ## Scripts
+
 | Comando | O que faz |
 |---------|-----------|
 | `npm run dev` | Servidor de desenvolvimento (porta 3000) |
 | `npm run build` / `npm start` | Build e execução de produção |
-| `npm run typecheck` | Checagem de tipos (tsc) |
-| `npm run db:generate` | Gera migration a partir do schema Drizzle |
-| `npm run db:migrate` | Aplica migrations |
-| `npm run db:triggers` | (Re)aplica triggers de auditoria/soft-delete |
-| `npm run db:seed` | Popula dados iniciais (idempotente) |
+| `npm run lint` / `npm run typecheck` | ESLint e checagem de tipos |
+| `npm run docs:manual` | Regenera `docs/manual/` a partir de `src/conteudo/manual` |
+| `npm run db:generate` | Gera migração a partir do esquema Drizzle |
+| `npm run db:migrate` | Aplica as migrações pendentes |
+| `npm run db:push` | Sincroniza o esquema sem migração (só em desenvolvimento) |
+| `npm run db:triggers` | (Re)aplica os gatilhos de auditoria e a guarda de exclusão |
+| `npm run db:seed` | Dados iniciais — idempotente |
+| `npm run db:permissoes` | Sincroniza o catálogo de permissões após novos módulos |
+| `npm run db:tipos` | Semeia as listas cadastráveis conforme o tipo da entidade |
+| `npm run db:seed-contabil` | Instala o plano de contas e os índices econômicos |
+| `npm run db:backfill-terms` | Preenche termos de responsabilidade de registros antigos |
+| `npm run db:backup` / `npm run db:restore` | Dump e restauração do banco |
 
-## O que já funciona
-- **Login** com sessão JWT (Argon2id) e proteção de rotas por middleware.
-- **Dashboard** com KPIs e atividade recente (trilha de auditoria).
-- **Ativos**: listagem + desativar (soft-delete).
-- **Desativados** (lixeira lógica): restaurar.
-- **Auditoria**: trilha imutável (quem/o quê/quando/de onde).
-- **RBAC** (papéis × permissões) + multi-organização (`organization_id`).
-- Garantias no banco: **hard-delete bloqueado por trigger**; **audit_log append-only**.
+> Depois de acrescentar um módulo com permissões novas, rode `npm run db:permissoes`.
+> Sem isso o recurso existe mas nenhum grupo consegue recebê-lo.
+
+## Configuração opcional
+
+| Assunto | Variáveis | Sem isso |
+|---------|-----------|----------|
+| Envio de e-mail | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | Alertas por e-mail e envio de termos ficam desligados |
+| Rotinas automáticas | `CRON_SECRET` | Os endpoints de rotina recusam a chamada |
+| Backup | `PG_BIN_DIR` | Só funciona se `pg_dump` estiver no PATH |
+| Captura pelo celular | `APP_URL` alcançável pelo aparelho | O QR de captura aponta para um endereço inválido |
+| Servidores MCP | `MCP_API_TOKEN`, `MCP_ORG_ID` | As integrações de IA não conectam |
+
+### Rotinas
+
+As tarefas periódicas (resumo de pendências por e-mail, poda de backups) são disparadas por
+`POST /api/cron/run`, com o `CRON_SECRET` no cabeçalho. Agende pelo Agendador de Tarefas do
+Windows, pelo `cron` ou pelo agendador da sua hospedagem. A tela
+**Configurações › Rotinas e integrações** dispara e acompanha manualmente.
+
+## Antes de colocar em produção
+
+- [ ] `AUTH_SECRET` e `CRON_SECRET` trocados por valores aleatórios (nunca os do exemplo).
+- [ ] Senha do administrador trocada.
+- [ ] **HTTPS** publicado — sem ele o navegador bloqueia a câmera, e leitura de QR,
+      captura de foto e NFC deixam de funcionar.
+- [ ] `NODE_ENV=production` (é o que marca o cookie de sessão como `secure`).
+- [ ] `APP_URL` apontando para o endereço público real.
+- [ ] Backup agendado **e copiado para fora do servidor**.
+- [ ] Restauração testada pelo menos uma vez — backup não testado não é backup.
+
+## Garantias no banco
+
+| Garantia | Como |
+|----------|------|
+| Nada é apagado | `fn_guard_no_hard_delete()` recusa `DELETE` nas tabelas de domínio |
+| Toda alteração fica registrada | `fn_audit_log_change()` grava valores antes e depois no journal |
+| A trilha não se altera | `audit_log` é somente-inclusão: sem `UPDATE`, sem `DELETE` |
+| Um veículo não sai duas vezes | Índice único parcial sobre a viagem em andamento |
+| Um grupo não repete recorte | Índice único com `coalesce` nas dimensões em branco |
+
+Essas regras vivem no banco, não na aplicação. Nenhuma tela, permissão ou script as contorna.
 
 ## Estrutura
-- `src/db/schema` — tabelas Drizzle · `src/db/triggers` — SQL das triggers
-- `src/modules` — regra de negócio (services) · `src/lib` — auth, rbac, sessão
-- `src/app/(auth)` — login · `src/app/(app)` — área logada
-- `docs/` — documentação completa do produto · `mcp/` — servidores MCP (Fase 4)
 
-## Próximos passos (Fase 1, restante)
-Check-out/check-in de ativos, novo/editar ativo com campos por modelo, etiquetas QR/barcode, e CRUDs de configuração (usuários, papéis, locais, categorias…).
+```
+src/app/(app)/      telas autenticadas       src/app/api/     rotas HTTP
+src/components/     UI                       src/conteudo/    fonte do manual
+src/config/         cadastros genéricos      src/db/          esquema, migrações, gatilhos, seeds
+src/lib/            sessão, RBAC, guardas    src/modules/     regra de negócio
+src/reports/        registro de relatórios   scripts/         utilitários
+docs/               documentação e manual    mcp/             servidores MCP
+```
+
+## Problemas comuns
+
+| Sintoma | Causa provável |
+|---------|----------------|
+| `AUTH_SECRET` trocado e todo mundo caiu | É o esperado: a chave assina as sessões. Basta entrar de novo. |
+| Erro de permissão ao rodar `db:triggers` | O usuário do banco não pode criar funções. Rode como dono do banco. |
+| Câmera não abre no celular | Falta HTTPS. |
+| Backup falha no Windows | `pg_dump` fora do PATH — preencha `PG_BIN_DIR`. |
+| Módulo novo sem permissão para ninguém | Falta `npm run db:permissoes`. |
+| Alterei o manual e a tela não mudou | O manual sai de `src/conteudo/manual`; rode `npm run docs:manual` para atualizar o Markdown. |
