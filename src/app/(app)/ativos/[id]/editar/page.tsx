@@ -6,6 +6,7 @@ import { assets } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { assetFormOptions } from "@/modules/lookups";
 import { getOrgSettings } from "@/modules/org-settings";
+import { contextoAtivo } from "@/modules/contexto";
 import { AssetForm } from "@/components/asset-form";
 import { updateAssetAction } from "../../actions";
 import { ChevronLeft } from "lucide-react";
@@ -16,7 +17,9 @@ export default async function EditarAtivoPage({ params }: { params: Promise<{ id
   const [asset] = await db.select().from(assets)
     .where(and(eq(assets.id, Number(id)), eq(assets.organizationId, s.orgId)));
   if (!asset) notFound();
-  const [options, settings] = await Promise.all([assetFormOptions(s.orgId), getOrgSettings(s.orgId)]);
+  const [options, settings, contexto] = await Promise.all([
+    assetFormOptions(s.orgId), getOrgSettings(s.orgId), contextoAtivo(s),
+  ]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -27,7 +30,7 @@ export default async function EditarAtivoPage({ params }: { params: Promise<{ id
         <h1 className="text-xl font-bold">Editar ativo</h1>
       </div>
       <AssetForm action={updateAssetAction} options={options} asset={asset} submitLabel="Salvar alterações"
-        showValues={settings.showValues} contabil={settings.contabilAtivo} />
+        showValues={settings.showValues} contabil={settings.contabilAtivo} contexto={contexto} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { autorizar, autorizarCriacao } from "@/lib/guarda";
+import { contextoAtivo, comContexto } from "@/modules/contexto";
 import {
   createAsset, updateAsset, checkoutAsset, checkinAsset, softDeleteAsset, bulkSetField, type AssetInput,
 } from "@/modules/assets";
@@ -59,9 +60,13 @@ function parseAsset(formData: FormData): AssetInput {
 }
 
 export async function createAssetAction(formData: FormData) {
-  const data = parseAsset(formData);
-  // sem esta conferência, quem responde pela filial A cadastraria um bem
-  // já apontando para a filial B
+  const bruto = parseAsset(formData);
+  // O que ficou em branco herda a unidade e o departamento em que a pessoa
+  // está trabalhando — é o que dispensa preencher isso em cada cadastro.
+  const sessao = await requireUser();
+  const data = comContexto(bruto, await contextoAtivo(sessao));
+  // e a conferência segue valendo sobre o destino já resolvido: quem responde
+  // pela filial A não cadastra na filial B nem escolhendo à mão
   const { s } = await autorizarCriacao("asset:create", {
     locationId: data.locationId, departmentId: data.departmentId, categoryId: data.categoryId,
   });

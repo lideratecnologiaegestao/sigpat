@@ -47,7 +47,7 @@ export type AssetFormData = {
 };
 
 export function AssetForm({
-  action, options, asset, submitLabel, showValues = true, contabil = false,
+  action, options, asset, submitLabel, showValues = true, contabil = false, contexto,
 }: {
   action: (formData: FormData) => void;
   options: Options;
@@ -56,6 +56,8 @@ export function AssetForm({
   showValues?: boolean;
   /** Mostra o bloco contábil. Falso enquanto o módulo estiver desligado. */
   contabil?: boolean;
+  /** Unidade e departamento ativos; preenchem o formulário de um bem novo. */
+  contexto?: { locationId: number | null; departmentId: number | null; localNome: string | null; departamentoNome: string | null };
 }) {
   const data = (v: Date | string | null | undefined) =>
     v ? new Date(v).toISOString().slice(0, 10) : "";
@@ -104,14 +106,16 @@ export function AssetForm({
           </Select>
         </Field>
 
-        <Field label="Local" htmlFor="locationId">
-          <Select id="locationId" name="locationId" defaultValue={dv(asset?.locationId)}>
+        <Field label="Local" htmlFor="locationId"
+          hint={!asset?.id && contexto?.localNome ? `Em branco, entra em ${contexto.localNome}.` : undefined}>
+          <Select id="locationId" name="locationId" defaultValue={dv(asset?.locationId ?? (asset?.id ? null : contexto?.locationId))}>
             <option value="">—</option>
             {options.locations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </Select>
         </Field>
-        <Field label="Departamento" htmlFor="departmentId">
-          <Select id="departmentId" name="departmentId" defaultValue={dv(asset?.departmentId)}>
+        <Field label="Departamento" htmlFor="departmentId"
+          hint={!asset?.id && contexto?.departamentoNome ? `Em branco, entra em ${contexto.departamentoNome}.` : undefined}>
+          <Select id="departmentId" name="departmentId" defaultValue={dv(asset?.departmentId ?? (asset?.id ? null : contexto?.departmentId))}>
             <option value="">—</option>
             {options.departments.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </Select>

@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { criarEmLote, gerarTombamentosPendentes } from "@/modules/assets";
+import { contextoAtivo, comContexto } from "@/modules/contexto";
+import { autorizarCriacao } from "@/lib/guarda";
 
 const num = (v: FormDataEntryValue | null) => {
   const n = Number(v);
@@ -13,6 +15,14 @@ const num = (v: FormDataEntryValue | null) => {
 export async function criarLoteAction(formData: FormData) {
   const s = await requireUser();
   await assertCan(s, "asset:create");
+
+  // mil cadeiras entram na unidade em que a pessoa está, sem repetir a escolha
+  const ctxTrabalho = await contextoAtivo(s);
+  const destino = comContexto({
+    locationId: num(formData.get("locationId")),
+    departmentId: num(formData.get("departmentId")),
+  }, ctxTrabalho);
+  await autorizarCriacao("asset:create", { ...destino, categoryId: num(formData.get("categoryId")) });
 
   const name = String(formData.get("name") ?? "").trim();
   const quantidade = Number(formData.get("quantidade") ?? 1);
@@ -39,8 +49,8 @@ export async function criarLoteAction(formData: FormData) {
       modelName: String(formData.get("modelName") ?? "").trim() || null,
       modelId: num(formData.get("modelId")),
       statusId: num(formData.get("statusId")),
-      locationId: num(formData.get("locationId")),
-      departmentId: num(formData.get("departmentId")),
+      locationId: destino.locationId,
+      departmentId: destino.departmentId,
       purchaseCost: num(formData.get("purchaseCost")),
       notes: String(formData.get("notes") ?? "").trim() || null,
       loanable: formData.get("loanable") != null,

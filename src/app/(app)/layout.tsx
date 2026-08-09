@@ -11,6 +11,9 @@ import { LogoSigpat } from "@/components/marca";
 import { Button } from "@/components/ui";
 import { getOrgSettings } from "@/modules/org-settings";
 import { escopoDe, descreverEscopo } from "@/modules/escopo";
+import { contextoAtivo } from "@/modules/contexto";
+import { SeletorContexto } from "@/components/seletor-contexto";
+import { trocarContextoAction } from "./contexto-actions";
 import { logoutAction } from "./actions";
 import { LogOut, Bell } from "lucide-react";
 
@@ -34,6 +37,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // aviso, uma lista curta parece perda de dados em vez de recorte.
   const abrangencia = await escopoDe(s);
   const areas = await descreverEscopo(s.orgId, abrangencia);
+  // onde a pessoa está trabalhando agora — alimenta os formulários
+  const contexto = await contextoAtivo(s, abrangencia);
   const unreadCount = Number(unread);
   const orgName = org?.name ?? "—";
   const flags = { contabil: settings.contabilAtivo };
@@ -52,6 +57,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
                 <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">{unreadCount}</span>
               )}
             </Link>
+            <SeletorContexto contexto={contexto} acao={trocarContextoAction} />
             {areas.length > 0 && (
               <span className="hidden max-w-xs truncate rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs lg:inline"
                 title={`Você enxerga apenas: ${areas.join(" | ")}`}>
