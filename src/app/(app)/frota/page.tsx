@@ -2,7 +2,8 @@ import Link from "next/link";
 import { and, eq, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { vehicles, users } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { escopoDe_ } from "@/modules/escopo";
 import { Alert, Badge, Button, Card, StatCard } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
@@ -16,9 +17,12 @@ export default async function FrotaPage({
   searchParams,
 }: { searchParams: Promise<{ page?: string; ok?: string; erro?: string }> }) {
   const sp = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const page = pageFrom(sp.page);
-  const escopo = and(eq(vehicles.organizationId, s.orgId), isNull(vehicles.deletedAt));
+  // o recorte do grupo entra aqui: quem só responde por uma filial
+  // não vê o que é das outras
+  const escopo = and(eq(vehicles.organizationId, s.orgId), isNull(vehicles.deletedAt),
+    escopoDe_.vehicles(abrangencia));
 
   const [rows, [{ total }], resumo, abertas, trocas] = await Promise.all([
     db.select({

@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, eq, isNull, desc } from "drizzle-orm";
 import { db } from "@/db";
 import { people, departments, assets, statusLabels, checkoutAcceptances } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { alcanca } from "@/modules/escopo";
 import { rotulosDe } from "@/modules/tipos";
 import { Badge, Button, Card } from "@/components/ui";
 import { formatDateTime } from "@/lib/utils";
@@ -14,16 +15,20 @@ import { ChevronLeft, Pencil, Trash2, Package, AlertTriangle, LogIn, FileSignatu
 
 export default async function PessoaFichaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const personId = Number(id);
 
   const [p] = await db.select({
     id: people.id, name: people.name, type: people.type, document: people.document, rg: people.rg,
     email: people.email, phone: people.phone, registration: people.registration, notes: people.notes,
+    departmentId: people.departmentId,   // usado só para conferir a abrangência
     dept: departments.name,
   }).from(people).leftJoin(departments, eq(departments.id, people.departmentId))
     .where(and(eq(people.id, personId), eq(people.organizationId, s.orgId)));
   if (!p) notFound();
+  // esconder da lista não basta: sem esta conferência bastaria saber o
+  // id para abrir a ficha pela barra de endereços
+  if (!alcanca(abrangencia, { departmentId: p.departmentId })) notFound();
   const TYPE = await rotulosDe(s.orgId, "person_type");
 
   const holdings = await db.select({

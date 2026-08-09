@@ -1,5 +1,6 @@
 export * from "./enums";
 export * from "./tipos";
+export * from "./escopo";
 export * from "./org";
 export * from "./catalog";
 export * from "./assets";

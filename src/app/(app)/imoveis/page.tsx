@@ -2,7 +2,8 @@ import Link from "next/link";
 import { and, eq, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { realEstate } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { escopoDe_ } from "@/modules/escopo";
 import { opcoesDe, rotulosDe } from "@/modules/tipos";
 import { getOrgSettings } from "@/modules/org-settings";
 import { Badge, Button, Card } from "@/components/ui";
@@ -13,7 +14,7 @@ import { Building2, Plus } from "lucide-react";
 
 export default async function ImoveisPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const { page: pageParam } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   // rótulos e cores das listas do cadastro de tipos
   const [KIND, OCC] = await Promise.all([
     rotulosDe(s.orgId, "real_estate_kind"),
@@ -21,7 +22,10 @@ export default async function ImoveisPage({ searchParams }: { searchParams: Prom
   ]);
   const page = pageFrom(pageParam);
   const settings = await getOrgSettings(s.orgId);
-  const escopo = and(eq(realEstate.organizationId, s.orgId), isNull(realEstate.deletedAt));
+  // o recorte do grupo entra aqui: quem só responde por uma filial
+  // não vê o que é das outras
+  const escopo = and(eq(realEstate.organizationId, s.orgId), isNull(realEstate.deletedAt),
+    escopoDe_.realEstate(abrangencia));
 
   const [rows, [{ total }]] = await Promise.all([
     db.select({

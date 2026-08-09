@@ -9,7 +9,8 @@ import { historicoDeInventario } from "@/modules/inventory-sessions";
 // a mesma tabela entra duas vezes na consulta: categoria e subcategoria
 const cat = alias(categories, "cat");
 const sub = alias(categories, "sub");
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { alcanca } from "@/modules/escopo";
 import { checkoutTargets, activeCustomFields } from "@/modules/lookups";
 import { resolveTermForAsset } from "@/modules/term-service";
 import { getOrgSettings } from "@/modules/org-settings";
@@ -36,7 +37,7 @@ const ACTION_COLORS: Record<string, string> = {
 export default async function AtivoFichaPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
   const { id } = await params;
   const { erro, ok } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const assetId = Number(id);
   const term = await resolveTermForAsset(s.orgId, assetId);
   const settings = await getOrgSettings(s.orgId);
@@ -53,6 +54,9 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
       lastCheckout: assets.lastCheckout, expectedCheckin: assets.expectedCheckin, deletedAt: assets.deletedAt,
       lastInventoryAt: assets.lastInventoryAt, lastInventoryCondition: assets.lastInventoryCondition,
       custom: assets.custom,
+      // usados só para conferir a abrangência do grupo
+      locationId: assets.locationId, departmentId: assets.departmentId,
+      companyId: assets.companyId, categoryId: assets.categoryId,
     })
     .from(assets)
     .leftJoin(statusLabels, eq(statusLabels.id, assets.statusId))
@@ -65,6 +69,9 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
     .where(and(eq(assets.id, assetId), eq(assets.organizationId, s.orgId)));
 
   if (!a) notFound();
+  // esconder da lista não basta: sem esta conferência bastaria saber o
+  // id para abrir a ficha pela barra de endereços
+  if (!alcanca(abrangencia, { locationId: a.locationId, departmentId: a.departmentId, companyId: a.companyId, categoryId: a.categoryId })) notFound();
 
   const targets = await checkoutTargets(s.orgId);
   const cfDefs = await activeCustomFields(s.orgId);

@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { realEstate, users } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { alcanca } from "@/modules/escopo";
 import { opcoesDe, rotulosDe } from "@/modules/tipos";
 import { getOrgSettings } from "@/modules/org-settings";
 import { Badge, Button, Card } from "@/components/ui";
@@ -14,7 +15,7 @@ import { ChevronLeft, Pencil, Trash2, MapPin } from "lucide-react";
 
 export default async function ImovelFichaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   // rótulos e cores das listas do cadastro de tipos
   const [KIND, OCC] = await Promise.all([
     rotulosDe(s.orgId, "real_estate_kind"),
@@ -23,6 +24,9 @@ export default async function ImovelFichaPage({ params }: { params: Promise<{ id
   const [r] = await db.select().from(realEstate)
     .where(and(eq(realEstate.id, Number(id)), eq(realEstate.organizationId, s.orgId)));
   if (!r) notFound();
+  // esconder da lista não basta: sem esta conferência bastaria saber o
+  // id para abrir a ficha pela barra de endereços
+  if (!alcanca(abrangencia, { categoryId: r.categoryId })) notFound();
   const settings = await getOrgSettings(s.orgId);
   const resp = r.responsibleId ? (await db.select({ name: users.name }).from(users).where(eq(users.id, r.responsibleId)))[0]?.name : null;
   const occ = OCC.find((o) => o.codigo === r.occupancy);

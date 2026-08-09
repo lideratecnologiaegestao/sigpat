@@ -10,6 +10,20 @@ export async function requireUser(): Promise<SessionPayload> {
   return s;
 }
 
+/**
+ * Sessão junto da abrangência do usuário.
+ *
+ * Toda tela que lista ou abre registros deve usar esta, e não `requireUser`:
+ * é o escopo que impede alguém do louvor da filial B de enxergar o que é da
+ * filial A. Importado aqui por `await` para não puxar o módulo de escopo —
+ * e com ele o banco — em quem só precisa da sessão.
+ */
+export async function requireUserComEscopo() {
+  const s = await requireUser();
+  const { escopoDe } = await import("@/modules/escopo");
+  return { s, escopo: await escopoDe(s) };
+}
+
 /** Monta o contexto de auditoria a partir da sessão + cabeçalhos da requisição. */
 export async function auditContextFrom(
   s: SessionPayload,

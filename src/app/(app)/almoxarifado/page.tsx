@@ -2,7 +2,8 @@ import Link from "next/link";
 import { and, eq, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { consumables, categories, locations } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { escopoDe_ } from "@/modules/escopo";
 import { Badge, Button, Card } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
@@ -10,9 +11,12 @@ import { Boxes, Plus, AlertTriangle } from "lucide-react";
 
 export default async function AlmoxarifadoPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const { page: pageParam } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const page = pageFrom(pageParam);
-  const escopo = and(eq(consumables.organizationId, s.orgId), isNull(consumables.deletedAt));
+  // o recorte do grupo entra aqui: quem só responde por uma filial
+  // não vê o que é das outras
+  const escopo = and(eq(consumables.organizationId, s.orgId), isNull(consumables.deletedAt),
+    escopoDe_.consumables(abrangencia));
 
   // o total e o "estoque baixo" contam o acervo inteiro, não apenas a página exibida
   const [rows, [{ total, low }]] = await Promise.all([

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { and, eq, isNull, asc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { people, departments, assets } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { escopoDe_ } from "@/modules/escopo";
 import { Badge, Button, Card } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
@@ -12,9 +13,12 @@ import { Users, Plus } from "lucide-react";
 
 export default async function PessoasPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const { page: pageParam } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const page = pageFrom(pageParam);
-  const escopo = and(eq(people.organizationId, s.orgId), isNull(people.deletedAt));
+  // o recorte do grupo entra aqui: quem só responde por uma filial
+  // não vê o que é das outras
+  const escopo = and(eq(people.organizationId, s.orgId), isNull(people.deletedAt),
+    escopoDe_.people(abrangencia));
 
   const [rows, [{ total }]] = await Promise.all([
     db.select({

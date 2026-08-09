@@ -1,0 +1,401 @@
+import "server-only";
+import { and, eq, isNull, or, inArray, sql, type SQL } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  roleScopes, roles, userRoles, locations, departments, categories,
+  assets, vehicles, kits, accessories, consumables, components, realEstate, people,
+} from "@/db/schema";
+import { withAudit, type AuditContext } from "@/db/context";
+import type { SessionPayload } from "@/lib/session";
+
+/**
+ * Abrangência efetiva de um usuário.
+ *
+ * `irrestrito` quer dizer que ele enxerga a organização inteira — é o caso do
+ * super-admin e de quem pertence a algum grupo sem recorte definido. Um grupo
+ * sem recorte é deliberadamente amplo: foi assim que o sistema sempre
+ * funcionou, e restringir por omissão trancaria todo mundo do lado de fora no
+ * dia em que esta divisão entrasse no ar.
+ */
+export type Escopo = {
+  irrestrito: boolean;
+  /**
+   * Subárvore aberta de CADA raiz, separadamente.
+   *
+   * Guardar um único conjunto com tudo junto seria errado: quem responde pelo
+   * louvor da filial A e pela mídia da filial B passaria a alcançar o louvor da
+   * filial B, porque as duas subárvores estariam no mesmo saco.
+   */
+  locaisPorRaiz: Record<number, number[]>;
+  departamentosPorRaiz: Record<number, number[]>;
+  /** União de todas as subárvores — serve para listar, não para decidir. */
+  locais: number[];
+  departamentos: number[];
+  empresas: number[];
+  categorias: number[];
+  /** Recortes crus, para a tela explicar o que o usuário alcança. */
+  recortes: {
+    locationId: number | null; departmentId: number | null;
+    companyId: number | null; categoryId: number | null;
+    somenteLeitura: boolean;
+  }[];
+  /** Verdadeiro quando todo recorte do usuário é de leitura. */
+  soLeitura: boolean;
+};
+
+export const ESCOPO_TOTAL: Escopo = {
+  irrestrito: true, locaisPorRaiz: {}, departamentosPorRaiz: {},
+  locais: [], departamentos: [], empresas: [], categorias: [],
+  recortes: [], soLeitura: false,
+};
+
+/**
+ * Abre a subárvore de cada raiz separadamente, numa tabela hierárquica.
+ * Devolve raiz → ids da sua subárvore (incluindo ela mesma).
+ */
+async function descendentes(
+  tabela: typeof locations | typeof departments, orgId: number, raizes: number[],
+): Promise<Record<number, number[]>> {
+  if (!raizes.length) return {};
+  const linhas = await db.select({ id: tabela.id, parentId: tabela.parentId })
+    .from(tabela)
+    .where(and(eq(tabela.organizationId, orgId), isNull(tabela.deletedAt)));
+
+  const filhos = new Map<number, number[]>();
+  for (const l of linhas) {
+    if (l.parentId == null) continue;
+    const lista = filhos.get(l.parentId) ?? [];
+    lista.push(l.id);
+    filhos.set(l.parentId, lista);
+  }
+
+  const porRaiz: Record<number, number[]> = {};
+  for (const raiz of raizes) {
+    // percurso em largura; `vistos` corta ciclo se o cadastro estiver torto
+    const vistos = new Set<number>([raiz]);
+    const fila = [raiz];
+    while (fila.length) {
+      for (const f of filhos.get(fila.shift()!) ?? []) {
+        if (!vistos.has(f)) { vistos.add(f); fila.push(f); }
+      }
+    }
+    porRaiz[raiz] = [...vistos];
+  }
+  return porRaiz;
+}
+
+/**
+ * Monta a abrangência do usuário somando os recortes de todos os seus grupos.
+ * Consultada a cada requisição — as listas são curtas e a resposta precisa
+ * refletir na hora qualquer mudança de permissão.
+ */
+export async function escopoDe(s: SessionPayload): Promise<Escopo> {
+  if (s.isSuperAdmin) return ESCOPO_TOTAL;
+
+  const vinculos = await db.select({ roleId: userRoles.roleId })
+    .from(userRoles)
+    .innerJoin(roles, eq(roles.id, userRoles.roleId))
+    .where(and(
+      eq(userRoles.userId, s.userId),
+      isNull(userRoles.deletedAt),
+      isNull(roles.deletedAt),
+      eq(roles.organizationId, s.orgId),
+    ));
+  const papeis = vinculos.map((v) => v.roleId);
+  if (!papeis.length) return ESCOPO_TOTAL; // sem grupo: nada a restringir
+
+  const recortes = await db.select({
+    roleId: roleScopes.roleId,
+    locationId: roleScopes.locationId,
+    departmentId: roleScopes.departmentId,
+    companyId: roleScopes.companyId,
+    categoryId: roleScopes.categoryId,
+    somenteLeitura: roleScopes.somenteLeitura,
+  })
+    .from(roleScopes)
+    .where(and(
+      eq(roleScopes.organizationId, s.orgId),
+      inArray(roleScopes.roleId, papeis),
+      isNull(roleScopes.deletedAt),
+    ));
+
+  // Basta um grupo sem recorte para o usuário enxergar tudo: a abrangência é a
+  // união dos grupos, e o mais amplo prevalece.
+  const comRecorte = new Set(recortes.map((r) => r.roleId));
+  if (papeis.some((p) => !comRecorte.has(p))) return ESCOPO_TOTAL;
+
+  const raizesLocal = [...new Set(recortes.map((r) => r.locationId).filter((x): x is number => x != null))];
+  const raizesDepto = [...new Set(recortes.map((r) => r.departmentId).filter((x): x is number => x != null))];
+
+  const [locaisPorRaiz, departamentosPorRaiz] = await Promise.all([
+    descendentes(locations, s.orgId, raizesLocal),
+    descendentes(departments, s.orgId, raizesDepto),
+  ]);
+
+  return {
+    irrestrito: false,
+    locaisPorRaiz,
+    departamentosPorRaiz,
+    locais: [...new Set(Object.values(locaisPorRaiz).flat())],
+    departamentos: [...new Set(Object.values(departamentosPorRaiz).flat())],
+    empresas: [...new Set(recortes.map((r) => r.companyId).filter((x): x is number => x != null))],
+    categorias: [...new Set(recortes.map((r) => r.categoryId).filter((x): x is number => x != null))],
+    recortes: recortes.map(({ roleId: _r, ...resto }) => resto),
+    soLeitura: recortes.length > 0 && recortes.every((r) => r.somenteLeitura),
+  };
+}
+
+/**
+ * Condição SQL que restringe uma consulta à abrangência do usuário.
+ *
+ * Recebe as colunas que a entidade tem — nem toda tabela carrega as quatro.
+ * Devolve `undefined` quando não há o que restringir, para o chamador poder
+ * repassar ao `and()` sem se preocupar.
+ *
+ * A regra por dentro de um recorte é conjuntiva (filial B **e** louvor), e
+ * entre recortes é disjuntiva. Por isso a montagem percorre recorte a recorte
+ * em vez de simplesmente listar ids: juntar tudo num `in` daria a quem só
+ * responde pelo louvor da filial B também o louvor da filial A.
+ */
+export function condicaoDeEscopo(
+  escopo: Escopo,
+  colunas: {
+    locationId?: Parameters<typeof inArray>[0];
+    departmentId?: Parameters<typeof inArray>[0];
+    companyId?: Parameters<typeof inArray>[0];
+    categoryId?: Parameters<typeof inArray>[0];
+  },
+  opcoes?: {
+    /** Deixa passar o item sem local/departamento definido. */
+    incluirSemVinculo?: boolean;
+  },
+): SQL | undefined {
+  if (escopo.irrestrito) return undefined;
+  if (!escopo.recortes.length) return sql`false`; // recorte nenhum: nada é visível
+
+  const porRecorte: SQL[] = [];
+
+  for (const r of escopo.recortes) {
+    const partes: SQL[] = [];
+
+    if (r.locationId != null && colunas.locationId) {
+      partes.push(inArray(colunas.locationId, escopo.locaisPorRaiz[r.locationId] ?? [r.locationId]) as SQL);
+    }
+    if (r.departmentId != null && colunas.departmentId) {
+      partes.push(inArray(colunas.departmentId, escopo.departamentosPorRaiz[r.departmentId] ?? [r.departmentId]) as SQL);
+    }
+    if (r.companyId != null && colunas.companyId) {
+      partes.push(eq(colunas.companyId, r.companyId) as SQL);
+    }
+    if (r.categoryId != null && colunas.categoryId) {
+      partes.push(eq(colunas.categoryId, r.categoryId) as SQL);
+    }
+
+    // Recorte cujas dimensões não existem nesta entidade não a restringe:
+    // um grupo limitado por departamento não deve esconder a frota inteira,
+    // já que veículo não tem departamento.
+    if (!partes.length) return undefined;
+    porRecorte.push(and(...partes) as SQL);
+  }
+
+  const base = porRecorte.length === 1 ? porRecorte[0] : (or(...porRecorte) as SQL);
+
+  if (opcoes?.incluirSemVinculo) {
+    const semVinculo: SQL[] = [];
+    if (colunas.locationId) semVinculo.push(isNull(colunas.locationId) as SQL);
+    if (colunas.departmentId) semVinculo.push(isNull(colunas.departmentId) as SQL);
+    if (semVinculo.length) return or(base, and(...semVinculo) as SQL) as SQL;
+  }
+  return base;
+}
+
+// ------------------------------------------------------------ por entidade
+
+/** Condição pronta para cada cadastro principal. */
+export const escopoDe_ = {
+  assets: (e: Escopo) => condicaoDeEscopo(e, {
+    locationId: assets.locationId, departmentId: assets.departmentId,
+    companyId: assets.companyId, categoryId: assets.categoryId,
+  }),
+  vehicles: (e: Escopo) => condicaoDeEscopo(e, {
+    locationId: vehicles.locationId, categoryId: vehicles.categoryId,
+  }),
+  kits: (e: Escopo) => condicaoDeEscopo(e, {
+    locationId: kits.locationId, categoryId: kits.categoryId,
+  }),
+  accessories: (e: Escopo) => condicaoDeEscopo(e, {
+    locationId: accessories.locationId, categoryId: accessories.categoryId,
+  }),
+  consumables: (e: Escopo) => condicaoDeEscopo(e, {
+    locationId: consumables.locationId, categoryId: consumables.categoryId,
+  }),
+  components: (e: Escopo) => condicaoDeEscopo(e, {
+    locationId: components.locationId, categoryId: components.categoryId,
+  }),
+  realEstate: (e: Escopo) => condicaoDeEscopo(e, {
+    categoryId: realEstate.categoryId,
+  }),
+  people: (e: Escopo) => condicaoDeEscopo(e, {
+    departmentId: people.departmentId,
+  }),
+};
+
+// ------------------------------------------------------- conferência pontual
+
+/**
+ * O item está dentro da abrangência?
+ *
+ * Esconder da lista não basta: quem souber o id abriria a ficha pela URL. Toda
+ * tela de detalhe e toda gravação passam por aqui antes de mostrar ou alterar.
+ */
+export function alcanca(escopo: Escopo, item: {
+  locationId?: number | null; departmentId?: number | null;
+  companyId?: number | null; categoryId?: number | null;
+}): boolean {
+  if (escopo.irrestrito) return true;
+  if (!escopo.recortes.length) return false;
+
+  return escopo.recortes.some((r) => {
+    if (r.locationId != null) {
+      if (item.locationId == null) return false;
+      const arvore = escopo.locaisPorRaiz[r.locationId] ?? [r.locationId];
+      if (!arvore.includes(item.locationId)) return false;
+    }
+    if (r.departmentId != null) {
+      if (item.departmentId == null) return false;
+      const arvore = escopo.departamentosPorRaiz[r.departmentId] ?? [r.departmentId];
+      if (!arvore.includes(item.departmentId)) return false;
+    }
+    if (r.companyId != null && item.companyId !== r.companyId) return false;
+    if (r.categoryId != null && item.categoryId !== r.categoryId) return false;
+    return true;
+  });
+}
+
+/** Igual a `alcanca`, mas lança a mensagem que a tela mostra. */
+export function exigirAlcance(escopo: Escopo, item: Parameters<typeof alcanca>[1], oQue = "Este registro") {
+  if (!alcanca(escopo, item)) {
+    throw new Error(`${oQue} está fora da sua área de atuação. Fale com quem administra o sistema se precisar de acesso.`);
+  }
+}
+
+/** Recusa alteração quando todos os recortes do usuário são de leitura. */
+export function exigirEscrita(escopo: Escopo) {
+  if (escopo.soLeitura) {
+    throw new Error("Seu grupo tem acesso somente de leitura nesta área.");
+  }
+}
+
+// ------------------------------------------------------------------ leitura
+
+/** Descrição da abrangência para mostrar ao usuário. */
+export async function descreverEscopo(orgId: number, escopo: Escopo): Promise<string[]> {
+  if (escopo.irrestrito) return [];
+  if (!escopo.recortes.length) return ["Nenhuma área atribuída."];
+
+  const [locs, deps, cats] = await Promise.all([
+    db.select({ id: locations.id, name: locations.name }).from(locations)
+      .where(and(eq(locations.organizationId, orgId), isNull(locations.deletedAt))),
+    db.select({ id: departments.id, name: departments.name }).from(departments)
+      .where(and(eq(departments.organizationId, orgId), isNull(departments.deletedAt))),
+    db.select({ id: categories.id, name: categories.name }).from(categories)
+      .where(and(eq(categories.organizationId, orgId), isNull(categories.deletedAt))),
+  ]);
+  const nome = (lista: { id: number; name: string }[], id: number | null) =>
+    id == null ? null : lista.find((x) => x.id === id)?.name ?? `#${id}`;
+
+  return escopo.recortes.map((r) => {
+    const partes = [
+      nome(locs, r.locationId),
+      nome(deps, r.departmentId) && `depto. ${nome(deps, r.departmentId)}`,
+      nome(cats, r.categoryId) && `categoria ${nome(cats, r.categoryId)}`,
+    ].filter(Boolean);
+    const texto = partes.length ? partes.join(" · ") : "toda a organização";
+    return r.somenteLeitura ? `${texto} (somente leitura)` : texto;
+  });
+}
+
+/** Recortes de um grupo, para a tela de administração. */
+export async function recortesDoGrupo(orgId: number, roleId: number) {
+  return db.select({
+    id: roleScopes.id,
+    locationId: roleScopes.locationId, departmentId: roleScopes.departmentId,
+    companyId: roleScopes.companyId, categoryId: roleScopes.categoryId,
+    somenteLeitura: roleScopes.somenteLeitura, descricao: roleScopes.descricao,
+    local: locations.name, departamento: departments.name, categoria: categories.name,
+  })
+    .from(roleScopes)
+    .leftJoin(locations, eq(locations.id, roleScopes.locationId))
+    .leftJoin(departments, eq(departments.id, roleScopes.departmentId))
+    .leftJoin(categories, eq(categories.id, roleScopes.categoryId))
+    .where(and(
+      eq(roleScopes.organizationId, orgId),
+      eq(roleScopes.roleId, roleId),
+      isNull(roleScopes.deletedAt),
+    ))
+    .orderBy(roleScopes.id);
+}
+
+// -------------------------------------------------------- administração
+
+/** Acrescenta um recorte ao grupo. */
+export async function adicionarRecorte(ctx: AuditContext, roleId: number, data: {
+  locationId?: number | null; departmentId?: number | null;
+  companyId?: number | null; categoryId?: number | null;
+  somenteLeitura?: boolean; descricao?: string | null;
+}) {
+  const org = ctx.orgId!;
+  const vazio = data.locationId == null && data.departmentId == null
+    && data.companyId == null && data.categoryId == null;
+  if (vazio) {
+    throw new Error("Escolha ao menos uma dimensão: filial, departamento, empresa ou categoria. "
+      + "Grupo sem nenhum recorte já enxerga a organização inteira.");
+  }
+
+  const [papel] = await db.select({ id: roles.id }).from(roles)
+    .where(and(eq(roles.id, roleId), eq(roles.organizationId, org), isNull(roles.deletedAt)));
+  if (!papel) throw new Error("Grupo não encontrado.");
+
+  return withAudit(ctx, async (tx) => {
+    // reviver em vez de duplicar: a chave única cobre ativo e inativo
+    const [ja] = await tx.select({ id: roleScopes.id }).from(roleScopes)
+      .where(and(
+        eq(roleScopes.roleId, roleId),
+        data.locationId == null ? isNull(roleScopes.locationId) : eq(roleScopes.locationId, data.locationId),
+        data.departmentId == null ? isNull(roleScopes.departmentId) : eq(roleScopes.departmentId, data.departmentId),
+        data.companyId == null ? isNull(roleScopes.companyId) : eq(roleScopes.companyId, data.companyId),
+        data.categoryId == null ? isNull(roleScopes.categoryId) : eq(roleScopes.categoryId, data.categoryId),
+      ));
+
+    if (ja) {
+      await tx.update(roleScopes).set({
+        somenteLeitura: data.somenteLeitura ?? false,
+        descricao: data.descricao ?? null,
+        deletedAt: null, deletedBy: null,
+        updatedAt: new Date(), updatedBy: ctx.userId ?? null,
+      }).where(eq(roleScopes.id, ja.id));
+      return ja.id;
+    }
+
+    const [novo] = await tx.insert(roleScopes).values({
+      organizationId: org, roleId,
+      locationId: data.locationId ?? null,
+      departmentId: data.departmentId ?? null,
+      companyId: data.companyId ?? null,
+      categoryId: data.categoryId ?? null,
+      somenteLeitura: data.somenteLeitura ?? false,
+      descricao: data.descricao ?? null,
+      createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+    }).returning({ id: roleScopes.id });
+    return novo.id;
+  });
+}
+
+/** Remove um recorte. Sem nenhum, o grupo volta a alcançar tudo. */
+export async function removerRecorte(ctx: AuditContext, id: number) {
+  return withAudit(ctx, async (tx) => {
+    await tx.update(roleScopes)
+      .set({ deletedAt: new Date(), deletedBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null })
+      .where(and(eq(roleScopes.id, id), eq(roleScopes.organizationId, ctx.orgId!)));
+  });
+}

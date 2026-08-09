@@ -3,7 +3,8 @@ import { and, eq, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, statusLabels, locations, categories } from "@/db/schema";
 import { formatDateTime } from "@/lib/utils";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { escopoDe_ } from "@/modules/escopo";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Paginacao } from "@/components/pagination";
@@ -16,9 +17,12 @@ import { Package, Plus, Upload, Layers, Hash } from "lucide-react";
 
 export default async function AtivosPage({ searchParams }: { searchParams: Promise<{ page?: string; erro?: string; ok?: string; importados?: string }> }) {
   const { page: pageParam, erro, ok, importados } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const page = pageFrom(pageParam);
-  const escopo = and(eq(assets.organizationId, s.orgId), isNull(assets.deletedAt));
+  // o recorte do grupo entra aqui: quem só responde por uma filial
+  // não vê o que é das outras
+  const escopo = and(eq(assets.organizationId, s.orgId), isNull(assets.deletedAt),
+    escopoDe_.assets(abrangencia));
 
   const [rows, [{ total }]] = await Promise.all([
     db.select({

@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, eq, isNull, asc, desc } from "drizzle-orm";
 import { db } from "@/db";
 import { vehicles, vehicleFuelings, users, suppliers, maintenances } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { alcanca } from "@/modules/escopo";
 import { getOrgSettings } from "@/modules/org-settings";
 import {
   viagemAberta, historicoViagens, consumoDoVeiculo, pneusDoVeiculo, segurosDoVeiculo,
@@ -41,7 +42,7 @@ export default async function VeiculoFichaPage({
   params, searchParams,
 }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; ok?: string; erro?: string }> }) {
   const { id } = await params;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const sp = await searchParams;
   const vid = Number(id);
   const aba = ABAS.find((a) => a.id === sp.aba)?.id ?? "resumo";
@@ -49,6 +50,9 @@ export default async function VeiculoFichaPage({
   const [v] = await db.select().from(vehicles)
     .where(and(eq(vehicles.id, vid), eq(vehicles.organizationId, s.orgId)));
   if (!v) notFound();
+  // esconder da lista não basta: sem esta conferência bastaria saber o
+  // id para abrir a ficha pela barra de endereços
+  if (!alcanca(abrangencia, { locationId: v.locationId, categoryId: v.categoryId })) notFound();
 
   const [settings, aberta, viagens, consumo, pneus, seguros, pecas, multas, docs, custos, fuelings, drivers, fornecedores, ordens] =
     await Promise.all([

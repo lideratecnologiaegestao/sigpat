@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
+import { autorizar, autorizarCriacao } from "@/lib/guarda";
 import {
   createAsset, updateAsset, checkoutAsset, checkinAsset, softDeleteAsset, bulkSetField, type AssetInput,
 } from "@/modules/assets";
@@ -58,9 +59,12 @@ function parseAsset(formData: FormData): AssetInput {
 }
 
 export async function createAssetAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:create");
   const data = parseAsset(formData);
+  // sem esta conferência, quem responde pela filial A cadastraria um bem
+  // já apontando para a filial B
+  const { s } = await autorizarCriacao("asset:create", {
+    locationId: data.locationId, departmentId: data.departmentId, categoryId: data.categoryId,
+  });
   if (!data.name) redirect("/ativos/novo?erro=" + encodeURIComponent("Informe o nome do bem."));
   const ctx = await auditContextFrom(s);
   let id: number | null = null;
@@ -72,11 +76,12 @@ export async function createAssetAction(formData: FormData) {
 }
 
 export async function updateAssetAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:update");
   const id = Number(formData.get("id"));
-  const data = parseAsset(formData);
   if (!id) return;
+  // confere permissão E abrangência: poder editar bens não é poder editar
+  // *este* bem, se ele for de outra filial
+  const { s } = await autorizar("asset:update", { tipo: "asset", id });
+  const data = parseAsset(formData);
   if (!data.name) redirect(`/ativos/${id}/editar?erro=` + encodeURIComponent("Informe o nome do bem."));
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => updateAsset(ctx, id, data));
@@ -89,11 +94,10 @@ export async function updateAssetAction(formData: FormData) {
 const Target = z.object({ target: z.string().regex(/^(person|user|location|department):\d+$/) });
 
 export async function checkoutAssetAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkout");
   const id = Number(formData.get("id"));
   const parsed = Target.safeParse({ target: formData.get("target") });
   if (!id || !parsed.success) return;
+  const { s } = await autorizar("asset:checkout", { tipo: "asset", id });
   const [toType, toId] = parsed.data.target.split(":") as ["person" | "user" | "location" | "department", string];
   const exp = String(formData.get("expectedReturn") ?? "");
   const signature = String(formData.get("signature") ?? "").trim() || null;
@@ -127,10 +131,9 @@ export async function checkoutAssetAction(formData: FormData) {
 }
 
 export async function checkinAssetAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkin");
   const id = Number(formData.get("id"));
   if (!id) return;
+  const { s } = await autorizar("asset:checkin", { tipo: "asset", id });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => checkinAsset(ctx, {
     assetId: id,

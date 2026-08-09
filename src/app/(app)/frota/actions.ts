@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
+import { autorizar, autorizarCriacao } from "@/lib/guarda";
 import { tentar } from "@/lib/acao";
 import { saveUpload } from "@/lib/uploads";
 import { createVehicle, updateVehicle, addFueling, setDriver, softDeleteVehicle, type VehicleInput } from "@/modules/vehicles";
@@ -94,9 +95,10 @@ function parse(formData: FormData): VehicleInput {
 }
 
 export async function createVehicleAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:create");
   const data = parse(formData);
+  const { s } = await autorizarCriacao("vehicle:create", {
+    categoryId: data.categoryId,
+  });
   if (!data.plate) redirect("/frota/novo?erro=" + encodeURIComponent("Informe a placa."));
   const ctx = await auditContextFrom(s);
   let id: number | null = null;
@@ -107,11 +109,10 @@ export async function createVehicleAction(formData: FormData) {
 }
 
 export async function updateVehicleAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:update");
   const id = Number(formData.get("id"));
-  const data = parse(formData);
   if (!id) return;
+  const { s } = await autorizar("vehicle:update", { tipo: "vehicle", id });
+  const data = parse(formData);
   if (!data.plate) redirect(`/frota/${id}/editar?erro=` + encodeURIComponent("Informe a placa."));
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => updateVehicle(ctx, id, data));
@@ -121,10 +122,9 @@ export async function updateVehicleAction(formData: FormData) {
 }
 
 export async function deactivateVehicleAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:delete");
   const id = Number(formData.get("id"));
   if (!id) return;
+  const { s } = await autorizar("vehicle:delete", { tipo: "vehicle", id });
   const ctx = await auditContextFrom(s);
   await softDeleteVehicle(ctx, id);
   revalidatePath("/frota");
@@ -134,10 +134,9 @@ export async function deactivateVehicleAction(formData: FormData) {
 // ------------------------------------------------------------ saída e volta
 
 export async function registrarSaidaAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:checkout");
   const vehicleId = Number(formData.get("vehicleId"));
   if (!vehicleId) redirect("/frota/saida?erro=" + encodeURIComponent("Escolha o veículo."));
+  const { s } = await autorizar("vehicle:checkout", { tipo: "vehicle", id: vehicleId });
 
   const alvo = String(formData.get("condutor") ?? "");
   const m = alvo.match(/^(person|user):(\d+)$/);

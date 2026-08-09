@@ -2,7 +2,8 @@ import Link from "next/link";
 import { and, eq, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accessories, accessoryCheckouts, categories, locations } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { escopoDe_ } from "@/modules/escopo";
 import { getOrgSettings } from "@/modules/org-settings";
 import { consumableFormOptions } from "@/modules/lookups";
 import { Alert, Badge, Button, Card } from "@/components/ui";
@@ -16,10 +17,13 @@ export const dynamic = "force-dynamic";
 
 export default async function AcessoriosPage({ searchParams }: { searchParams: Promise<{ page?: string; ok?: string; erro?: string }> }) {
   const { page: pageParam, ok, erro } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const page = pageFrom(pageParam);
   const settings = await getOrgSettings(s.orgId);
-  const escopo = and(eq(accessories.organizationId, s.orgId), isNull(accessories.deletedAt));
+  // o recorte do grupo entra aqui: quem só responde por uma filial
+  // não vê o que é das outras
+  const escopo = and(eq(accessories.organizationId, s.orgId), isNull(accessories.deletedAt),
+    escopoDe_.accessories(abrangencia));
 
   const [rows, [{ total }], opcoes] = await Promise.all([
     db.select({
