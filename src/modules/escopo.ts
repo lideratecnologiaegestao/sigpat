@@ -1,10 +1,11 @@
 import "server-only";
 import { and, eq, isNull, or, inArray, sql, type SQL } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
   roleScopes, roles, userRoles, locations, departments, categories,
   assets, vehicles, kits, accessories, consumables, components, realEstate, people, maintenances,
-  reservas,
+  reservas, auditLog,
 } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
 import type { SessionPayload } from "@/lib/session";
@@ -511,4 +512,51 @@ export async function alcancaReserva(orgId: number, escopo: Escopo, reservaId: n
       condicaoReserva(escopo),
     ));
   return Boolean(r);
+}
+
+/**
+ * Recorte da trilha de auditoria.
+ *
+ * A trilha aponta qualquer tabela por `tableName` + `recordId`, então a
+ * condição se resolve por subconsulta, uma por cadastro que tenha área.
+ *
+ * O que não tem área — papéis, permissões, tipos, plano de contas, a própria
+ * organização — só aparece para quem enxerga tudo. Ocultar é a escolha certa
+ * aqui: são registros de administração, e mostrar a alteração de um papel a
+ * quem responde por uma filial revelaria a estrutura inteira da casa.
+ */
+export function condicaoAuditoria(escopo: Escopo): SQL | undefined {
+  if (escopo.irrestrito) return undefined;
+  if (!escopo.recortes.length) return sql`false`;
+
+  const porTabela: { tabela: string; id: PgColumn; cond: SQL | undefined }[] = [
+    { tabela: "assets", id: assets.id, cond: condicaoDeEscopo(escopo, {
+      locationId: assets.locationId, departmentId: assets.departmentId,
+      companyId: assets.companyId, categoryId: assets.categoryId }) },
+    { tabela: "vehicles", id: vehicles.id, cond: condicaoDeEscopo(escopo, {
+      locationId: vehicles.locationId, categoryId: vehicles.categoryId }) },
+    { tabela: "kits", id: kits.id, cond: condicaoDeEscopo(escopo, {
+      locationId: kits.locationId, categoryId: kits.categoryId }) },
+    { tabela: "accessories", id: accessories.id, cond: condicaoDeEscopo(escopo, {
+      locationId: accessories.locationId, categoryId: accessories.categoryId }) },
+    { tabela: "consumables", id: consumables.id, cond: condicaoDeEscopo(escopo, {
+      locationId: consumables.locationId, categoryId: consumables.categoryId }) },
+    { tabela: "components", id: components.id, cond: condicaoDeEscopo(escopo, {
+      locationId: components.locationId, categoryId: components.categoryId }) },
+    { tabela: "real_estate", id: realEstate.id, cond: condicaoDeEscopo(escopo, {
+      locationId: realEstate.locationId, categoryId: realEstate.categoryId }) },
+    { tabela: "people", id: people.id, cond: condicaoDeEscopo(escopo, { departmentId: people.departmentId }) },
+  ];
+
+  // Sem alias na subconsulta, de propósito: a condição de escopo já cita as
+  // colunas pelo nome real da tabela ("assets"."location_id"), e um alias as
+  // deixaria sem referência.
+  const alternativas = porTabela.map(({ tabela, id, cond }) => sql`(
+    ${auditLog.tableName} = ${tabela} and exists (
+      select 1 from ${sql.raw(`"${tabela}"`)}
+       where ${id} = ${auditLog.recordId}
+         ${cond ? sql`and ${cond}` : sql``}
+    ))`);
+
+  return or(...alternativas) as SQL;
 }

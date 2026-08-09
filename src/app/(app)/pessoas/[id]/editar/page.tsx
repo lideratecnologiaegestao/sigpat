@@ -6,6 +6,7 @@ import { people, departments } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { PersonForm } from "@/components/person-form";
 import { opcoesDe, rotulosDe } from "@/modules/tipos";
+import { contextoAtivo } from "@/modules/contexto";
 import { updatePersonAction } from "../../actions";
 import { ChevronLeft } from "lucide-react";
 
@@ -20,6 +21,7 @@ export default async function EditarPessoaPage({ params }: { params: Promise<{ i
     opcoesDe(s.orgId, "person_type"),
     rotulosDe(s.orgId, "person_type"),
   ]);
+  const contexto = await contextoAtivo(s);
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -27,7 +29,7 @@ export default async function EditarPessoaPage({ params }: { params: Promise<{ i
         <h1 className="text-xl font-bold">Editar pessoa</h1>
       </div>
       <PersonForm action={updatePersonAction} person={p} departments={deps} submitLabel="Salvar alterações"
-        tiposPessoa={tiposPessoa} rotulosPessoa={rotulosPessoa} />
+        tiposPessoa={tiposPessoa} rotulosPessoa={rotulosPessoa} contexto={contexto} />
     </div>
   );
 }

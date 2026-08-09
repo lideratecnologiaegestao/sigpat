@@ -2,7 +2,7 @@ import { sql, and, isNull, isNotNull, eq, desc } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, statusLabels, auditLog, users } from "@/db/schema";
 import { requireUserComEscopo } from "@/lib/auth";
-import { escopoDe_ } from "@/modules/escopo";
+import { escopoDe_, condicaoAuditoria } from "@/modules/escopo";
 import { StatCard, Card } from "@/components/ui";
 import { formatDateTime } from "@/lib/utils";
 
@@ -23,9 +23,10 @@ export default async function DashboardPage() {
       id: auditLog.id, action: auditLog.action, table: auditLog.tableName,
       recordId: auditLog.recordId, at: auditLog.occurredAt, actor: users.name,
     }).from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId))
-      .where(eq(auditLog.organizationId, org)).orderBy(desc(auditLog.occurredAt))
-      // a trilha aponta registros de qualquer área; quem tem recorte não a vê
-      .limit(abrangencia.irrestrito ? 8 : 0),
+      // a trilha só mostra o que a pessoa alcança; o que é de administração
+      // (papéis, tipos, plano de contas) fica para quem enxerga tudo
+      .where(and(eq(auditLog.organizationId, org), condicaoAuditoria(abrangencia)))
+      .orderBy(desc(auditLog.occurredAt)).limit(8),
   ]);
 
   const disponiveis = Number(total.n) - Number(emUso.n);

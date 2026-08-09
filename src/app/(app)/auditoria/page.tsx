@@ -1,7 +1,8 @@
-import { eq, desc, sql } from "drizzle-orm";
+import { and, eq, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, users } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { condicaoAuditoria } from "@/modules/escopo";
 import { Badge, Card } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
@@ -14,9 +15,10 @@ const ACTION_COLORS: Record<string, string> = {
 
 export default async function AuditoriaPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const { page: pageParam } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const page = pageFrom(pageParam);
-  const escopo = eq(auditLog.organizationId, s.orgId);
+  // a trilha segue o registro: quem não alcança o bem não vê a alteração dele
+  const escopo = and(eq(auditLog.organizationId, s.orgId), condicaoAuditoria(abrangencia));
 
   const [rows, [{ total }]] = await Promise.all([
     db.select({

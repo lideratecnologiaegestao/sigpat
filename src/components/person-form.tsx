@@ -11,11 +11,13 @@ export type PersonFormData = {
   cnh?: string | null; cnhCategoria?: string | null; cnhValidade?: Date | string | null;
 };
 
-export function PersonForm({ action, person, departments, submitLabel, tiposPessoa = [], rotulosPessoa }: {
+export function PersonForm({ action, person, departments, submitLabel, tiposPessoa = [], rotulosPessoa, contexto }: {
   action: (fd: FormData) => void; person?: PersonFormData; departments: Opt[]; submitLabel: string;
   /** Vem do cadastro de tipos (domínio person_type). */
   tiposPessoa?: Tipo[];
   rotulosPessoa?: Record<string, string>;
+  /** Departamento ativo; preenche o cadastro novo. */
+  contexto?: { departmentId: number | null; departamentoNome: string | null };
 }) {
   const d = (v: unknown) => (v != null ? String(v) : "");
   return (
@@ -32,8 +34,10 @@ export function PersonForm({ action, person, departments, submitLabel, tiposPess
 
         <Field label="E-mail" htmlFor="email"><Input id="email" name="email" type="email" defaultValue={person?.email ?? ""} /></Field>
         <Field label="Telefone" htmlFor="phone"><Input id="phone" name="phone" defaultValue={person?.phone ?? ""} /></Field>
-        <Field label="Departamento" htmlFor="departmentId">
-          <Select id="departmentId" name="departmentId" defaultValue={d(person?.departmentId)}>
+        <Field label="Departamento" htmlFor="departmentId"
+          hint={!person?.id && contexto?.departamentoNome ? `Em branco, entra em ${contexto.departamentoNome}.` : undefined}>
+          <Select id="departmentId" name="departmentId"
+            defaultValue={d(person?.departmentId ?? (person?.id ? null : contexto?.departmentId))}>
             <option value="">—</option>
             {departments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </Select>

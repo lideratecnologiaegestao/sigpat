@@ -5,6 +5,7 @@ import { departments } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { PersonForm } from "@/components/person-form";
 import { opcoesDe, rotulosDe } from "@/modules/tipos";
+import { contextoAtivo } from "@/modules/contexto";
 import { createPersonAction } from "../actions";
 import { ChevronLeft } from "lucide-react";
 
@@ -16,6 +17,7 @@ export default async function NovaPessoaPage() {
     opcoesDe(s.orgId, "person_type"),
     rotulosDe(s.orgId, "person_type"),
   ]);
+  const contexto = await contextoAtivo(s);
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -23,7 +25,7 @@ export default async function NovaPessoaPage() {
         <h1 className="text-xl font-bold">Nova pessoa</h1>
       </div>
       <PersonForm action={createPersonAction} departments={deps} submitLabel="Criar pessoa"
-        tiposPessoa={tiposPessoa} rotulosPessoa={rotulosPessoa} />
+        tiposPessoa={tiposPessoa} rotulosPessoa={rotulosPessoa} contexto={contexto} />
     </div>
   );
 }

@@ -5,7 +5,7 @@ import {
   assets, statusLabels, locations, departments, users, consumables, licenses, licenseSeats,
   maintenances, auditLog, people,
 } from "@/db/schema";
-import { escopoDe_, condicaoManutencao, type Escopo } from "@/modules/escopo";
+import { escopoDe_, condicaoManutencao, condicaoAuditoria, type Escopo } from "@/modules/escopo";
 
 export type Column = { key: string; label: string };
 export type ReportResult = { columns: Column[]; rows: Record<string, unknown>[] };
@@ -113,7 +113,8 @@ export const REPORTS: Record<string, ReportDef> = {
         Quando: auditLog.occurredAt, Acao: auditLog.action, Tabela: auditLog.tableName,
         Registro: auditLog.recordId, Ator: users.name, IP: auditLog.actorIp,
       }).from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId))
-        .where(eq(auditLog.organizationId, org)).orderBy(desc(auditLog.occurredAt)).limit(500);
+        .where(and(eq(auditLog.organizationId, org), escopo ? condicaoAuditoria(escopo) : undefined))
+        .orderBy(desc(auditLog.occurredAt)).limit(500);
       return { columns: [
         { key: "Quando", label: "Quando" }, { key: "Acao", label: "Ação" }, { key: "Tabela", label: "Tabela" },
         { key: "Registro", label: "Registro" }, { key: "Ator", label: "Ator" }, { key: "IP", label: "IP" },
