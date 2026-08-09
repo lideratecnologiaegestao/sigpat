@@ -26,15 +26,29 @@ export function gerarDesafio(): Desafio {
   return { pergunta: `${a} × ${b}`, resposta: a * b };
 }
 
-type Pendente = { userId: number; orgId: number; name: string; email: string; isSuperAdmin: boolean; resposta: number; pergunta: string };
+/**
+ * `tipo` diz qual etapa está pendente: a conta simples da organização ou o
+ * código do aplicativo autenticador. Sem ele, a tela não saberia o que pedir.
+ */
+type Pendente = {
+  userId: number; orgId: number; name: string; email: string; isSuperAdmin: boolean;
+  tipo: "conta" | "totp";
+  resposta: number; pergunta: string;
+};
 
 /**
  * Guarda a etapa intermediária num cookie assinado. A senha já foi conferida aqui,
  * mas a sessão só nasce depois da resposta certa — por isso o estado não pode ficar
  * no cliente sem assinatura nem virar sessão antes da hora.
  */
-export async function abrirDesafio(p: Omit<Pendente, "resposta" | "pergunta">, d: Desafio) {
-  const token = await new SignJWT({ ...p, resposta: d.resposta, pergunta: d.pergunta })
+export async function abrirDesafio(
+  p: Omit<Pendente, "resposta" | "pergunta" | "tipo">,
+  d: Desafio | { tipo: "totp" },
+) {
+  const conteudo = "tipo" in d
+    ? { ...p, tipo: "totp" as const, resposta: 0, pergunta: "" }
+    : { ...p, tipo: "conta" as const, resposta: d.resposta, pergunta: d.pergunta };
+  const token = await new SignJWT(conteudo)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${VALIDADE_MIN}m`)

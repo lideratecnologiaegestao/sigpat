@@ -18,6 +18,8 @@ As saídas dão baixa no saldo e ficam registradas com quem retirou e para quê.
 
 > **Nota —** A regra prática: se o item tem número de série e volta, é bem móvel; se some no uso e se conta em unidades, é almoxarifado.
 
+Itens de almoxarifado e acessórios que fazem parte de um **kit** saem do estoque junto com o conjunto: o consumível é baixado e o acessório fica registrado como entregue, voltando na devolução do kit. Sem saldo para todos os itens, o kit não sai — o conjunto sai inteiro ou não sai.
+
 <a id="acessorios"></a>
 
 ## Acessórios

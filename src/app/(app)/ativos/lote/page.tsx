@@ -7,7 +7,7 @@ import { assetFormOptions } from "@/modules/lookups";
 import { contarSemTombamento, PREFIXO_PADRAO } from "@/modules/assets";
 import { getOrgSettings } from "@/modules/org-settings";
 import { Alert, Badge, Button, Card } from "@/components/ui";
-import { Field, Input, Select, Textarea } from "@/components/form";
+import { Field, Input } from "@/components/form";
 import { LoteForm } from "./lote-form";
 import { criarLoteAction, gerarTombamentosAction } from "./actions";
 import { ChevronLeft, Layers, Hash, Copy } from "lucide-react";

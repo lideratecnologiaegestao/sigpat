@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { and, eq, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { accessories, accessoryCheckouts, categories, locations } from "@/db/schema";
+import { accessories, categories, locations } from "@/db/schema";
 import { requireUserComEscopo } from "@/lib/auth";
 import { escopoDe_ } from "@/modules/escopo";
 import { getOrgSettings } from "@/modules/org-settings";

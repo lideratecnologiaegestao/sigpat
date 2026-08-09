@@ -11,7 +11,8 @@ export type AuditContext = {
   allowPurge?: boolean;
 };
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+/** A transação que `withAudit` entrega — exportada para funções auxiliares. */
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Executa uma função dentro de uma transação, injetando o contexto do ator

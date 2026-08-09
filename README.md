@@ -27,6 +27,14 @@ Saída e retorno em um só registro (hodômetro antes e depois, origem, destino,
 
 O fechamento apura dois valores para o mesmo bem: o **valor contábil** (custo menos depreciação acumulada, para o balanço) e o **valor atualizado** (corrigido pelos índices, para a gestão). A Lei 11.638/07 proíbe reavaliação espontânea na escrituração — por isso a correção é gerencial e fica em campo próprio. Planos de contas distintos para empresa e para entidade sem fins lucrativos, aplicados conforme a natureza jurídica da organização.
 
+### Segurança
+
+Sessão própria em JWT com Argon2id, **verificação em duas etapas por aplicativo autenticador**
+(TOTP, com dez códigos de recuperação), bloqueio por tentativas em conta e em endereço, e
+webhooks que **não alcançam a rede interna** — conferidos no cadastro e de novo no disparo,
+sem seguir redirecionamento. E-mail único **por organização**: quem serve na igreja e na escola
+da mesma instalação tem conta nas duas.
+
 ### Controle de acesso em três camadas
 
 1. **Permissões** — o que o grupo pode fazer (recurso × ação).
@@ -66,6 +74,7 @@ O mesmo manual está **dentro do sistema**, em **Ajuda › Manual do sistema**. 
 | 12 | [Contabilidade do patrimônio](docs/12-contabilidade.md) | Plano de contas, depreciação, índices |
 | 13 | [Frota](docs/13-frota.md) | Viagens, custos e manutenção veicular |
 | 14 | [Listas cadastráveis](docs/14-listas-cadastraveis.md) | Como não existe lista fixa no código |
+| 15 | [Testes](docs/15-testes.md) | O que é coberto e como o banco de teste funciona |
 | 00 | [Visão do produto](docs/00-visao-produto.md) | Objetivo, personas, princípios |
 
 Diagramas em Mermaid: [arquitetura](docs/diagramas/arquitetura.md) · [ER](docs/diagramas/er-diagram.md) · [check-out/check-in](docs/diagramas/fluxo-checkout.md) · [auditoria](docs/diagramas/fluxo-auditoria.md) · [inventário](docs/diagramas/fluxo-inventario.md) · [estados do ativo](docs/diagramas/estados-ativo.md)
@@ -81,6 +90,14 @@ npm run db:migrate        # cria o esquema
 npm run db:triggers       # auditoria imutável + guarda contra exclusão física
 npm run db:seed           # organização, papéis e administrador inicial
 npm run dev               # http://localhost:3000
+```
+
+Antes de mexer no código:
+
+```bash
+npm test        # 109 testes — unidade e integração
+npm run lint
+npm run typecheck
 ```
 
 Detalhes, scripts de manutenção e checklist de produção em **[COMO-RODAR.md](COMO-RODAR.md)**.
@@ -102,6 +119,8 @@ Detalhes, scripts de manutenção e checklist de produção em **[COMO-RODAR.md]
 2. Nenhuma alteração passa sem trilha de auditoria.
 3. Nenhuma lista de classificação é fixa no código — todas se cadastram.
 4. Nenhuma consulta escapa do filtro de organização e de abrangência.
+
+Os quatro têm teste automatizado que os prova ([15](docs/15-testes.md)).
 
 ---
 

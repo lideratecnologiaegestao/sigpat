@@ -180,9 +180,17 @@ export default async function KitFichaPage({
           ) : sit.itens.length === 0 ? (
             <p className="text-sm text-muted-foreground">Inclua ao menos um item para poder emprestar o conjunto.</p>
           ) : !sit.disponivel ? (
-            <p className="text-sm text-muted-foreground">
-              O kit só sai completo. Registre a devolução dos itens que estão fora.
-            </p>
+            <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+              <p>O kit só sai completo. Registre a devolução dos itens que estão fora.</p>
+              {sit.estoque.faltando.length > 0 && (
+                <div>
+                  <p className="font-medium text-foreground">Falta saldo no estoque:</p>
+                  <ul className="ml-4 list-disc">
+                    {sit.estoque.faltando.map((f) => <li key={f}>{f}</li>)}
+                  </ul>
+                </div>
+              )}
+            </div>
           ) : (
             <form action={emprestarKitAction} className="flex flex-col gap-3">
               <input type="hidden" name="kitId" value={kit.id} />

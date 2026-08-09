@@ -72,7 +72,11 @@ type Alvo = "user" | "person" | "location" | "department" | "asset";
 /** Entrega uma unidade. Recusa quando não há saldo livre. */
 export async function checkoutAccessory(
   ctx: AuditContext,
-  input: { accessoryId: number; toType: Alvo; toId: number; note?: string | null },
+  input: {
+    accessoryId: number; toType: Alvo; toId: number; note?: string | null;
+    /** Preenchido quando a entrega faz parte de um kit — a devolução usa isto. */
+    kitLoanId?: number | null;
+  },
 ) {
   return withAudit(ctx, async (tx) => {
     const [acc] = await tx.select({ qty: accessories.qty }).from(accessories)
@@ -94,6 +98,7 @@ export async function checkoutAccessory(
       accessoryId: input.accessoryId,
       assignedToType: input.toType,
       assignedToId: input.toId,
+      kitLoanId: input.kitLoanId ?? null,
       note: input.note || null,
       checkedOutAt: new Date(),
       checkedOutBy: ctx.userId ?? null,

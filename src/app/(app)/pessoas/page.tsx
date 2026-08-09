@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { and, eq, isNull, asc, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { people, departments, assets } from "@/db/schema";
+import { people, departments } from "@/db/schema";
 import { requireUserComEscopo } from "@/lib/auth";
 import { escopoDe_ } from "@/modules/escopo";
 import { Badge, Button, Card } from "@/components/ui";

@@ -39,7 +39,7 @@ Empréstimos vencidos aparecem na central de alertas e podem gerar aviso por e-m
 
 Ao cancelar ou concluir uma reserva, a primeira da fila daquele item é promovida automaticamente para solicitada.
 
-> **Atenção —** A promoção da fila é automática, mas o sistema ainda **não avisa** quem estava esperando. Confira a agenda depois de cancelamentos.
+> **Nota —** Quem estava na fila **recebe um aviso** assim que a reserva é promovida — a notificação aparece no sino do topo, com o item e o horário.
 
 <a id="movimentacoes"></a>
 

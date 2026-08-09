@@ -4,6 +4,7 @@
 
 - [Preferências](#preferencias)
 - [Identidade visual](#identidade)
+- [Segurança da conta](#seguranca)
 - [Listas do sistema](#listas)
 - [Termos de responsabilidade](#termos)
 - [Backups](#backups)
@@ -24,6 +25,12 @@
 ## Identidade visual
 
 **Configurações › Identidade visual** aceita o logotipo da entidade e a cor principal, aplicados nas telas, nos relatórios em PDF e nos termos de responsabilidade.
+
+<a id="seguranca"></a>
+
+## Segurança da conta
+
+**Configurações › Segurança da conta** é da sua própria conta, não das dos outros: é onde se liga a verificação em duas etapas e se geram os códigos de recuperação. O passo a passo está no capítulo de acessos.
 
 <a id="listas"></a>
 

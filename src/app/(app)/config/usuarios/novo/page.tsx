@@ -3,12 +3,15 @@ import { and, eq, isNull, asc } from "drizzle-orm";
 import { db } from "@/db";
 import { roles } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { Button, Card } from "@/components/ui";
+import { Alert, Button, Card } from "@/components/ui";
 import { Field, Input, Select } from "@/components/form";
 import { createUserAction } from "../actions";
 import { ChevronLeft } from "lucide-react";
 
-export default async function NovoUsuarioPage() {
+export default async function NovoUsuarioPage(
+  { searchParams }: { searchParams: Promise<{ erro?: string }> },
+) {
+  const { erro } = await searchParams;
   const s = await requireUser();
   const roleList = await db.select({ id: roles.id, name: roles.name }).from(roles)
     .where(and(eq(roles.organizationId, s.orgId), isNull(roles.deletedAt))).orderBy(asc(roles.name));
@@ -21,6 +24,8 @@ export default async function NovoUsuarioPage() {
         </Link>
         <h1 className="text-xl font-bold">Novo usuário</h1>
       </div>
+
+      {erro && <Alert>{erro}</Alert>}
 
       <Card className="max-w-2xl p-5">
         <form action={createUserAction} className="grid grid-cols-1 gap-4 sm:grid-cols-2">

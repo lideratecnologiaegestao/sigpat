@@ -3,7 +3,7 @@ import { and, eq, isNull, or, desc } from "drizzle-orm";
 import { db } from "@/db";
 import { notifications } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { Badge, Button, Card } from "@/components/ui";
+import { Button, Card } from "@/components/ui";
 import { formatDateTime } from "@/lib/utils";
 import { markReadAction, markAllReadAction, generateAction } from "./actions";
 import { BellRing, CheckCheck, RefreshCw } from "lucide-react";

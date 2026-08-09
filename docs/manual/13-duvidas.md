@@ -23,6 +23,11 @@
 | A câmera não abre para escanear. | O leitor exige HTTPS. Em endereço sem certificado o navegador bloqueia a câmera. |
 | Quero o histórico de quem mexeu em um registro. | Abra a ficha do registro e veja a trilha de auditoria, ou use Relatórios › Auditoria. |
 | Como levo os dados da planilha antiga? | Administração › Importar. Teste com poucas linhas antes de subir tudo. |
+| Perdi o celular da verificação em duas etapas. | Entre com um dos códigos de recuperação que você guardou. Depois, desligue e ligue a verificação de novo no aparelho novo. |
+| O código de seis dígitos é sempre recusado. | A hora do celular está errada. Ative o ajuste automático de horário. |
+| Sirvo em duas organizações com o mesmo e-mail. | Entre normalmente: o sistema pergunta em qual delas você quer trabalhar. |
+| O webhook não salva o endereço. | Endereços da rede interna são recusados de propósito — o servidor só chama serviços externos. |
+| O kit não sai e diz que falta saldo. | Algum acessório ou item de almoxarifado do conjunto está sem estoque. A tela mostra qual. |
 
 <a id="suporte"></a>
 

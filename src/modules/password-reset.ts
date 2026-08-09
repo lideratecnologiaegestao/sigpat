@@ -3,39 +3,66 @@ import crypto from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { hash } from "@node-rs/argon2";
 import { db } from "@/db";
-import { passwordResets, users, auditLog } from "@/db/schema";
-import { withAudit, type AuditContext } from "@/db/context";
+import { passwordResets, users, auditLog, organizations } from "@/db/schema";
+import { withAudit } from "@/db/context";
 
 /** Validade do link enviado por e-mail. */
 export const VALIDADE_MIN = 30;
 
 const digest = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
 
+export type PedidoDeRecuperacao = {
+  token: string;
+  user: { id: number; name: string; email: string; organizationId: number };
+  organizacao: string | null;
+};
+
 /**
- * Cria um pedido de redefinição e devolve o token em claro (só existe aqui e no e-mail).
- * Devolve null quando o e-mail não corresponde a uma conta ativa — quem chama deve
- * responder a mesma coisa nos dois casos, para não revelar quais e-mails existem.
+ * Cria um pedido de redefinição por conta e devolve os tokens em claro (só
+ * existem aqui e no e-mail).
+ *
+ * Devolve uma **lista** porque o e-mail é único por organização: quem serve na
+ * igreja e na escola tem duas contas com o mesmo endereço, e as duas precisam
+ * poder ser recuperadas. Cada mensagem diz de qual organização é o link.
+ *
+ * Lista vazia quando não há conta ativa — quem chama deve responder a mesma
+ * coisa nos dois casos, para não revelar quais e-mails existem.
  */
-export async function criarPedido(email: string, ip: string | null): Promise<{ token: string; user: { id: number; name: string; email: string; organizationId: number } } | null> {
-  const [u] = await db.select().from(users).where(eq(users.email, email.trim().toLowerCase())).limit(1);
-  if (!u || u.deletedAt || !u.activated) return null;
+export async function criarPedido(email: string, ip: string | null): Promise<PedidoDeRecuperacao[]> {
+  const contas = (await db.select({
+    id: users.id, name: users.name, email: users.email, organizationId: users.organizationId,
+    deletedAt: users.deletedAt, activated: users.activated,
+    organizacao: organizations.name,
+  })
+    .from(users)
+    .leftJoin(organizations, eq(organizations.id, users.organizationId))
+    .where(eq(users.email, email.trim().toLowerCase())))
+    .filter((u) => !u.deletedAt && u.activated);
 
-  const token = crypto.randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + VALIDADE_MIN * 60_000);
+  const pedidos: PedidoDeRecuperacao[] = [];
+  for (const u of contas) {
+    const token = crypto.randomBytes(32).toString("base64url");
+    const expiresAt = new Date(Date.now() + VALIDADE_MIN * 60_000);
 
-  await withAudit({ userId: u.id, orgId: u.organizationId, ip, requestId: "reset:new" }, async (tx) => {
-    // invalida pedidos anteriores ainda abertos: só o link mais recente vale
-    await tx.update(passwordResets)
-      .set({ usedAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(passwordResets.userId, u.id), isNull(passwordResets.usedAt)));
+    await withAudit({ userId: u.id, orgId: u.organizationId, ip, requestId: "reset:new" }, async (tx) => {
+      // invalida pedidos anteriores ainda abertos: só o link mais recente vale
+      await tx.update(passwordResets)
+        .set({ usedAt: new Date(), updatedAt: new Date() })
+        .where(and(eq(passwordResets.userId, u.id), isNull(passwordResets.usedAt)));
 
-    await tx.insert(passwordResets).values({
-      userId: u.id, tokenHash: digest(token), expiresAt, requestedIp: ip,
-      createdBy: u.id, updatedBy: u.id,
+      await tx.insert(passwordResets).values({
+        userId: u.id, tokenHash: digest(token), expiresAt, requestedIp: ip,
+        createdBy: u.id, updatedBy: u.id,
+      });
     });
-  });
 
-  return { token, user: { id: u.id, name: u.name, email: u.email, organizationId: u.organizationId } };
+    pedidos.push({
+      token,
+      user: { id: u.id, name: u.name, email: u.email, organizationId: u.organizationId },
+      organizacao: u.organizacao,
+    });
+  }
+  return pedidos;
 }
 
 /** Confere se o token está válido (não usado, não vencido). */

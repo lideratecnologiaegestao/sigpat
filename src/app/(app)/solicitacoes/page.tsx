@@ -7,7 +7,6 @@ import { Badge, Button, Card } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
 import { Field, Input, Textarea } from "@/components/form";
-import { formatDateTime } from "@/lib/utils";
 import { createRequestAction, decideRequestAction } from "./actions";
 
 const RS: Record<string, { label: string; color: string }> = {

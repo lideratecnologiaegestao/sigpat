@@ -2,7 +2,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
 import { autorizar, autorizarCriacao } from "@/lib/guarda";
 import { contextoAtivo } from "@/modules/contexto";
 import { createPerson, updatePerson, softDeletePerson, type PersonInput } from "@/modules/people";

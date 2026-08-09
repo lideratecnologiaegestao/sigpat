@@ -48,6 +48,42 @@ export const ACESSOS: Capitulo = {
       ],
     },
     {
+      id: "duas-etapas",
+      titulo: "Verificação em duas etapas",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "Em **Configurações › Segurança da conta** cada pessoa liga a verificação em duas etapas da sua própria conta. Ligada, a entrada passa a pedir um código de seis dígitos gerado no celular, além da senha.",
+        },
+        {
+          t: "passos",
+          itens: [
+            "Clique em **Ativar verificação**.",
+            "Leia o QR Code no aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy, 1Password e similares). Se a câmera não ajudar, digite a chave mostrada ao lado.",
+            "Digite o código que apareceu no aplicativo para confirmar.",
+            "**Guarde os dez códigos de recuperação** que aparecem em seguida, fora do celular. Eles não são mostrados outra vez.",
+          ],
+        },
+        {
+          t: "p",
+          texto:
+            "Perdeu o celular? Entre com um dos códigos de recuperação no lugar do código de seis dígitos. Cada código vale **uma única vez**; quando estiverem acabando, gere um lote novo na mesma tela.",
+        },
+        {
+          t: "p",
+          texto:
+            "Para desligar, informe a senha atual — sem isso, quem sentasse na sua máquina com a sessão aberta desligaria a proteção.",
+        },
+        {
+          t: "nota",
+          tom: "atencao",
+          texto:
+            "Se o código for recusado repetidamente, confira a **hora do celular**: o código muda a cada 30 segundos e depende do relógio estar certo.",
+        },
+      ],
+    },
+    {
       id: "grupos",
       titulo: "Grupos e permissões",
       blocos: [
@@ -185,6 +221,17 @@ export const ADMINISTRACAO: Capitulo = {
       ],
     },
     {
+      id: "seguranca",
+      titulo: "Segurança da conta",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "**Configurações › Segurança da conta** é da sua própria conta, não das dos outros: é onde se liga a verificação em duas etapas e se geram os códigos de recuperação. O passo a passo está no capítulo de acessos.",
+        },
+      ],
+    },
+    {
       id: "listas",
       titulo: "Listas do sistema",
       blocos: [
@@ -299,6 +346,11 @@ export const DUVIDAS: Capitulo = {
             ["A câmera não abre para escanear.", "O leitor exige HTTPS. Em endereço sem certificado o navegador bloqueia a câmera."],
             ["Quero o histórico de quem mexeu em um registro.", "Abra a ficha do registro e veja a trilha de auditoria, ou use Relatórios › Auditoria."],
             ["Como levo os dados da planilha antiga?", "Administração › Importar. Teste com poucas linhas antes de subir tudo."],
+            ["Perdi o celular da verificação em duas etapas.", "Entre com um dos códigos de recuperação que você guardou. Depois, desligue e ligue a verificação de novo no aparelho novo."],
+            ["O código de seis dígitos é sempre recusado.", "A hora do celular está errada. Ative o ajuste automático de horário."],
+            ["Sirvo em duas organizações com o mesmo e-mail.", "Entre normalmente: o sistema pergunta em qual delas você quer trabalhar."],
+            ["O webhook não salva o endereço.", "Endereços da rede interna são recusados de propósito — o servidor só chama serviços externos."],
+            ["O kit não sai e diz que falta saldo.", "Algum acessório ou item de almoxarifado do conjunto está sem estoque. A tela mostra qual."],
           ],
         },
       ],

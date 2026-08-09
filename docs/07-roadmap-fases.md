@@ -10,9 +10,9 @@ Sessão própria em JWT (`jose`) com Argon2id, RBAC por papéis e permissões, m
 cadastros base, bens móveis com ficha e ciclo completo, movimentações, termos de
 responsabilidade, etiquetas QR e código de barras, dashboard e trilha de auditoria.
 
-*Desvio:* o plano previa Auth.js com 2FA e Redis. A sessão foi implementada sob medida (cookie
+*Desvio:* o plano previa Auth.js e Redis. A sessão foi implementada sob medida (cookie
 `sigpat_session` assinado) e não há Redis — o volume não justifica o componente a mais.
-**2FA não foi implementado.**
+O **2FA** foi entregue depois, por TOTP próprio ([04](04-seguranca-auditoria.md)).
 
 ## Fase 2 — Operação · **entregue**
 
@@ -45,6 +45,8 @@ Vieram de necessidades reais, depois do desenho inicial:
 | **Contexto de trabalho** — filial e departamento ativos no cabeçalho, preenchendo os cadastros | [11](11-controle-de-acesso.md) |
 | **Listas cadastráveis** — nenhuma classificação fixa no código | [14](14-listas-cadastraveis.md) |
 | **Manual do usuário** — na tela e em Markdown, de fonte única | [manual](manual/README.md) |
+| **Verificação em duas etapas (TOTP)** com códigos de recuperação | [04](04-seguranca-auditoria.md) |
+| **Testes automatizados** — 109 casos, unidade e integração | [15](15-testes.md) |
 | Agenda de reservas com fila | [03](03-modulos-e-telas.md) |
 | Identidade visual por organização | [03](03-modulos-e-telas.md) |
 | Backup e restauração pela interface | [COMO-RODAR](../COMO-RODAR.md) |
@@ -60,24 +62,36 @@ Vieram de necessidades reais, depois do desenho inicial:
 | Multi-idioma | Não iniciado — o sistema é em português |
 | Portais RFID em escala | Cadastro pronto; operação com hardware não validada |
 
+## Lacunas fechadas
+
+Estavam registradas aqui como dívida e foram resolvidas:
+
+| Lacuna | Como ficou |
+|--------|------------|
+| Sem testes automatizados | **109 testes**, unidade e integração, com banco isolado — [15](15-testes.md) |
+| Fila de reservas avançava em silêncio | A promoção **notifica** quem estava esperando |
+| Acessórios de kit não baixavam estoque | O kit consome consumível e entrega acessório; sem saldo, não sai — [manual](manual/06-estoque.md) |
+| E-mail único global | Único **por organização**; a entrada pergunta em qual trabalhar |
+| Webhooks sem proteção contra SSRF | Destino interno recusado no cadastro **e** no disparo, sem seguir redirecionamento |
+| 2FA não implementado | TOTP por usuário, com dez códigos de recuperação |
+| ESLint não configurado | `eslint.config.mjs` em *flat config*; `npm run lint` limpo |
+
 ## Lacunas conhecidas
 
 Registradas aqui porque negá-las custa mais caro do que admiti-las.
 
 | Lacuna | Efeito |
 |--------|--------|
-| **Sem testes automatizados** | Toda verificação é manual. É a maior dívida do projeto. |
-| Fila de reservas avança sem avisar | Quem estava esperando não é notificado da promoção |
-| Acessórios de kit não baixam estoque | O empréstimo do kit não desconta os acessórios |
-| E-mail único global | A mesma pessoa não pode ter conta em duas organizações |
-| Webhooks sem proteção contra SSRF | Endereço de destino não é validado |
-| 2FA não implementado | Previsto na Fase 1, não entregue |
+| Sem teste de ponta a ponta | Telas e Server Actions continuam verificadas à mão |
 | Acessibilidade sem auditoria automática | O design segue WCAG 2.2 AA; não há verificação por ferramenta |
+| Headers de segurança (CSP, HSTS) | Não configurados |
+| RLS no PostgreSQL | O isolamento entre organizações depende do filtro na aplicação |
+| Anonimização LGPD | Não há rotina; a via coerente com a trilha imutável é anonimizar, não excluir |
+| Rate limiting em memória | Numa implantação com várias instâncias, precisa de Redis |
 
 ## Próximos passos sugeridos
 
-1. Testes automatizados dos fluxos críticos: empréstimo, viagem, fechamento contábil e abrangência.
-2. Notificação na promoção da fila de reservas.
-3. Validação de destino nos webhooks.
-4. 2FA para os perfis administrativos.
-5. Auditoria de acessibilidade com ferramenta.
+1. Teste de ponta a ponta (Playwright) dos fluxos de tela.
+2. Headers de segurança e auditoria de acessibilidade por ferramenta.
+3. RLS como rede de segurança do isolamento entre organizações.
+4. Rotina de anonimização para pedidos de titular (LGPD).

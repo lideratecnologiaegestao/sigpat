@@ -4,6 +4,7 @@
 
 - [As três perguntas do controle de acesso](#tres-camadas)
 - [Usuários](#usuarios)
+- [Verificação em duas etapas](#duas-etapas)
 - [Grupos e permissões](#grupos)
 - [Abrangência: até onde o grupo enxerga](#abrangencia)
 - [Exemplos práticos](#exemplos)
@@ -33,6 +34,23 @@ O acesso no SIGPAT responde a três perguntas independentes. Confundi-las é a c
 Em **Configurações › Usuários** cadastram-se quem entra no sistema: nome, e-mail, usuário, senha e os grupos a que pertence. Um usuário pode estar em mais de um grupo — nesse caso ele soma as permissões e soma as áreas de todos eles.
 
 Usuário que sai da entidade é **desativado**, nunca apagado: o histórico do que ele fez precisa continuar apontando para alguém.
+
+<a id="duas-etapas"></a>
+
+## Verificação em duas etapas
+
+Em **Configurações › Segurança da conta** cada pessoa liga a verificação em duas etapas da sua própria conta. Ligada, a entrada passa a pedir um código de seis dígitos gerado no celular, além da senha.
+
+1. Clique em **Ativar verificação**.
+2. Leia o QR Code no aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy, 1Password e similares). Se a câmera não ajudar, digite a chave mostrada ao lado.
+3. Digite o código que apareceu no aplicativo para confirmar.
+4. **Guarde os dez códigos de recuperação** que aparecem em seguida, fora do celular. Eles não são mostrados outra vez.
+
+Perdeu o celular? Entre com um dos códigos de recuperação no lugar do código de seis dígitos. Cada código vale **uma única vez**; quando estiverem acabando, gere um lote novo na mesma tela.
+
+Para desligar, informe a senha atual — sem isso, quem sentasse na sua máquina com a sessão aberta desligaria a proteção.
+
+> **Atenção —** Se o código for recusado repetidamente, confira a **hora do celular**: o código muda a cada 30 segundos e depende do relógio estar certo.
 
 <a id="grupos"></a>
 

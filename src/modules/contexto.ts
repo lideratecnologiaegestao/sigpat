@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { and, eq, isNull, asc, inArray } from "drizzle-orm";
+import { and, eq, isNull, asc } from "drizzle-orm";
 import { db } from "@/db";
 import { locations, departments } from "@/db/schema";
 import type { SessionPayload } from "@/lib/session";

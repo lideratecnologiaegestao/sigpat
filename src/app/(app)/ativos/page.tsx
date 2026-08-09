@@ -12,7 +12,7 @@ import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
 import { BulkBar } from "@/components/bulk-select";
 import { assetFormOptions } from "@/modules/lookups";
 import { contarSemTombamento } from "@/modules/assets";
-import { deactivateAssetAction, bulkAssetsAction } from "./actions";
+import { bulkAssetsAction } from "./actions";
 import { Package, Plus, Upload, Layers, Hash } from "lucide-react";
 
 export default async function AtivosPage({ searchParams }: { searchParams: Promise<{ page?: string; erro?: string; ok?: string; importados?: string }> }) {

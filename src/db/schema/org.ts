@@ -1,9 +1,9 @@
 import {
-  pgTable, bigint, varchar, text, boolean, jsonb, uniqueIndex, index, type AnyPgColumn,
+  pgTable, bigint, varchar, text, boolean, jsonb, timestamp, uniqueIndex, index, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { pk, trail, orgId } from "./_shared";
 import {
-  orgTypeEnum, locationTypeEnum, permEffectEnum,
+  orgTypeEnum, permEffectEnum,
   naturezaJuridicaEnum, regimeTributarioEnum,
 } from "./enums";
 
@@ -39,14 +39,25 @@ export const users = pgTable("users", {
   employeeId: varchar("employee_id", { length: 64 }),
   isSuperAdmin: boolean("is_super_admin").notNull().default(false),
   activated: boolean("activated").notNull().default(true),
+  /** Segredo TOTP em base32. Só vale depois de `twoFactorEnabled`. */
   twoFactorSecret: text("two_factor_secret"),
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+  /**
+   * Códigos de recuperação, guardados como hash — quem perde o celular usa um
+   * deles para entrar. Guardar em claro seria guardar uma segunda senha em
+   * texto puro.
+   */
+  twoFactorBackupCodes: jsonb("two_factor_backup_codes").$type<string[]>(),
+  twoFactorConfirmedAt: timestamp("two_factor_confirmed_at", { withTimezone: true }),
   lastLoginAt: bigint("last_login_at", { mode: "number" }),
   locale: varchar("locale", { length: 10 }).notNull().default("pt-BR"),
   notes: text("notes"),
   ...trail(),
 }, (t) => [
-  uniqueIndex("users_email_uq").on(t.email),
+  // O e-mail é único **dentro da organização**, não na instalação inteira.
+  // Global, a mesma pessoa não conseguiria ter conta na igreja e na escola que
+  // funcionam na mesma instância — e é exatamente o caso de quem serve nas duas.
+  uniqueIndex("users_org_email_uq").on(t.organizationId, t.email),
   index("users_org_deleted_idx").on(t.organizationId, t.deletedAt),
 ]);
 

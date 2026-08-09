@@ -11,9 +11,35 @@
 - Recuperação de senha por token de uso único e validade curta, enviado por e-mail.
 - Usuário desativado não entra, mesmo com a senha correta.
 - Proteção de rotas por middleware sobre o grupo `(app)`.
+- **Bloqueio por tentativas em duas frentes:** por conta, contando os eventos
+  `LOGIN_FAIL` do journal imutável (sobrevive a reinícios, sem tabela extra); e por
+  endereço, em memória (`src/lib/rate-limit.ts`), que cobre também as tentativas contra
+  e-mails inexistentes. A resposta a e-mail inexistente gasta o mesmo tempo de um hash
+  real — senão o tempo revelaria quais contas existem.
 
-**Previsto e não implementado:** 2FA TOTP, OAuth (Google/Microsoft), política de senha
-configurável, bloqueio por tentativas, revogação de sessão individual.
+### Verificação em duas etapas
+
+Duas coisas diferentes, que convivem:
+
+| Mecanismo | Alcance | Quando usar |
+|-----------|---------|-------------|
+| **TOTP** (`src/lib/totp.ts`, `src/modules/two-factor.ts`) | Por usuário, em **Configurações › Segurança da conta** | O caminho forte: código de 6 dígitos do aplicativo autenticador |
+| **Conta simples** (`twoFactorMath`) | Por organização | Entidades sem celular corporativo; barra robô, não atacante decidido |
+
+O TOTP tem precedência: com ele ligado, a conta simples não é pedida.
+
+- RFC 6238 implementado à mão sobre `node:crypto` — trinta linhas de HMAC e base32, e uma
+  dependência a menos numa rotina de autenticação. Conferido contra os vetores oficiais da
+  RFC nos testes.
+- Tolerância de **um passo** (±30 s) para os dois lados: o relógio do celular quase nunca
+  bate com o do servidor. Comparação em tempo constante.
+- **Dez códigos de recuperação**, guardados como hash Argon2id e **consumidos ao uso** —
+  usar o mesmo papel duas vezes seria não ter segunda etapa.
+- Entre a senha correta e a sessão existe um estado intermediário em cookie assinado
+  (`sigpat_2fa`), com validade de 5 minutos. A sessão só nasce depois da etapa cumprida.
+
+**Previsto e não implementado:** OAuth (Google/Microsoft), política de senha configurável,
+revogação de sessão individual.
 
 ## 2. Autorização — implementado
 
@@ -25,6 +51,11 @@ Três camadas independentes, detalhadas em [11 — Controle de acesso](11-contro
    com marcador de somente leitura. Filiais em profundidade livre; o recorte desce a árvore.
 3. **Guardas na gravação**: `autorizar(permissao, alvo)` e `autorizarCriacao(permissao, destino)`
    conferem permissão **e** área antes de qualquer alteração.
+
+O e-mail do usuário é único **por organização**, não na instalação: a mesma pessoa pode ter
+conta na igreja e na escola que rodam na mesma instância. Quando a senha confere em mais de
+uma, a entrada pergunta em qual organização trabalhar — e a lista de contas elegíveis viaja
+em cookie assinado, nunca no formulário.
 
 Papéis de sistema: Super-Admin, Administrador, Gestor de Patrimônio, Operador, Colaborador,
 Auditor.
@@ -82,11 +113,31 @@ intencional.
 | Uploads servidos por rota própria, fora do estático | Implementado |
 | Segredos em `.env`, fora do versionamento | Implementado |
 | Rotinas protegidas por `CRON_SECRET` | Implementado |
-| Rate limiting em login e API | **Não implementado** |
+| Rate limiting em login (por conta e por IP) | Implementado |
+| Webhooks assinados com HMAC-SHA256 | Implementado |
+| Webhooks bloqueados para a rede interna (SSRF) | Implementado — ver abaixo |
 | Headers de segurança (CSP, HSTS) | **Não implementado** |
 | Sanitização de SVG no upload | **Não implementado** |
-| Webhooks com assinatura HMAC e allowlist de destino | **Não implementado** — risco de SSRF registrado em [07](07-roadmap-fases.md) |
 | Criptografia de campos sensíveis (chaves de licença) | **Não implementado** |
+
+### Webhooks e SSRF
+
+`src/lib/destino-externo.ts` recusa destino que resolva para endereço interno: loopback,
+faixas privadas, CGNAT, link-local — inclusive `169.254.169.254`, o serviço de metadados das
+nuvens — unique-local IPv6 e IPv4 mapeado em IPv6. Sem isso, quem cadastra um webhook faz o
+servidor bater em qualquer endereço que ele alcance e lê o resultado no histórico de entregas;
+o servidor é o alvo melhor justamente por estar dentro da rede.
+
+Três decisões que importam:
+
+1. **Confere duas vezes** — ao cadastrar (erro legível na tela) e de novo no disparo. A segunda
+   não é redundância: o dono do domínio pode apontá-lo para dentro depois do cadastro
+   (*DNS rebinding*).
+2. **Não segue redirecionamento** (`redirect: "manual"`): um 302 para `localhost` desfaria a
+   conferência.
+3. **Bloqueia sempre**, inclusive fora de produção. Liberar quando `NODE_ENV !== "production"`
+   seria confiar numa variável que ninguém lembra de trocar ao publicar. A exceção existe, mas
+   tem de ser pedida: `WEBHOOK_PERMITIR_REDE_INTERNA=1`.
 
 ## 7. LGPD e privacidade
 

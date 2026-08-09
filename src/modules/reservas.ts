@@ -3,9 +3,9 @@ import { and, eq, gt, lt, isNull, inArray, asc, sql, or } from "drizzle-orm";
 import { db } from "@/db";
 import {
   reservas, assets, kits, locations, accessories,
-  people, users, departments,
+  people, users, departments, notifications,
 } from "@/db/schema";
-import { withAudit, type AuditContext } from "@/db/context";
+import { withAudit, type AuditContext, type Tx } from "@/db/context";
 import { condicaoReserva, type Escopo } from "./escopo";
 
 export type TipoReservavel = "asset" | "kit" | "location" | "accessory";
@@ -135,7 +135,10 @@ export const cancelarReserva = (ctx: AuditContext, id: number, motivo?: string |
  * Roda depois de cancelar, recusar ou concluir — sem isso a fila nunca anda.
  */
 export async function promoverFila(ctx: AuditContext, itemType: TipoReservavel, itemId: number) {
-  const candidatos = await db.select({ id: reservas.id, inicio: reservas.inicio, fim: reservas.fim })
+  const candidatos = await db.select({
+    id: reservas.id, inicio: reservas.inicio, fim: reservas.fim,
+    criadoPor: reservas.createdBy, toType: reservas.toType, toId: reservas.toId,
+  })
     .from(reservas)
     .where(and(
       eq(reservas.organizationId, ctx.orgId!),
@@ -154,10 +157,51 @@ export async function promoverFila(ctx: AuditContext, itemType: TipoReservavel, 
       await tx.update(reservas)
         .set({ status: "solicitada", updatedAt: new Date(), updatedBy: ctx.userId ?? null })
         .where(eq(reservas.id, c.id));
+
+      // Avisar é parte de promover. Sem isto a fila andava em silêncio e quem
+      // estava esperando só descobria a vaga se abrisse a agenda por acaso.
+      const nome = await nomeDoItem(tx, ctx.orgId!, itemType, itemId);
+      const quando = c.inicio.toLocaleDateString("pt-BR", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit",
+      });
+      // Avisa quem pediu e, se a reserva for para um usuário, também ele.
+      // Notificação sem destinatário fica visível a toda a organização — é o
+      // que sobra quando a reserva foi cadastrada em nome de uma pessoa que não
+      // tem login.
+      const destinatarios = new Set<number | null>([c.criadoPor ?? null]);
+      if (c.toType === "user") destinatarios.add(c.toId);
+
+      for (const userId of destinatarios) {
+        await tx.insert(notifications).values({
+          organizationId: ctx.orgId!,
+          userId,
+          type: "reserva_promovida",
+          title: "Sua reserva saiu da fila",
+          body: `${nome} — ${quando}. O período ficou livre e a reserva voltou para aprovação.`,
+          data: { ref: `reserva:${c.id}`, href: `/agenda/${c.id}` },
+          channel: "inapp",
+        });
+      }
     });
     promovidos++;
   }
   return promovidos;
+}
+
+/** Nome legível do item reservado, para a mensagem da notificação. */
+async function nomeDoItem(
+  tx: Tx, orgId: number, tipo: TipoReservavel, id: number,
+): Promise<string> {
+  const buscar = async <T extends { name: string }>(p: Promise<T[]>) => (await p)[0]?.name;
+  const nome = tipo === "asset"
+    ? await buscar(tx.select({ name: assets.name }).from(assets).where(and(eq(assets.id, id), eq(assets.organizationId, orgId))))
+    : tipo === "kit"
+      ? await buscar(tx.select({ name: kits.name }).from(kits).where(and(eq(kits.id, id), eq(kits.organizationId, orgId))))
+      : tipo === "location"
+        ? await buscar(tx.select({ name: locations.name }).from(locations).where(and(eq(locations.id, id), eq(locations.organizationId, orgId))))
+        : await buscar(tx.select({ name: accessories.name }).from(accessories).where(and(eq(accessories.id, id), eq(accessories.organizationId, orgId))));
+  return nome ?? `item #${id}`;
 }
 
 /** Marca a retirada — é aqui que a reserva vira empréstimo de fato. */

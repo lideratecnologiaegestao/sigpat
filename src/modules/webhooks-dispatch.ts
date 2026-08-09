@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { webhooks, webhookDeliveries } from "@/db/schema";
+import { conferirDestino } from "@/lib/destino-externo";
 
 async function deliver(
   hook: { id: number; url: string; secret: string | null },
@@ -15,16 +16,38 @@ async function deliver(
   }
   let statusCode: number | null = null;
   let success = false;
-  try {
-    const res = await fetch(hook.url, { method: "POST", headers, body, signal: AbortSignal.timeout(8000) });
-    statusCode = res.status; success = res.ok;
-  } catch { success = false; }
+  let erro: string | null = null;
+
+  // Conferido de novo no disparo, e não só no cadastro: o dono do domínio pode
+  // apontá-lo para um endereço interno depois de cadastrado.
+  const destino = await conferirDestino(hook.url);
+  if (!destino.ok) {
+    erro = destino.motivo;
+  } else {
+    try {
+      const res = await fetch(hook.url, {
+        method: "POST", headers, body,
+        signal: AbortSignal.timeout(8000),
+        // Redirecionamento não é seguido: um 302 para `localhost` desfaria toda
+        // a conferência acima.
+        redirect: "manual",
+      });
+      statusCode = res.status;
+      success = res.ok;
+      if (res.status >= 300 && res.status < 400) {
+        erro = "O destino respondeu com redirecionamento, que não é seguido.";
+      }
+    } catch (e) {
+      erro = (e as Error).message;
+    }
+  }
 
   await db.insert(webhookDeliveries).values({
     organizationId: orgId, webhookId: hook.id, event,
-    payload: payload as object, statusCode, success,
+    payload: erro ? { ...(payload as object), _erro: erro } : (payload as object),
+    statusCode, success,
   });
-  return { statusCode, success };
+  return { statusCode, success, erro };
 }
 
 /** Dispara um evento de domínio para todos os webhooks inscritos. */

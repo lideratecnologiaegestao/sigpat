@@ -4,7 +4,7 @@ import { RESOURCES } from "@/config/registry";
 import { resourceCounts } from "@/config/crud";
 import { Card } from "@/components/ui";
 import {
-  MapPin, Building, Building2, Tags, Factory, Truck, CircleDot, Boxes, Users, ShieldCheck, TrendingDown, ListPlus, Webhook, Radio, Play, Fingerprint, FileSignature, Eye, Palette, DatabaseBackup, Library, ListChecks,
+  MapPin, Building, Building2, Tags, Factory, Truck, CircleDot, Boxes, Users, ShieldCheck, TrendingDown, ListPlus, Webhook, Radio, Play, Fingerprint, FileSignature, Eye, Palette, DatabaseBackup, Library, ListChecks, KeyRound,
 } from "lucide-react";
 
 const ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
@@ -21,6 +21,7 @@ export default async function ConfigPage() {
     { href: "/config/organizacoes", label: "Organizações", count: undefined, Icon: Building2 },
     { href: "/config/usuarios", label: "Usuários", count: undefined, Icon: Users },
     { href: "/config/papeis", label: "Papéis & permissões", count: undefined, Icon: ShieldCheck },
+    { href: "/config/seguranca", label: "Segurança da conta", count: undefined, Icon: KeyRound },
     { href: "/rfid", label: "RFID & Portais", count: undefined, Icon: Radio },
     { href: "/config/preferencias", label: "Preferências", count: undefined, Icon: Eye },
     { href: "/config/identidade", label: "Identidade visual", count: undefined, Icon: Palette },

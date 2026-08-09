@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, locations } from "@/db/schema";
+import { assets } from "@/db/schema";
 import { requireUserComEscopo } from "@/lib/auth";
 import { bensEmprestados, nomeDoResponsavel, termoEmAberto } from "@/modules/loans";
 import { consumableFormOptions } from "@/modules/lookups";

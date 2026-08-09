@@ -97,6 +97,7 @@ esconde as seções de módulos desligados.
 | `/config/organizacoes` · `/novo` | Entidades da instalação |
 | `/config/usuarios` · `/novo` | Quem entra no sistema |
 | `/config/papeis` · `/config/papeis/[id]` | Grupos: matriz de permissões **e** áreas de atuação |
+| `/config/seguranca` | Da própria conta: verificação em duas etapas e códigos de recuperação |
 | `/config/tipos` | Listas cadastráveis (18 domínios) |
 | `/config/catalogo` | Instalação do catálogo padrão |
 | `/config/preferencias` | Módulos opcionais e comportamento geral |

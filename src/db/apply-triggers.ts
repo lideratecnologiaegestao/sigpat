@@ -1,8 +1,11 @@
 /**
  * Aplica as funções de auditoria/guard e anexa os triggers a cada tabela de domínio.
  * Rode após as migrations: `npm run db:triggers`.
+ *
+ * A rotina também é exportada: os testes de integração precisam dos mesmos
+ * gatilhos no esquema deles, senão estariam exercitando um banco sem as
+ * garantias que o sistema promete.
  */
-process.loadEnvFile(".env");
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -36,13 +39,13 @@ const DOMAIN_TABLES = [
  */
 const APPEND_ONLY_TABLES = ["tag_scans", "webhook_deliveries"];
 
-async function main() {
-  const url = process.env.DATABASE_URL!;
-  const sql = postgres(url, { max: 1 });
+export async function aplicarTriggers(url: string, { silencioso = false } = {}) {
+  const registrar = (m: string) => { if (!silencioso) console.log(m); };
+  const sql = postgres(url, { max: 1, ...(silencioso ? { onnotice: () => {} } : {}) });
 
   const fns = readFileSync(path.join(__dirname, "triggers", "001_functions.sql"), "utf8");
   await sql.unsafe(fns);
-  console.log("✓ funções e trigger de imutabilidade aplicadas");
+  registrar("✓ funções e trigger de imutabilidade aplicadas");
 
   for (const t of DOMAIN_TABLES) {
     await sql.unsafe(`
@@ -55,7 +58,7 @@ async function main() {
         BEFORE DELETE ON "${t}"
         FOR EACH ROW EXECUTE FUNCTION fn_guard_no_hard_delete();
     `);
-    console.log(`  ✓ triggers em ${t}`);
+    registrar(`  ✓ triggers em ${t}`);
   }
 
   for (const t of APPEND_ONLY_TABLES) {
@@ -66,14 +69,23 @@ async function main() {
         BEFORE DELETE ON "${t}"
         FOR EACH ROW EXECUTE FUNCTION fn_guard_no_hard_delete();
     `);
-    console.log(`  ✓ guard (append-only) em ${t}`);
+    registrar(`  ✓ guard (append-only) em ${t}`);
   }
 
   // Revoga UPDATE/DELETE do journal para o dono da aplicação (defesa extra).
   await sql.unsafe(`REVOKE UPDATE, DELETE ON audit_log FROM PUBLIC;`);
 
   await sql.end();
-  console.log("✔ auditoria e soft-delete guard prontos.");
+  registrar("✔ auditoria e soft-delete guard prontos.");
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+/** Execução por linha de comando: `npm run db:triggers`. */
+async function main() {
+  process.loadEnvFile(".env");
+  await aplicarTriggers(process.env.DATABASE_URL!);
+}
+
+// `import.meta.url` só bate com o argumento quando o arquivo foi chamado
+// direto — importado pelos testes, o main não roda.
+const chamadoDireto = process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]));
+if (chamadoDireto) main().catch((e) => { console.error(e); process.exit(1); });

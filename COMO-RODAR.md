@@ -78,6 +78,7 @@ O passo a passo de cada tela está no [manual](docs/manual/README.md).
 | `npm run dev` | Servidor de desenvolvimento (porta 3000) |
 | `npm run build` / `npm start` | Build e execução de produção |
 | `npm run lint` / `npm run typecheck` | ESLint e checagem de tipos |
+| `npm test` / `npm run test:watch` | Testes (unidade + integração) — ver [docs/15](docs/15-testes.md) |
 | `npm run docs:manual` | Regenera `docs/manual/` a partir de `src/conteudo/manual` |
 | `npm run db:generate` | Gera migração a partir do esquema Drizzle |
 | `npm run db:migrate` | Aplica as migrações pendentes |
@@ -100,6 +101,7 @@ O passo a passo de cada tela está no [manual](docs/manual/README.md).
 | Envio de e-mail | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | Alertas por e-mail e envio de termos ficam desligados |
 | Rotinas automáticas | `CRON_SECRET` | Os endpoints de rotina recusam a chamada |
 | Backup | `PG_BIN_DIR` | Só funciona se `pg_dump` estiver no PATH |
+| Webhook para a própria máquina | `WEBHOOK_PERMITIR_REDE_INTERNA=1` | Endereços da rede interna são recusados (proteção contra SSRF) |
 | Captura pelo celular | `APP_URL` alcançável pelo aparelho | O QR de captura aponta para um endereço inválido |
 | Servidores MCP | `MCP_API_TOKEN`, `MCP_ORG_ID` | As integrações de IA não conectam |
 
@@ -120,6 +122,10 @@ Windows, pelo `cron` ou pelo agendador da sua hospedagem. A tela
 - [ ] `APP_URL` apontando para o endereço público real.
 - [ ] Backup agendado **e copiado para fora do servidor**.
 - [ ] Restauração testada pelo menos uma vez — backup não testado não é backup.
+- [ ] `WEBHOOK_PERMITIR_REDE_INTERNA` **vazio** (só se usa para testar localmente).
+- [ ] Verificação em duas etapas ligada para quem administra
+      (**Configurações › Segurança da conta**).
+- [ ] `npm test` verde.
 
 ## Garantias no banco
 
@@ -152,5 +158,8 @@ docs/               documentação e manual    mcp/             servidores MCP
 | Erro de permissão ao rodar `db:triggers` | O usuário do banco não pode criar funções. Rode como dono do banco. |
 | Câmera não abre no celular | Falta HTTPS. |
 | Backup falha no Windows | `pg_dump` fora do PATH — preencha `PG_BIN_DIR`. |
+| `PG_BIN_DIR` aponta para um caminho corrompido | O leitor de `.env` trata a contrabarra como escape. Use barra normal: `C:/Program Files/PostgreSQL/18/bin`. |
+| Webhook não salva o endereço | Destino na rede interna é recusado de propósito. |
+| Código de duas etapas sempre recusado | Relógio do celular fora de hora — o código depende dele. |
 | Módulo novo sem permissão para ninguém | Falta `npm run db:permissoes`. |
 | Alterei o manual e a tela não mudou | O manual sai de `src/conteudo/manual`; rode `npm run docs:manual` para atualizar o Markdown. |

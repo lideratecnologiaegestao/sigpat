@@ -25,6 +25,11 @@ export const ESTOQUE: Capitulo = {
           texto:
             "A regra prática: se o item tem número de série e volta, é bem móvel; se some no uso e se conta em unidades, é almoxarifado.",
         },
+        {
+          t: "p",
+          texto:
+            "Itens de almoxarifado e acessórios que fazem parte de um **kit** saem do estoque junto com o conjunto: o consumível é baixado e o acessório fica registrado como entregue, voltando na devolução do kit. Sem saldo para todos os itens, o kit não sai — o conjunto sai inteiro ou não sai.",
+        },
       ],
     },
     {
@@ -106,9 +111,9 @@ export const OPERACAO: Capitulo = {
         },
         {
           t: "nota",
-          tom: "atencao",
+          tom: "info",
           texto:
-            "A promoção da fila é automática, mas o sistema ainda **não avisa** quem estava esperando. Confira a agenda depois de cancelamentos.",
+            "Quem estava na fila **recebe um aviso** assim que a reserva é promovida — a notificação aparece no sino do topo, com o item e o horário.",
         },
       ],
     },

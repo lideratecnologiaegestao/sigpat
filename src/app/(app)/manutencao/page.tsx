@@ -10,7 +10,7 @@ import { Badge, Button, Card } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
 import { Wrench, Plus, CalendarClock } from "lucide-react";
-import { MAINT_STATUS, MAINT_TYPE } from "./labels";
+import { MAINT_STATUS } from "./labels";
 
 export default async function ManutencaoPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const { page: pageParam } = await searchParams;

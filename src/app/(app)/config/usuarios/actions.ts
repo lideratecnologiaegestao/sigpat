@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { createUser, setUserActivated, softDeleteUser } from "@/modules/users";
+import { destinoDe } from "@/lib/acao";
 
 const Schema = z.object({
   name: z.string().min(1),
@@ -24,12 +25,19 @@ export async function createUserAction(formData: FormData) {
   });
   if (!parsed.success) return;
   const ctx = await auditContextFrom(s);
-  await createUser(ctx, {
-    name: parsed.data.name, email: parsed.data.email, username: parsed.data.username ?? null,
-    password: parsed.data.password, roleId: parsed.data.roleId ? Number(parsed.data.roleId) : null,
-  });
+  // E-mail repetido na mesma organização volta como mensagem, não como tela de erro.
+  const destino = await destinoDe(
+    async () => {
+      await createUser(ctx, {
+        name: parsed.data.name, email: parsed.data.email, username: parsed.data.username ?? null,
+        password: parsed.data.password, roleId: parsed.data.roleId ? Number(parsed.data.roleId) : null,
+      });
+      return "/config/usuarios";
+    },
+    (m) => `/config/usuarios/novo?erro=${encodeURIComponent(m)}`,
+  );
   revalidatePath("/config/usuarios");
-  redirect("/config/usuarios");
+  redirect(destino);
 }
 
 export async function toggleActivatedAction(formData: FormData) {

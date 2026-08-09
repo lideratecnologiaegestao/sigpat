@@ -8,7 +8,7 @@ import { arvoreDeCategorias } from "@/modules/catalogo";
 import { bensDisponiveis } from "@/modules/loans";
 import { checkoutTargets } from "@/modules/lookups";
 import { resolveTermForAsset } from "@/modules/term-service";
-import { Alert, Badge, Button, Card } from "@/components/ui";
+import { Alert, Button, Card } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { SignaturePad } from "@/components/signature-pad";
 import { PhotoCapture } from "@/components/photo-capture";

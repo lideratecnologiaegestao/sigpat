@@ -16,9 +16,11 @@ export async function pedirRecuperacaoAction(_prev: RecuperarState, formData: Fo
   const lim = consumir(`reset:${ip}`, 5, 15 * 60_000);
   if (lim.bloqueado) return { error: "Muitos pedidos deste dispositivo. Tente novamente mais tarde." };
 
-  const pedido = await criarPedido(email, ip);
-  if (pedido) {
-    await enviarLinkRecuperacao(pedido.user, pedido.token).catch(() => { /* falha de e-mail não revela nada */ });
+  // Uma mensagem por conta: o mesmo e-mail pode ter conta em mais de uma
+  // organização, e cada link redefine só a senha daquela.
+  for (const pedido of await criarPedido(email, ip)) {
+    await enviarLinkRecuperacao(pedido.user, pedido.token, pedido.organizacao)
+      .catch(() => { /* falha de e-mail não revela nada */ });
   }
   // Resposta idêntica exista ou não a conta: senão a tela viraria um verificador de e-mails.
   return { ok: true };

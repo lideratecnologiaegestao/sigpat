@@ -266,6 +266,8 @@ As saídas dão baixa no saldo e ficam registradas com quem retirou e para quê.
 
 > **Nota —** A regra prática: se o item tem número de série e volta, é bem móvel; se some no uso e se conta em unidades, é almoxarifado.
 
+Itens de almoxarifado e acessórios que fazem parte de um **kit** saem do estoque junto com o conjunto: o consumível é baixado e o acessório fica registrado como entregue, voltando na devolução do kit. Sem saldo para todos os itens, o kit não sai — o conjunto sai inteiro ou não sai.
+
 ## Acessórios
 
 Acessórios são itens que se entregam a pessoas mas não recebem etiqueta individual — mouses, teclados, fones, carregadores. Você controla a quantidade total e a quem cada unidade foi entregue.
@@ -303,7 +305,7 @@ Empréstimos vencidos aparecem na central de alertas e podem gerar aviso por e-m
 
 Ao cancelar ou concluir uma reserva, a primeira da fila daquele item é promovida automaticamente para solicitada.
 
-> **Atenção —** A promoção da fila é automática, mas o sistema ainda **não avisa** quem estava esperando. Confira a agenda depois de cancelamentos.
+> **Nota —** Quem estava na fila **recebe um aviso** assim que a reserva é promovida — a notificação aparece no sino do topo, com o item e o horário.
 
 ## Movimentações
 
@@ -478,6 +480,21 @@ Em **Configurações › Usuários** cadastram-se quem entra no sistema: nome, e
 
 Usuário que sai da entidade é **desativado**, nunca apagado: o histórico do que ele fez precisa continuar apontando para alguém.
 
+## Verificação em duas etapas
+
+Em **Configurações › Segurança da conta** cada pessoa liga a verificação em duas etapas da sua própria conta. Ligada, a entrada passa a pedir um código de seis dígitos gerado no celular, além da senha.
+
+1. Clique em **Ativar verificação**.
+2. Leia o QR Code no aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy, 1Password e similares). Se a câmera não ajudar, digite a chave mostrada ao lado.
+3. Digite o código que apareceu no aplicativo para confirmar.
+4. **Guarde os dez códigos de recuperação** que aparecem em seguida, fora do celular. Eles não são mostrados outra vez.
+
+Perdeu o celular? Entre com um dos códigos de recuperação no lugar do código de seis dígitos. Cada código vale **uma única vez**; quando estiverem acabando, gere um lote novo na mesma tela.
+
+Para desligar, informe a senha atual — sem isso, quem sentasse na sua máquina com a sessão aberta desligaria a proteção.
+
+> **Atenção —** Se o código for recusado repetidamente, confira a **hora do celular**: o código muda a cada 30 segundos e depende do relógio estar certo.
+
 ## Grupos e permissões
 
 Grupo (ou papel) é um conjunto de permissões. O sistema já vem com seis: **Super-Admin**, **Administrador**, **Gestor de Patrimônio**, **Operador**, **Colaborador** e **Auditor**. Você pode criar quantos quiser — Frota da Sede, Louvor Filial B, Secretaria Escolar.
@@ -540,6 +557,10 @@ Serve para preencher: o bem cadastrado herda a filial e o departamento ativos. N
 
 **Configurações › Identidade visual** aceita o logotipo da entidade e a cor principal, aplicados nas telas, nos relatórios em PDF e nos termos de responsabilidade.
 
+## Segurança da conta
+
+**Configurações › Segurança da conta** é da sua própria conta, não das dos outros: é onde se liga a verificação em duas etapas e se geram os códigos de recuperação. O passo a passo está no capítulo de acessos.
+
 ## Listas do sistema
 
 **Configurações › Listas do sistema** é onde toda classificação do SIGPAT é cadastrada. Não existe lista fixa no código: tipo de pessoa, tipo de local, tipo de movimentação, tipo de manutenção, combustível, categoria de veículo, situação do veículo, tipo de documento, posição de pneu e outras — todas se editam aqui.
@@ -594,6 +615,11 @@ Serve para preencher: o bem cadastrado herda a filial e o departamento ativos. N
 | A câmera não abre para escanear. | O leitor exige HTTPS. Em endereço sem certificado o navegador bloqueia a câmera. |
 | Quero o histórico de quem mexeu em um registro. | Abra a ficha do registro e veja a trilha de auditoria, ou use Relatórios › Auditoria. |
 | Como levo os dados da planilha antiga? | Administração › Importar. Teste com poucas linhas antes de subir tudo. |
+| Perdi o celular da verificação em duas etapas. | Entre com um dos códigos de recuperação que você guardou. Depois, desligue e ligue a verificação de novo no aparelho novo. |
+| O código de seis dígitos é sempre recusado. | A hora do celular está errada. Ative o ajuste automático de horário. |
+| Sirvo em duas organizações com o mesmo e-mail. | Entre normalmente: o sistema pergunta em qual delas você quer trabalhar. |
+| O webhook não salva o endereço. | Endereços da rede interna são recusados de propósito — o servidor só chama serviços externos. |
+| O kit não sai e diz que falta saldo. | Algum acessório ou item de almoxarifado do conjunto está sem estoque. A tela mostra qual. |
 
 ## Suporte
 

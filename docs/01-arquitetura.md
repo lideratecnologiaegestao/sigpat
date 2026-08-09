@@ -27,6 +27,8 @@ gatilho no banco**.
 | **PDF** | `pdfkit` — termos de responsabilidade e relatórios |
 | **Planilhas** | `xlsx` — importação e exportação |
 | **E-mail** | Nodemailer |
+| **Testes** | Vitest — unidade e integração com esquema de banco isolado ([15](15-testes.md)) |
+| **Qualidade** | ESLint 9 em *flat config* (`eslint.config.mjs`) + `tsc --noEmit` |
 | **IA** | Servidores **MCP** em `mcp/` |
 
 ### O que foi descartado do plano original
@@ -40,9 +42,9 @@ gatilho no banco**.
 | TanStack Table/Query | Listagens em RSC com filtros na URL | Sem estado de cliente para sincronizar; o link filtrado é compartilhável. |
 | SSE / WebSocket | Revalidação por Server Action | O inventário colaborativo em tempo real não foi exercido na prática. |
 | RLS no PostgreSQL | Filtro obrigatório por `organizationId` no serviço | Continua desejável como rede de segurança; **não implementado**. |
-| 2FA TOTP | — | **Não implementado.** Registrado como lacuna em [07](07-roadmap-fases.md). |
+| 2FA TOTP | Implementado sobre `node:crypto` | Trinta linhas de HMAC e base32; uma dependência a menos numa rotina de autenticação. |
 | next-intl | Somente pt-BR | Multi-idioma não foi exercido. |
-| Vitest / Playwright | — | **Não implementado.** É a maior dívida do projeto. |
+| Playwright (ponta a ponta) | Vitest para unidade e integração | O que faltava eram as invariantes de negócio, não o clique na tela. Ponta a ponta continua em aberto. |
 
 ## Estrutura de pastas
 

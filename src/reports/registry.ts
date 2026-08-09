@@ -77,7 +77,7 @@ export const REPORTS: Record<string, ReportDef> = {
   },
   "licencas": {
     key: "licencas", label: "Licenças — conformidade", description: "Assentos usados/total e vencimento.",
-    run: async (org, escopo) => {
+    run: async (org) => {
       const rows = await db.select({
         Licenca: licenses.name, Total: licenses.seats,
         Usados: sql<number>`count(${licenseSeats.assignedToId})`, Vencimento: licenses.expirationDate,

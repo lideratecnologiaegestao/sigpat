@@ -11,7 +11,7 @@ import {
   pecasDoVeiculo, multasDoVeiculo, documentosDoVeiculo, custoTotalDoVeiculo,
   POSICOES_PNEU,
 } from "@/modules/frota";
-import { opcoesDe, opcoesDeVarios, rotulosDeVarios } from "@/modules/tipos";
+import { opcoesDe, rotulosDeVarios } from "@/modules/tipos";
 import { Alert, Badge, Button, Card, StatCard } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { formatDateTime } from "@/lib/utils";

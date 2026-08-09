@@ -5,11 +5,18 @@ import { getResource } from "@/config/registry";
 import { getRow, refOptionsFor } from "@/config/crud";
 import { opcoesDeVarios } from "@/modules/tipos";
 import { ResourceForm } from "@/components/resource-form";
+import { Alert } from "@/components/ui";
 import { updateRowAction } from "../../../actions";
 import { ChevronLeft } from "lucide-react";
 
-export default async function EditarResourcePage({ params }: { params: Promise<{ resource: string; id: string }> }) {
+export default async function EditarResourcePage(
+  { params, searchParams }: {
+    params: Promise<{ resource: string; id: string }>;
+    searchParams: Promise<{ erro?: string }>;
+  },
+) {
   const { resource, id } = await params;
+  const { erro } = await searchParams;
   const def = getResource(resource);
   if (!def) notFound();
   const s = await requireUser();
@@ -30,6 +37,7 @@ export default async function EditarResourcePage({ params }: { params: Promise<{
         </Link>
         <h1 className="text-xl font-bold">Editar — {def.labelSingular}</h1>
       </div>
+      {erro && <Alert>{erro}</Alert>}
       <ResourceForm def={def} tipos={tipos} action={updateRowAction} row={row} refs={refs} submitLabel="Salvar alterações" />
     </div>
   );

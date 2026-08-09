@@ -159,8 +159,9 @@ export default async function SessaoInventarioPage({ params, searchParams }: { p
                       : <Badge color="#d97706">Faltando</Badge>}
                     {c.condition && <Badge color={CONDITION[c.condition].color}>{CONDITION[c.condition].label}</Badge>}
                     {c.photo && (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <a href={`/api/media/${c.photo}`} target="_blank" rel="noopener noreferrer" className="inline-flex">
+                        {/* miniatura da conferência: 36px, sem otimização a fazer */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={`/api/media/${c.photo}`} alt="Foto do bem" className="h-9 w-9 rounded object-cover" />
                       </a>
                     )}

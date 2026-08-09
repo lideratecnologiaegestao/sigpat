@@ -8,9 +8,14 @@ function baseUrl() {
   return (process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 }
 
-export async function enviarLinkRecuperacao(user: { name: string; email: string }, token: string) {
+export async function enviarLinkRecuperacao(
+  user: { name: string; email: string },
+  token: string,
+  /** Nome da organização da conta — o mesmo e-mail pode ter conta em mais de uma. */
+  organizacao?: string | null,
+) {
   const b = await getBranding();
-  const entidade = b.entidade ?? "SIGPAT";
+  const entidade = organizacao ?? b.entidade ?? "SIGPAT";
   const link = `${baseUrl()}/recuperar/redefinir?token=${encodeURIComponent(token)}`;
 
   const html = `

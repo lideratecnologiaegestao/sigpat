@@ -8,12 +8,20 @@ export async function createUser(
   ctx: AuditContext,
   data: { name: string; email: string; username?: string | null; password: string; roleId?: number | null },
 ) {
+  const email = data.email.trim().toLowerCase();
   const passwordHash = await hash(data.password);
   return withAudit(ctx, async (tx) => {
+    // O índice único cobre isto, mas o erro do banco não é legível na tela.
+    // A conferência é dentro da organização: o mesmo endereço pode ter conta
+    // em outra entidade da mesma instalação.
+    const [repetido] = await tx.select({ id: users.id }).from(users)
+      .where(and(eq(users.organizationId, ctx.orgId!), eq(users.email, email)));
+    if (repetido) throw new Error("Já existe um usuário com este e-mail nesta organização.");
+
     const [u] = await tx.insert(users).values({
       organizationId: ctx.orgId!,
       name: data.name,
-      email: data.email,
+      email,
       username: data.username || null,
       passwordHash,
       activated: true,

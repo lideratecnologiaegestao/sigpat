@@ -6,7 +6,6 @@
 export {}; // sem isto o arquivo não é módulo e o top-level await não compila
 process.loadEnvFile(".env");
 
-const { db } = await import("./index");
 const s = await import("./schema");
 const { withAudit } = await import("./context");
 const { semearTipos } = await import("./seed-tipos");

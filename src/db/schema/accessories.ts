@@ -38,6 +38,12 @@ export const accessoryCheckouts = pgTable("accessory_checkouts", {
   accessoryId: bigint("accessory_id", { mode: "number" }).notNull().references(() => accessories.id),
   assignedToType: assignedToTypeEnum("assigned_to_type").notNull(),
   assignedToId: bigint("assigned_to_id", { mode: "number" }).notNull(),
+  /**
+   * Empréstimo de kit que gerou esta entrega. É o que permite devolver as
+   * unidades certas quando o kit volta — sem isso, a devolução teria de
+   * adivinhar quais das entregas àquela pessoa pertenciam ao conjunto.
+   */
+  kitLoanId: bigint("kit_loan_id", { mode: "number" }),
   note: text("note"),
   checkedOutAt: timestamp("checked_out_at", { withTimezone: true }).notNull().defaultNow(),
   checkedOutBy: bigint("checked_out_by", { mode: "number" }),

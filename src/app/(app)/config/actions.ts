@@ -5,6 +5,7 @@ import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { getResource, type ResourceDef } from "@/config/registry";
 import { createRow, updateRow, softDeleteRow } from "@/config/crud";
+import { destinoDe } from "@/lib/acao";
 
 function collect(def: ResourceDef, formData: FormData): Record<string, unknown> {
   const v: Record<string, unknown> = {};
@@ -26,9 +27,14 @@ export async function createRowAction(formData: FormData) {
   const values = collect(def, formData);
   if (!values.name) return;
   const ctx = await auditContextFrom(s);
-  await createRow(def, ctx, values);
+  // A recusa de um destino de webhook chega aqui como erro; ela precisa voltar
+  // para o formulário legível, e não estourar a tela.
+  const destino = await destinoDe(
+    async () => { await createRow(def, ctx, values); return `/config/${def.key}`; },
+    (m) => `/config/${def.key}/novo?erro=${encodeURIComponent(m)}`,
+  );
   revalidatePath(`/config/${def.key}`);
-  redirect(`/config/${def.key}`);
+  redirect(destino);
 }
 
 export async function updateRowAction(formData: FormData) {
@@ -40,9 +46,12 @@ export async function updateRowAction(formData: FormData) {
   const values = collect(def, formData);
   if (!id || !values.name) return;
   const ctx = await auditContextFrom(s);
-  await updateRow(def, ctx, id, values);
+  const destino = await destinoDe(
+    async () => { await updateRow(def, ctx, id, values); return `/config/${def.key}`; },
+    (m) => `/config/${def.key}/${id}/editar?erro=${encodeURIComponent(m)}`,
+  );
   revalidatePath(`/config/${def.key}`);
-  redirect(`/config/${def.key}`);
+  redirect(destino);
 }
 
 export async function deactivateRowAction(formData: FormData) {

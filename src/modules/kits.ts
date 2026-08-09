@@ -2,8 +2,8 @@ import "server-only";
 import { and, eq, inArray, isNull, sql, asc, desc } from "drizzle-orm";
 import { db } from "@/db";
 import {
-  kits, kitItems, kitLoans, kitLoanPhotos, assets, accessories, consumables, components,
-  categories, locations, people, users, departments,
+  kits, kitItems, kitLoans, kitLoanPhotos, assets, accessories, accessoryCheckouts,
+  consumables, components, categories, locations, people, users, departments,
 } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
 import { escopoDe_, type Escopo } from "./escopo";
@@ -211,26 +211,107 @@ export async function itensDoKit(orgId: number, kitId: number): Promise<ItemReso
   });
 }
 
+/** O que o kit tira do estoque quando sai. */
+export type ConsumoDeEstoque = {
+  acessorios: { itemId: number; nome: string; qty: number; livre: number }[];
+  consumiveis: { itemId: number; nome: string; qty: number; saldo: number }[];
+  /** Itens sem saldo para o conjunto sair inteiro. */
+  faltando: string[];
+};
+
+/**
+ * Acessórios e consumíveis do kit, com o saldo disponível de cada um.
+ *
+ * Existe separado de `itensDoKit` porque a pergunta é outra: aquela monta a
+ * lista para exibir, esta responde se o conjunto **pode** sair. Um kit com dois
+ * microfones sem fio não sai se só houver uma bateria recarregável no estoque.
+ */
+export async function consumoDeEstoqueDoKit(orgId: number, kitId: number): Promise<ConsumoDeEstoque> {
+  const linhas = await db.select({ tipo: kitItems.itemType, itemId: kitItems.itemId, qty: kitItems.qty })
+    .from(kitItems)
+    .where(and(eq(kitItems.kitId, kitId), eq(kitItems.organizationId, orgId), isNull(kitItems.deletedAt)));
+
+  // o mesmo item pode aparecer em duas linhas do kit; o que importa é o total
+  const somar = (tipo: string) => {
+    const m = new Map<number, number>();
+    for (const l of linhas) {
+      if (l.tipo !== tipo || !l.itemId) continue;
+      m.set(l.itemId, (m.get(l.itemId) ?? 0) + Math.max(1, l.qty));
+    }
+    return m;
+  };
+  const pedidoAcess = somar("accessory");
+  const pedidoCons = somar("consumable");
+
+  const [acess, emUso, cons] = await Promise.all([
+    pedidoAcess.size
+      ? db.select({ id: accessories.id, nome: accessories.name, qty: accessories.qty }).from(accessories)
+          .where(and(eq(accessories.organizationId, orgId), inArray(accessories.id, [...pedidoAcess.keys()]), isNull(accessories.deletedAt)))
+      : Promise.resolve([]),
+    pedidoAcess.size
+      ? db.select({ id: accessoryCheckouts.accessoryId, n: sql<number>`count(*)::int` }).from(accessoryCheckouts)
+          .where(and(
+            eq(accessoryCheckouts.organizationId, orgId),
+            inArray(accessoryCheckouts.accessoryId, [...pedidoAcess.keys()]),
+            isNull(accessoryCheckouts.checkedInAt),
+            isNull(accessoryCheckouts.deletedAt),
+          ))
+          .groupBy(accessoryCheckouts.accessoryId)
+      : Promise.resolve([]),
+    pedidoCons.size
+      ? db.select({ id: consumables.id, nome: consumables.name, qty: consumables.qty }).from(consumables)
+          .where(and(eq(consumables.organizationId, orgId), inArray(consumables.id, [...pedidoCons.keys()]), isNull(consumables.deletedAt)))
+      : Promise.resolve([]),
+  ]);
+
+  const usados = new Map(emUso.map((r) => [r.id, Number(r.n)]));
+  const faltando: string[] = [];
+
+  const acessorios = [...pedidoAcess].map(([itemId, qty]) => {
+    const a = acess.find((x) => x.id === itemId);
+    const livre = (a?.qty ?? 0) - (usados.get(itemId) ?? 0);
+    const nome = a?.nome ?? `acessório #${itemId}`;
+    if (livre < qty) faltando.push(`${nome}: precisa de ${qty}, livre ${Math.max(0, livre)}`);
+    return { itemId, nome, qty, livre };
+  });
+
+  const consumiveis = [...pedidoCons].map(([itemId, qty]) => {
+    const c = cons.find((x) => x.id === itemId);
+    const saldo = c?.qty ?? 0;
+    const nome = c?.nome ?? `consumível #${itemId}`;
+    if (saldo < qty) faltando.push(`${nome}: precisa de ${qty}, saldo ${saldo}`);
+    return { itemId, nome, qty, saldo };
+  });
+
+  return { acessorios, consumiveis, faltando };
+}
+
 /**
  * Situação do kit para empréstimo.
- * O kit sai inteiro: basta um bem obrigatório estar fora para bloquear.
+ * O kit sai inteiro: basta um bem obrigatório estar fora — ou faltar saldo de
+ * um item de estoque — para bloquear.
  * Um kit só de sala (auditório) é emprestável mesmo sem nenhum bem dentro.
  */
 export async function disponibilidadeDoKit(orgId: number, kitId: number) {
   const [k] = await db.select({ assignedId: kits.assignedToId, loanable: kits.loanable })
     .from(kits).where(and(eq(kits.id, kitId), eq(kits.organizationId, orgId)));
 
-  const itens = await itensDoKit(orgId, kitId);
+  const [itens, estoque] = await Promise.all([
+    itensDoKit(orgId, kitId),
+    consumoDeEstoqueDoKit(orgId, kitId),
+  ]);
   const bens = itens.filter((i) => i.itemType === "asset");
   const ocupados = bens.filter((i) => i.emprestadoPara);
   const emprestado = k?.assignedId != null;
 
   return {
     itens,
+    estoque,
     totalBens: bens.length,
     ocupados,
     emprestado,
-    disponivel: Boolean(k?.loanable) && !emprestado && ocupados.length === 0 && itens.length > 0,
+    disponivel: Boolean(k?.loanable) && !emprestado && ocupados.length === 0
+      && estoque.faltando.length === 0 && itens.length > 0,
   };
 }
 
@@ -280,6 +361,9 @@ export async function emprestarKit(
     const quais = sit.ocupados.map((o) => `${o.nome} (com ${o.emprestadoPara})`).join("; ");
     throw new Error(`O kit não está completo: ${quais}. Registre a devolução antes de emprestá-lo.`);
   }
+  if (sit.estoque.faltando.length) {
+    throw new Error(`Sem saldo de estoque para o conjunto: ${sit.estoque.faltando.join("; ")}.`);
+  }
 
   // o termo descreve o conjunto: quem assina sabe exatamente o que levou
   const composicao = sit.itens
@@ -321,11 +405,39 @@ export async function emprestarKit(
     return l.id;
   });
 
+  const termos: number[] = [];
+  const avisos: string[] = [];
+
+  // O estoque sai junto com o conjunto. Antes isto não acontecia: o kit levava
+  // as baterias e os cabos embora e o saldo continuava dizendo que estavam lá.
+  const { checkoutAccessory } = await import("./accessories");
+  const { stockMove } = await import("./inventory");
+  const referencia = `Kit ${kit.codigo ?? ""} ${kit.nome}`.trim();
+
+  for (const a of sit.estoque.acessorios) {
+    // uma linha de entrega por unidade — é assim que o acessório é controlado
+    for (let i = 0; i < a.qty; i++) {
+      try {
+        await checkoutAccessory(ctx, {
+          accessoryId: a.itemId, toType: input.toType, toId: input.toId,
+          kitLoanId: loanId, note: referencia,
+        });
+      } catch (e) {
+        avisos.push(`${a.nome}: ${(e as Error).message}`);
+      }
+    }
+  }
+  for (const c of sit.estoque.consumiveis) {
+    try {
+      await stockMove(ctx, { consumableId: c.itemId, type: "out", qty: c.qty, reason: referencia });
+    } catch (e) {
+      avisos.push(`${c.nome}: ${(e as Error).message}`);
+    }
+  }
+
   // os bens patrimoniados também saem individualmente, para aparecerem em /ativos
   const { checkoutAsset } = await import("./assets");
   const ids = await bensDoKit(orgId, input.kitId);
-  const termos: number[] = [];
-  const avisos: string[] = [];
   for (const assetId of ids) {
     try {
       const acc = await checkoutAsset(ctx, {
@@ -393,11 +505,32 @@ export async function devolverKit(
     }).where(and(eq(kits.id, input.kitId), eq(kits.organizationId, orgId)));
   });
 
-  const { checkinAsset } = await import("./assets");
-  const ids = await bensDoKit(orgId, input.kitId);
-
   const termos: number[] = [];
   const avisos: string[] = [];
+
+  // Os acessórios que saíram com este empréstimo voltam ao estoque. Os
+  // consumíveis não voltam: a saída deles foi definitiva, por definição.
+  if (aberto) {
+    const entregues = await db.select({ id: accessoryCheckouts.id })
+      .from(accessoryCheckouts)
+      .where(and(
+        eq(accessoryCheckouts.organizationId, orgId),
+        eq(accessoryCheckouts.kitLoanId, aberto.id),
+        isNull(accessoryCheckouts.checkedInAt),
+        isNull(accessoryCheckouts.deletedAt),
+      ));
+    const { checkinAccessory } = await import("./accessories");
+    for (const e of entregues) {
+      try {
+        await checkinAccessory(ctx, e.id);
+      } catch (err) {
+        avisos.push(`acessório #${e.id}: ${(err as Error).message}`);
+      }
+    }
+  }
+
+  const { checkinAsset } = await import("./assets");
+  const ids = await bensDoKit(orgId, input.kitId);
   let devolvidos = 0;
   for (const assetId of ids) {
     try {

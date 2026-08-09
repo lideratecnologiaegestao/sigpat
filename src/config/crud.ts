@@ -3,8 +3,24 @@ import { and, eq, isNull, asc } from "drizzle-orm";
 import { db } from "@/db";
 import { withAudit, type AuditContext } from "@/db/context";
 import { getResource, RESOURCES, type ResourceDef } from "./registry";
+import { exigirDestinoExterno } from "@/lib/destino-externo";
 
 type Row = Record<string, unknown>;
+
+/**
+ * Conferências que o formulário genérico não sabe fazer sozinho.
+ * O webhook é o único caso hoje: o endereço de destino sai do sistema e vai
+ * bater em outra máquina, então precisa ser conferido antes de ser guardado.
+ */
+const VALIDADORES: Record<string, (v: Row) => Promise<void>> = {
+  webhooks: async (v) => {
+    if (typeof v.url === "string" && v.url.trim()) await exigirDestinoExterno(v.url.trim());
+  },
+};
+
+async function conferir(def: ResourceDef, values: Row) {
+  await VALIDADORES[def.key]?.(values);
+}
 
 export async function listRows(def: ResourceDef, org: number): Promise<Row[]> {
   const t = def.table;
@@ -35,6 +51,7 @@ export async function refOptionsFor(def: ResourceDef, org: number): Promise<Reco
 }
 
 export async function createRow(def: ResourceDef, ctx: AuditContext, values: Row) {
+  await conferir(def, values);
   return withAudit(ctx, async (tx) => {
     const [row] = await tx.insert(def.table).values({
       ...values, organizationId: ctx.orgId!, createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
@@ -44,6 +61,7 @@ export async function createRow(def: ResourceDef, ctx: AuditContext, values: Row
 }
 
 export async function updateRow(def: ResourceDef, ctx: AuditContext, id: number, values: Row) {
+  await conferir(def, values);
   return withAudit(ctx, async (tx) => {
     await tx.update(def.table)
       .set({ ...values, updatedAt: new Date(), updatedBy: ctx.userId ?? null })

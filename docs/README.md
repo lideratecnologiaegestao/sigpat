@@ -30,6 +30,7 @@ fonte (`src/conteudo/manual/`), regenerada por `npm run docs:manual`.
 | [12](12-contabilidade.md) | Contabilidade | Plano de contas, índices, depreciação |
 | [13](13-frota.md) | Frota | Viagens, custos e manutenção veicular |
 | [14](14-listas-cadastraveis.md) | Listas cadastráveis | Por que não há lista fixa no código |
+| [15](15-testes.md) | Testes | O que é coberto e como o banco de teste funciona |
 
 ## Diagramas
 

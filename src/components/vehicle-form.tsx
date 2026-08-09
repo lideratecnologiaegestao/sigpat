@@ -25,10 +25,6 @@ export type VehicleFormData = {
 };
 
 const SITUACAO = [["disponivel", "Disponível"], ["manutencao", "Manutenção"], ["indisponivel", "Indisponível"], ["baixado", "Baixado"]];
-const ORIGENS = [
-  ["compra", "Compra"], ["doacao", "Doação"], ["comodato", "Comodato"],
-  ["permuta", "Permuta"], ["producao_propria", "Produção própria"], ["outra", "Outra"],
-];
 
 export function VehicleForm({
   action, vehicle, submitLabel, categorias = [], contas = [], showValues = true, contabil = false,
