@@ -1,0 +1,2 @@
+ALTER TABLE "real_estate" ADD COLUMN "location_id" bigint;--> statement-breakpoint
+ALTER TABLE "real_estate" ADD CONSTRAINT "real_estate_location_id_locations_id_fk" FOREIGN KEY ("location_id") REFERENCES "public"."locations"("id") ON DELETE no action ON UPDATE no action;

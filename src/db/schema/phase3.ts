@@ -105,6 +105,12 @@ export const realEstate = pgTable("real_estate", {
   acquisitionValue: numeric("acquisition_value", { precision: 15, scale: 2 }),
   venalValue: numeric("venal_value", { precision: 15, scale: 2 }),
   iptuRegistration: varchar("iptu_registration", { length: 80 }),
+  /**
+   * Local na hierarquia da organização. Sem isto o imóvel não podia ser
+   * recortado por filial — só por categoria —, e um grupo da filial A
+   * enxergaria os imóveis de todas.
+   */
+  locationId: bigint("location_id", { mode: "number" }).references(() => locations.id),
   occupancy: varchar("occupancy", { length: 64 }).notNull().default("own"),
   responsibleId: bigint("responsible_id", { mode: "number" }),
   categoryId: bigint("category_id", { mode: "number" }).references(() => categories.id),

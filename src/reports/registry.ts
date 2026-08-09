@@ -5,12 +5,14 @@ import {
   assets, statusLabels, locations, departments, users, consumables, licenses, licenseSeats,
   maintenances, auditLog, people,
 } from "@/db/schema";
+import { escopoDe_, condicaoManutencao, type Escopo } from "@/modules/escopo";
 
 export type Column = { key: string; label: string };
 export type ReportResult = { columns: Column[]; rows: Record<string, unknown>[] };
 export type ReportDef = {
   key: string; label: string; description: string;
-  run: (org: number) => Promise<ReportResult>;
+  /** `escopo` recorta o relatório à área do grupo de quem pede. */
+  run: (org: number, escopo?: Escopo) => Promise<ReportResult>;
 };
 
 const fmt = (d: unknown) => (d ? new Date(d as string).toLocaleString("pt-BR") : "");
@@ -18,7 +20,7 @@ const fmt = (d: unknown) => (d ? new Date(d as string).toLocaleString("pt-BR") :
 export const REPORTS: Record<string, ReportDef> = {
   "inventario-geral": {
     key: "inventario-geral", label: "Inventário geral", description: "Todos os ativos com status e localização.",
-    run: async (org) => {
+    run: async (org, escopo) => {
       const rows = await db.select({
         Etiqueta: assets.assetTag, Nome: assets.name, Serie: assets.serial,
         Status: statusLabels.name, Local: locations.name, Departamento: departments.name,
@@ -26,7 +28,7 @@ export const REPORTS: Record<string, ReportDef> = {
         .leftJoin(statusLabels, eq(statusLabels.id, assets.statusId))
         .leftJoin(locations, eq(locations.id, assets.locationId))
         .leftJoin(departments, eq(departments.id, assets.departmentId))
-        .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt)));
+        .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), escopo ? escopoDe_.assets(escopo) : undefined));
       return { columns: [
         { key: "Etiqueta", label: "Etiqueta" }, { key: "Nome", label: "Nome" }, { key: "Serie", label: "Série" },
         { key: "Status", label: "Status" }, { key: "Local", label: "Local" }, { key: "Departamento", label: "Departamento" },
@@ -35,12 +37,12 @@ export const REPORTS: Record<string, ReportDef> = {
   },
   "ativos-por-pessoa": {
     key: "ativos-por-pessoa", label: "Ativos por pessoa", description: "O que cada colaborador tem sob guarda.",
-    run: async (org) => {
+    run: async (org, escopo) => {
       const rows = await db.select({
         Responsavel: users.name, Etiqueta: assets.assetTag, Ativo: assets.name, Desde: assets.lastCheckout,
       }).from(assets)
         .innerJoin(users, and(eq(assets.assignedToType, "user"), eq(users.id, assets.assignedToId)))
-        .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt)));
+        .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), escopo ? escopoDe_.assets(escopo) : undefined));
       return { columns: [
         { key: "Responsavel", label: "Responsável" }, { key: "Etiqueta", label: "Etiqueta" },
         { key: "Ativo", label: "Ativo" }, { key: "Desde", label: "Desde" },
@@ -49,12 +51,12 @@ export const REPORTS: Record<string, ReportDef> = {
   },
   "emprestimos": {
     key: "emprestimos", label: "Empréstimos por pessoa", description: "Bens sob responsabilidade de pessoas (porte/empréstimo).",
-    run: async (org) => {
+    run: async (org, escopo) => {
       const rows = await db.select({
         Pessoa: people.name, Etiqueta: assets.assetTag, Bem: assets.name, Desde: assets.lastCheckout, Devolucao: assets.expectedCheckin,
       }).from(assets)
         .innerJoin(people, and(eq(assets.assignedToType, "person"), eq(people.id, assets.assignedToId)))
-        .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt)));
+        .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), escopo ? escopoDe_.assets(escopo) : undefined));
       return { columns: [
         { key: "Pessoa", label: "Pessoa" }, { key: "Etiqueta", label: "Etiqueta" }, { key: "Bem", label: "Bem" },
         { key: "Desde", label: "Desde" }, { key: "Devolucao", label: "Devolução prevista" },
@@ -63,11 +65,11 @@ export const REPORTS: Record<string, ReportDef> = {
   },
   "estoque-baixo": {
     key: "estoque-baixo", label: "Almoxarifado — estoque baixo", description: "Consumíveis no mínimo ou abaixo.",
-    run: async (org) => {
+    run: async (org, escopo) => {
       const rows = await db.select({
         Item: consumables.name, Saldo: consumables.qty, Minimo: consumables.minQty, Unidade: consumables.unit,
       }).from(consumables)
-        .where(and(eq(consumables.organizationId, org), isNull(consumables.deletedAt), sql`${consumables.qty} <= ${consumables.minQty}`));
+        .where(and(eq(consumables.organizationId, org), isNull(consumables.deletedAt), escopo ? escopoDe_.consumables(escopo) : undefined, sql`${consumables.qty} <= ${consumables.minQty}`));
       return { columns: [
         { key: "Item", label: "Item" }, { key: "Saldo", label: "Saldo" }, { key: "Minimo", label: "Mínimo" }, { key: "Unidade", label: "Unidade" },
       ], rows };
@@ -75,7 +77,7 @@ export const REPORTS: Record<string, ReportDef> = {
   },
   "licencas": {
     key: "licencas", label: "Licenças — conformidade", description: "Assentos usados/total e vencimento.",
-    run: async (org) => {
+    run: async (org, escopo) => {
       const rows = await db.select({
         Licenca: licenses.name, Total: licenses.seats,
         Usados: sql<number>`count(${licenseSeats.assignedToId})`, Vencimento: licenses.expirationDate,
@@ -91,13 +93,13 @@ export const REPORTS: Record<string, ReportDef> = {
   },
   "manutencoes": {
     key: "manutencoes", label: "Manutenções", description: "Ordens de manutenção e custos.",
-    run: async (org) => {
+    run: async (org, escopo) => {
       const rows = await db.select({
         Titulo: maintenances.title, Ativo: assets.name, Tipo: maintenances.maintenanceType,
         Situacao: maintenances.status, Custo: maintenances.cost,
       }).from(maintenances)
         .leftJoin(assets, eq(assets.id, maintenances.itemId))
-        .where(and(eq(maintenances.organizationId, org), isNull(maintenances.deletedAt)));
+        .where(and(eq(maintenances.organizationId, org), isNull(maintenances.deletedAt), escopo ? condicaoManutencao(escopo) : undefined));
       return { columns: [
         { key: "Titulo", label: "Título" }, { key: "Ativo", label: "Ativo" }, { key: "Tipo", label: "Tipo" },
         { key: "Situacao", label: "Situação" }, { key: "Custo", label: "Custo (R$)" },
@@ -106,7 +108,7 @@ export const REPORTS: Record<string, ReportDef> = {
   },
   "auditoria": {
     key: "auditoria", label: "Auditoria", description: "Últimos 500 eventos da trilha.",
-    run: async (org) => {
+    run: async (org, escopo) => {
       const rows = await db.select({
         Quando: auditLog.occurredAt, Acao: auditLog.action, Tabela: auditLog.tableName,
         Registro: auditLog.recordId, Ator: users.name, IP: auditLog.actorIp,

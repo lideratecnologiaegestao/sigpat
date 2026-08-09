@@ -2,7 +2,8 @@ import Link from "next/link";
 import { and, eq, isNull, asc, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { inventorySessions, inventoryCounts, locations } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { condicaoDeEscopo } from "@/modules/escopo";
 import { Badge, Button, Card } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
@@ -19,9 +20,12 @@ const STATUS: Record<string, { label: string; color: string }> = {
 
 export default async function InventarioPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const { page: pageParam } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const page = pageFrom(pageParam);
-  const escopo = and(eq(inventorySessions.organizationId, s.orgId), isNull(inventorySessions.deletedAt));
+  // a sessão pertence ao local que ela varre; sem local definido, ela é geral
+  // e só quem enxerga tudo a alcança
+  const escopo = and(eq(inventorySessions.organizationId, s.orgId), isNull(inventorySessions.deletedAt),
+    condicaoDeEscopo(abrangencia, { locationId: inventorySessions.scopeLocationId }));
 
   const [sessions, locs, [{ total: totalSessoes }]] = await Promise.all([
     db.select({

@@ -6,6 +6,7 @@ import {
   people, users, departments,
 } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
+import { condicaoReserva, type Escopo } from "./escopo";
 
 export type TipoReservavel = "asset" | "kit" | "location" | "accessory";
 
@@ -200,7 +201,7 @@ export type ReservaResolvida = Awaited<ReturnType<typeof listarAgenda>>[number];
  */
 export async function listarAgenda(
   orgId: number,
-  filtro: { de: Date; ate: Date; itemType?: TipoReservavel | null; status?: string | null },
+  filtro: { de: Date; ate: Date; itemType?: TipoReservavel | null; status?: string | null; escopo?: Escopo },
 ) {
   const cond = [
     eq(reservas.organizationId, orgId),
@@ -208,6 +209,11 @@ export async function listarAgenda(
     lt(reservas.inicio, filtro.ate),
     gt(reservas.fim, filtro.de),
   ];
+  // a reserva segue o item reservado: quem não vê o bem não vê a reserva dele
+  if (filtro.escopo) {
+    const rec = condicaoReserva(filtro.escopo);
+    if (rec) cond.push(rec);
+  }
   if (filtro.itemType) cond.push(eq(reservas.itemType, filtro.itemType));
   if (filtro.status) cond.push(eq(reservas.status, filtro.status as never));
 
@@ -252,18 +258,19 @@ export async function listarAgenda(
 }
 
 /** Contadores do painel da agenda. */
-export async function resumoAgenda(orgId: number) {
+export async function resumoAgenda(orgId: number, escopo?: Escopo) {
+  const rec = escopo ? condicaoReserva(escopo) : undefined;
   const [[pend], [hoje], [emUso]] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int` }).from(reservas).where(and(
-      eq(reservas.organizationId, orgId), isNull(reservas.deletedAt),
+      eq(reservas.organizationId, orgId), isNull(reservas.deletedAt), rec,
       or(eq(reservas.status, "solicitada"), eq(reservas.status, "fila"))!)),
     db.select({ n: sql<number>`count(*)::int` }).from(reservas).where(and(
-      eq(reservas.organizationId, orgId), isNull(reservas.deletedAt),
+      eq(reservas.organizationId, orgId), isNull(reservas.deletedAt), rec,
       eq(reservas.status, "confirmada"),
       // comparação feita no banco: passar um Date para o SQL cru quebra a serialização
       sql`${reservas.inicio}::date = current_date`)),
     db.select({ n: sql<number>`count(*)::int` }).from(reservas).where(and(
-      eq(reservas.organizationId, orgId), isNull(reservas.deletedAt),
+      eq(reservas.organizationId, orgId), isNull(reservas.deletedAt), rec,
       eq(reservas.status, "em_uso"))),
   ]);
   return { pendentes: Number(pend.n), hoje: Number(hoje.n), emUso: Number(emUso.n) };

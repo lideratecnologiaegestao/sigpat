@@ -6,6 +6,7 @@ import {
   categories, locations, people, users, departments,
 } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
+import { escopoDe_, type Escopo } from "./escopo";
 
 export type TipoItem = "asset" | "accessory" | "consumable" | "component" | "location" | "avulso";
 
@@ -446,7 +447,7 @@ export async function kitPorCodigo(orgId: number, codigo: string) {
 }
 
 /** Lista de kits com a contagem de itens e a situação de empréstimo. */
-export async function listarKits(orgId: number) {
+export async function listarKits(orgId: number, escopo?: Escopo) {
   return db.select({
     id: kits.id, codigo: kits.codigo, name: kits.name, loanable: kits.loanable,
     categoria: categories.name, local: locations.name,
@@ -465,6 +466,7 @@ export async function listarKits(orgId: number) {
     .from(kits)
     .leftJoin(categories, eq(categories.id, kits.categoryId))
     .leftJoin(locations, eq(locations.id, kits.locationId))
-    .where(and(eq(kits.organizationId, orgId), isNull(kits.deletedAt)))
+    .where(and(eq(kits.organizationId, orgId), isNull(kits.deletedAt),
+      escopo ? escopoDe_.kits(escopo) : undefined))
     .orderBy(asc(kits.name));
 }

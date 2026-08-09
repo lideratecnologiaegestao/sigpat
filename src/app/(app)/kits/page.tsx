@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { listarKits } from "@/modules/kits";
 import { arvoreDeCategorias } from "@/modules/catalogo";
 import { consumableFormOptions } from "@/modules/lookups";
@@ -13,9 +13,9 @@ export const dynamic = "force-dynamic";
 
 export default async function KitsPage({ searchParams }: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const { ok, erro } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const [lista, categorias, opcoes] = await Promise.all([
-    listarKits(s.orgId),
+    listarKits(s.orgId, abrangencia),
     arvoreDeCategorias(s.orgId, "asset"),
     consumableFormOptions(s.orgId),
   ]);

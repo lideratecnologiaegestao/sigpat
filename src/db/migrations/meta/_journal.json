@@ -197,6 +197,13 @@
       "when": 1786233325567,
       "tag": "0027_escopo-por-grupo",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1786237803848,
+      "tag": "0028_imovel-local",
+      "breakpoints": true
     }
   ]
 }

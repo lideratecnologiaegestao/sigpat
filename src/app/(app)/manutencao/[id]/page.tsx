@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { maintenances, assets, suppliers } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { alcancaManutencao } from "@/modules/escopo";
 import { getOrgSettings } from "@/modules/org-settings";
 import { Badge, Button, Card } from "@/components/ui";
 import { formatDateTime } from "@/lib/utils";
@@ -20,7 +21,7 @@ const NEXT: { status: "scheduled" | "in_progress" | "done" | "canceled"; label: 
 
 export default async function ManutencaoFichaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const [m] = await db
     .select({
       id: maintenances.id, title: maintenances.title, type: maintenances.maintenanceType, status: maintenances.status,
@@ -33,6 +34,8 @@ export default async function ManutencaoFichaPage({ params }: { params: Promise<
     .leftJoin(suppliers, eq(suppliers.id, maintenances.supplierId))
     .where(and(eq(maintenances.id, Number(id)), eq(maintenances.organizationId, s.orgId)));
   if (!m) notFound();
+  // a ordem herda a área do bem ou veículo que conserta
+  if (!(await alcancaManutencao(s.orgId, abrangencia, m.id))) notFound();
   const settings = await getOrgSettings(s.orgId);
 
   const st = MAINT_STATUS[m.status];

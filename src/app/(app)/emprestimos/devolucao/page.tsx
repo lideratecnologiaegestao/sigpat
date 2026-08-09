@@ -2,7 +2,7 @@ import Link from "next/link";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, locations } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { bensEmprestados, nomeDoResponsavel, termoEmAberto } from "@/modules/loans";
 import { consumableFormOptions } from "@/modules/lookups";
 import { Alert, Badge, Button, Card } from "@/components/ui";
@@ -26,7 +26,7 @@ type Params = { bem?: string; erro?: string; ok?: string };
 
 export default async function DevolucaoPage({ searchParams }: { searchParams: Promise<Params> }) {
   const sp = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const bemId = sp.bem ? Number(sp.bem) : null;
 
   if (bemId) {
@@ -112,7 +112,7 @@ export default async function DevolucaoPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const emprestados = await bensEmprestados(s.orgId);
+  const emprestados = await bensEmprestados(s.orgId, { escopo: abrangencia });
 
   return (
     <div className="flex flex-col gap-4">

@@ -25,6 +25,7 @@ function parse(formData: FormData): RealEstateInput {
     iptuRegistration: String(formData.get("iptuRegistration") ?? "").trim() || null,
     occupancy: String(formData.get("occupancy") ?? "own"),
     notes: String(formData.get("notes") ?? "").trim() || null,
+    locationId: num(formData.get("locationId")),
     categoryId: num(formData.get("categoryId")),
     subcategoryId: num(formData.get("subcategoryId")),
   };

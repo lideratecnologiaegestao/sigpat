@@ -10,18 +10,21 @@ export type RealEstateFormData = {
   geoLat?: string | null; geoLng?: string | null; areaTotal?: string | number | null; areaBuilt?: string | number | null;
   acquisitionValue?: string | number | null; venalValue?: string | number | null; iptuRegistration?: string | null;
   occupancy?: string | null;   categoryId?: number | null; subcategoryId?: number | null;
+  locationId?: number | null;
 notes?: string | null;
 };
 
 
 export function RealEstateForm({
-  action, item, submitLabel, showValues = true, categorias = [], tipos = {}, rotulos = {},
+  action, item, submitLabel, showValues = true, categorias = [], tipos = {}, rotulos = {}, locais = [],
 }: {
   action: (fd: FormData) => void; item?: RealEstateFormData; submitLabel: string;
   showValues?: boolean; categorias?: CategoriaOpt[];
   /** Listas do cadastro de tipos, por domínio. */
   tipos?: Record<string, Tipo[]>;
   rotulos?: Record<string, Record<string, string>>;
+  /** Locais da organização — define a filial a que o imóvel pertence. */
+  locais?: { id: number; name: string }[];
 }) {
   const d = (v: unknown) => (v != null ? String(v) : "");
   return (
@@ -35,6 +38,13 @@ export function RealEstateForm({
         <CategoryPicker categorias={categorias} categoryId={item?.categoryId} subcategoryId={item?.subcategoryId} />
         <Field label="Matrícula" htmlFor="registrationNumber"><Input id="registrationNumber" name="registrationNumber" defaultValue={item?.registrationNumber ?? ""} /></Field>
         <Field label="Inscrição IPTU" htmlFor="iptuRegistration"><Input id="iptuRegistration" name="iptuRegistration" defaultValue={item?.iptuRegistration ?? ""} /></Field>
+        <Field label="Filial / local" htmlFor="locationId"
+          hint="Define a que unidade o imóvel pertence, para o controle de acesso por grupo.">
+          <Select id="locationId" name="locationId" defaultValue={d(item?.locationId)}>
+            <option value="">—</option>
+            {locais.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </Select>
+        </Field>
         <TipoSelect name="occupancy" label="Ocupação" opcoes={tipos.occupancy_type ?? []}
           valor={item?.occupancy} rotulos={rotulos.occupancy_type} semRotulo />
 

@@ -1,25 +1,31 @@
 import { sql, and, isNull, isNotNull, eq, desc } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, statusLabels, auditLog, users } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { escopoDe_ } from "@/modules/escopo";
 import { StatCard, Card } from "@/components/ui";
 import { formatDateTime } from "@/lib/utils";
 
 export default async function DashboardPage() {
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const org = s.orgId;
+  // os contadores seguem a abrangência: número que inclui filial alheia
+  // não ajuda ninguém e ainda revela o que existe do outro lado
+  const rec = escopoDe_.assets(abrangencia);
 
   const [[total], [emUso], [manut], recent] = await Promise.all([
-    db.select({ n: sql<number>`count(*)` }).from(assets).where(and(eq(assets.organizationId, org), isNull(assets.deletedAt))),
-    db.select({ n: sql<number>`count(*)` }).from(assets).where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), isNotNull(assets.assignedToId))),
+    db.select({ n: sql<number>`count(*)` }).from(assets).where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), rec)),
+    db.select({ n: sql<number>`count(*)` }).from(assets).where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), isNotNull(assets.assignedToId), rec)),
     db.select({ n: sql<number>`count(*)` })
       .from(assets).innerJoin(statusLabels, eq(statusLabels.id, assets.statusId))
-      .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), eq(statusLabels.type, "pending"))),
+      .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), eq(statusLabels.type, "pending"), rec)),
     db.select({
       id: auditLog.id, action: auditLog.action, table: auditLog.tableName,
       recordId: auditLog.recordId, at: auditLog.occurredAt, actor: users.name,
     }).from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId))
-      .where(eq(auditLog.organizationId, org)).orderBy(desc(auditLog.occurredAt)).limit(8),
+      .where(eq(auditLog.organizationId, org)).orderBy(desc(auditLog.occurredAt))
+      // a trilha aponta registros de qualquer área; quem tem recorte não a vê
+      .limit(abrangencia.irrestrito ? 8 : 0),
   ]);
 
   const disponiveis = Number(total.n) - Number(emUso.n);

@@ -8,6 +8,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
   const { key } = await params;
   const def = getReport(key);
   if (!def) return NextResponse.json({ error: "relatório não encontrado" }, { status: 404 });
+  // Token de integração não pertence a nenhum grupo, então não tem recorte:
+  // o relatório sai com a organização inteira. Quem emite o token decide
+  // esse alcance ao emiti-lo.
   const { columns, rows } = await def.run(auth.orgId);
   return NextResponse.json({ report: def.label, columns, rows, count: rows.length });
 }

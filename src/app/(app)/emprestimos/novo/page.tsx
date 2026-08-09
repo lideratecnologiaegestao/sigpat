@@ -3,7 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, categories, manufacturers, locations } from "@/db/schema";
 import { alias } from "drizzle-orm/pg-core";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { arvoreDeCategorias } from "@/modules/catalogo";
 import { bensDisponiveis } from "@/modules/loans";
 import { checkoutTargets } from "@/modules/lookups";
@@ -24,7 +24,7 @@ type Params = { bem?: string; busca?: string; cat?: string; sub?: string; erro?:
 
 export default async function NovoEmprestimoPage({ searchParams }: { searchParams: Promise<Params> }) {
   const sp = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const bemId = sp.bem ? Number(sp.bem) : null;
 
   // Bem já escolhido: mostra o formulário do empréstimo.
@@ -132,6 +132,7 @@ export default async function NovoEmprestimoPage({ searchParams }: { searchParam
   const [categorias, lista] = await Promise.all([
     arvoreDeCategorias(s.orgId, "asset"),
     bensDisponiveis(s.orgId, {
+      escopo: abrangencia,
       busca: sp.busca ?? null,
       categoryId: sp.cat ? Number(sp.cat) : null,
       subcategoryId: sp.sub ? Number(sp.sub) : null,

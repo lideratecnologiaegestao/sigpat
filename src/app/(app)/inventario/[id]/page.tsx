@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, eq, asc } from "drizzle-orm";
 import { db } from "@/db";
 import { inventorySessions, inventoryCounts, assets, locations } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { alcanca } from "@/modules/escopo";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Input, Select } from "@/components/form";
 import { formatDateTime } from "@/lib/utils";
@@ -22,17 +23,19 @@ const CONDITION: Record<string, { label: string; color: string }> = {
 export default async function SessaoInventarioPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const { id } = await params;
   const { ok, erro } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const sessionId = Number(id);
 
   const [sess] = await db.select({
     id: inventorySessions.id, name: inventorySessions.name, status: inventorySessions.status,
     startedAt: inventorySessions.startedAt, closedAt: inventorySessions.closedAt, scopeName: locations.name,
+    scopeLocationId: inventorySessions.scopeLocationId,   // usado só para conferir a abrangência
   })
     .from(inventorySessions)
     .leftJoin(locations, eq(locations.id, inventorySessions.scopeLocationId))
     .where(and(eq(inventorySessions.id, sessionId), eq(inventorySessions.organizationId, s.orgId)));
   if (!sess) notFound();
+  if (!alcanca(abrangencia, { locationId: sess.scopeLocationId })) notFound();
 
   const counts = await db.select({
     id: inventoryCounts.id, status: inventoryCounts.status, itemId: inventoryCounts.itemId,

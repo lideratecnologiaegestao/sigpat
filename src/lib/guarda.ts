@@ -54,7 +54,7 @@ async function recorteDoRegistro(tipo: Tabela, id: number, orgId: number) {
       return r ?? null;
     }
     case "real_estate": {
-      const [r] = await db.select({ categoryId: realEstate.categoryId })
+      const [r] = await db.select({ locationId: realEstate.locationId, categoryId: realEstate.categoryId })
         .from(realEstate).where(and(eq(realEstate.id, id), eq(realEstate.organizationId, orgId)));
       return r ?? null;
     }

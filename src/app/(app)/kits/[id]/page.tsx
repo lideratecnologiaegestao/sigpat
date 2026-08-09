@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, eq, isNull, asc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { kits, assets, accessories, consumables, components } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { alcanca } from "@/modules/escopo";
 import { disponibilidadeDoKit, TIPOS_ITEM, UNIDADES } from "@/modules/kits";
 import { checkoutTargets, consumableFormOptions } from "@/modules/lookups";
 import { Alert, Badge, Button, Card } from "@/components/ui";
@@ -34,12 +35,13 @@ export default async function KitFichaPage({
 }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const { id } = await params;
   const { ok, erro } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const kitId = Number(id);
 
   const [kit] = await db.select().from(kits)
     .where(and(eq(kits.id, kitId), eq(kits.organizationId, s.orgId), isNull(kits.deletedAt)));
   if (!kit) notFound();
+  if (!alcanca(abrangencia, { locationId: kit.locationId, categoryId: kit.categoryId })) notFound();
 
   const [sit, alvos, opcoes, bens, acess, cons, comps] = await Promise.all([
     disponibilidadeDoKit(s.orgId, kitId),

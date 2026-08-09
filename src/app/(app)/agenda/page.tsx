@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { listarAgenda, resumoAgenda, STATUS_ROTULO, TIPOS_RESERVAVEIS, type TipoReservavel } from "@/modules/reservas";
 import { Alert, Badge, Button, Card, StatCard } from "@/components/ui";
 import { CalendarDays, Plus, ChevronLeft, ChevronRight, CalendarClock } from "lucide-react";
@@ -23,7 +23,7 @@ type Params = { semana?: string; tipo?: string; status?: string; ok?: string; er
 
 export default async function AgendaPage({ searchParams }: { searchParams: Promise<Params> }) {
   const sp = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
 
   const base = sp.semana ? new Date(`${sp.semana}T00:00:00`) : new Date();
   const de = inicioDaSemana(base);
@@ -35,8 +35,9 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const filtroTipo = (sp.tipo && TIPOS_RESERVAVEIS.some((t) => t.valor === sp.tipo) ? sp.tipo : null) as TipoReservavel | null;
 
   const [linhas, resumo] = await Promise.all([
-    listarAgenda(s.orgId, { de, ate, itemType: filtroTipo, status: sp.status ?? null }),
-    resumoAgenda(s.orgId),
+    listarAgenda(s.orgId, {
+      escopo: abrangencia, de, ate, itemType: filtroTipo, status: sp.status ?? null }),
+    resumoAgenda(s.orgId, abrangencia),
   ]);
 
   // uma coluna por dia da semana

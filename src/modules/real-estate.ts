@@ -9,10 +9,12 @@ export type RealEstateInput = {
   areaTotal?: number | null; areaBuilt?: number | null;
   acquisitionValue?: number | null; venalValue?: number | null; iptuRegistration?: string | null;
   occupancy?: string | null;   categoryId?: number | null; subcategoryId?: number | null;
+  locationId?: number | null;
 notes?: string | null;
 };
 
 const clean = (d: RealEstateInput) => ({
+  locationId: d.locationId ?? null,
   name: d.name, kind: (d.kind || "building") as RealEstateInput["kind"],
   registrationNumber: d.registrationNumber || null, address: d.address || null,
   geoLat: d.geoLat || null, geoLng: d.geoLng || null,

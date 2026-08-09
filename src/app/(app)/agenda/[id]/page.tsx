@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, eq, isNull, asc } from "drizzle-orm";
 import { db } from "@/db";
 import { reservas } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { alcancaReserva } from "@/modules/escopo";
 import { listarAgenda, conflitos, STATUS_ROTULO, type TipoReservavel } from "@/modules/reservas";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Select, Textarea } from "@/components/form";
@@ -23,12 +24,14 @@ export default async function ReservaPage({
 }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const { id } = await params;
   const { ok, erro } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const reservaId = Number(id);
 
   const [base] = await db.select().from(reservas)
     .where(and(eq(reservas.id, reservaId), eq(reservas.organizationId, s.orgId), isNull(reservas.deletedAt)));
   if (!base) notFound();
+  // a reserva segue o item reservado
+  if (!(await alcancaReserva(s.orgId, abrangencia, base.id))) notFound();
 
   // reaproveita o resolvedor de nomes da agenda, restrito a esta reserva
   const [r] = await listarAgenda(s.orgId, {

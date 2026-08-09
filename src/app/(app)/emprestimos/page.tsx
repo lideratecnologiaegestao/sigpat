@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { arvoreDeCategorias } from "@/modules/catalogo";
 import {
   bensDisponiveis, bensEmprestados, emprestimosEncerrados, resumoEmprestimos, nomeDoResponsavel,
@@ -18,7 +18,7 @@ type Params = { vista?: string; busca?: string; cat?: string; sub?: string; ok?:
 
 export default async function EmprestimosPage({ searchParams }: { searchParams: Promise<Params> }) {
   const sp = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const vista = sp.vista === "emprestados" || sp.vista === "encerrados" ? sp.vista : "disponiveis";
   const filtro = {
     busca: sp.busca ?? null,
@@ -26,10 +26,10 @@ export default async function EmprestimosPage({ searchParams }: { searchParams: 
     subcategoryId: sp.sub ? Number(sp.sub) : null,
   };
 
-  const [resumo, categorias] = await Promise.all([resumoEmprestimos(s.orgId), arvoreDeCategorias(s.orgId, "asset")]);
-  const disponiveis = vista === "disponiveis" ? await bensDisponiveis(s.orgId, filtro) : [];
-  const emprestados = vista === "emprestados" ? await bensEmprestados(s.orgId, filtro) : [];
-  const encerrados = vista === "encerrados" ? await emprestimosEncerrados(s.orgId) : [];
+  const [resumo, categorias] = await Promise.all([resumoEmprestimos(s.orgId, abrangencia), arvoreDeCategorias(s.orgId, "asset")]);
+  const disponiveis = vista === "disponiveis" ? await bensDisponiveis(s.orgId, { ...filtro, escopo: abrangencia }) : [];
+  const emprestados = vista === "emprestados" ? await bensEmprestados(s.orgId, { ...filtro, escopo: abrangencia }) : [];
+  const encerrados = vista === "encerrados" ? await emprestimosEncerrados(s.orgId, abrangencia) : [];
 
   const aba = (chave: string, rotulo: string, n?: number) => {
     const qs = new URLSearchParams();

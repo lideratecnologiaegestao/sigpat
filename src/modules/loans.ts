@@ -6,6 +6,7 @@ import {
   assets, categories, manufacturers, statusLabels, locations,
   people, users, departments, checkoutAcceptances, movements,
 } from "@/db/schema";
+import { escopoDe_, type Escopo } from "./escopo";
 
 const cat = alias(categories, "loan_cat");
 const sub = alias(categories, "loan_sub");
@@ -14,10 +15,16 @@ export type FiltroEmprestimo = {
   busca?: string | null;
   categoryId?: number | null;
   subcategoryId?: number | null;
+  /** Abrangência do grupo: sem ela a tela ofereceria bens de outra filial. */
+  escopo?: Escopo;
 };
 
 function filtros(f: FiltroEmprestimo): SQL[] {
   const cond: SQL[] = [];
+  if (f.escopo) {
+    const rec = escopoDe_.assets(f.escopo);
+    if (rec) cond.push(rec);
+  }
   if (f.busca) {
     const t = `%${f.busca.trim()}%`;
     cond.push(or(ilike(assets.assetTag, t), ilike(assets.name, t), ilike(assets.serial, t))!);
@@ -115,7 +122,7 @@ export function nomeDoResponsavel(r: {
 }
 
 /** Histórico de empréstimos já encerrados, para a aba "todos". */
-export async function emprestimosEncerrados(orgId: number, limite = 200) {
+export async function emprestimosEncerrados(orgId: number, escopo?: Escopo, limite = 200) {
   return db.select({
     acceptanceId: checkoutAcceptances.id,
     assetId: assets.id, tag: assets.assetTag, name: assets.name,
@@ -133,6 +140,8 @@ export async function emprestimosEncerrados(orgId: number, limite = 200) {
       eq(checkoutAcceptances.itemType, "asset"),
       isNotNull(checkoutAcceptances.returnedAt),
       isNull(checkoutAcceptances.deletedAt),
+      // o histórico segue o bem: quem não vê o bem não vê o empréstimo dele
+      escopo ? escopoDe_.assets(escopo) : undefined,
     ))
     .orderBy(desc(checkoutAcceptances.returnedAt))
     .limit(limite);
@@ -153,17 +162,19 @@ export async function termoEmAberto(orgId: number, assetId: number) {
   return row?.id ?? null;
 }
 
-/** Contadores do painel de empréstimos. */
-export async function resumoEmprestimos(orgId: number) {
+/** Contadores do painel de empréstimos, dentro da abrangência de quem olha. */
+export async function resumoEmprestimos(orgId: number, escopo?: Escopo) {
+  // sem o recorte, o número contaria bens de filiais que a pessoa nem vê
+  const rec = escopo ? escopoDe_.assets(escopo) : undefined;
   const [[disp], [empr], [atraso]] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int` }).from(assets).where(and(
       eq(assets.organizationId, orgId), isNull(assets.deletedAt),
-      eq(assets.loanable, true), isNull(assets.assignedToId))),
+      eq(assets.loanable, true), isNull(assets.assignedToId), rec)),
     db.select({ n: sql<number>`count(*)::int` }).from(assets).where(and(
-      eq(assets.organizationId, orgId), isNull(assets.deletedAt), isNotNull(assets.assignedToId))),
+      eq(assets.organizationId, orgId), isNull(assets.deletedAt), isNotNull(assets.assignedToId), rec)),
     db.select({ n: sql<number>`count(*)::int` }).from(assets).where(and(
       eq(assets.organizationId, orgId), isNull(assets.deletedAt), isNotNull(assets.assignedToId),
-      sql`${assets.expectedCheckin} < now()`)),
+      sql`${assets.expectedCheckin} < now()`, rec)),
   ]);
   return { disponiveis: Number(disp.n), emprestados: Number(empr.n), atrasados: Number(atraso.n) };
 }

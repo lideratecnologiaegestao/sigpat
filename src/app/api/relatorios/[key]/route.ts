@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import * as XLSX from "xlsx";
 import { getSession } from "@/lib/session";
+import { escopoDe } from "@/modules/escopo";
 import { getReport } from "@/reports/registry";
 
 function csvCell(v: unknown): string {
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
   const def = getReport(key);
   if (!def) return new NextResponse("Relatório não encontrado", { status: 404 });
 
-  const { columns, rows } = await def.run(session.orgId);
+  const { columns, rows } = await def.run(session.orgId, await escopoDe(session));
   const format = req.nextUrl.searchParams.get("format") ?? "csv";
 
   if (format === "xlsx") {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { getReport } from "@/reports/registry";
 import { Button, Card } from "@/components/ui";
 import { PrintButton } from "@/components/print-button";
@@ -10,8 +10,8 @@ export default async function RelatorioPage({ params }: { params: Promise<{ key:
   const { key } = await params;
   const def = getReport(key);
   if (!def) notFound();
-  const s = await requireUser();
-  const { columns, rows } = await def.run(s.orgId);
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
+  const { columns, rows } = await def.run(s.orgId, abrangencia);
 
   return (
     <div className="flex flex-col gap-4">

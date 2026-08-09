@@ -3,7 +3,8 @@ import { and, eq, isNull, or, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   roleScopes, roles, userRoles, locations, departments, categories,
-  assets, vehicles, kits, accessories, consumables, components, realEstate, people,
+  assets, vehicles, kits, accessories, consumables, components, realEstate, people, maintenances,
+  reservas,
 } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
 import type { SessionPayload } from "@/lib/session";
@@ -233,7 +234,7 @@ export const escopoDe_ = {
     locationId: components.locationId, categoryId: components.categoryId,
   }),
   realEstate: (e: Escopo) => condicaoDeEscopo(e, {
-    categoryId: realEstate.categoryId,
+    locationId: realEstate.locationId, categoryId: realEstate.categoryId,
   }),
   people: (e: Escopo) => condicaoDeEscopo(e, {
     departmentId: people.departmentId,
@@ -398,4 +399,116 @@ export async function removerRecorte(ctx: AuditContext, id: number) {
       .set({ deletedAt: new Date(), deletedBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null })
       .where(and(eq(roleScopes.id, id), eq(roleScopes.organizationId, ctx.orgId!)));
   });
+}
+
+/**
+ * Recorte da ordem de manutenção.
+ *
+ * A ordem não tem local nem departamento próprios — ela aponta para o item que
+ * está sendo consertado (`itemType` + `itemId`). Por isso a condição se resolve
+ * por subconsulta: a ordem é visível quando o bem ou o veículo dela é.
+ */
+export function condicaoManutencao(escopo: Escopo): SQL | undefined {
+  if (escopo.irrestrito) return undefined;
+  if (!escopo.recortes.length) return sql`false`;
+
+  const doBem = condicaoDeEscopo(escopo, {
+    locationId: assets.locationId, departmentId: assets.departmentId,
+    companyId: assets.companyId, categoryId: assets.categoryId,
+  });
+  const doVeiculo = condicaoDeEscopo(escopo, {
+    locationId: vehicles.locationId, categoryId: vehicles.categoryId,
+  });
+
+  const alternativas: SQL[] = [
+    sql`(${maintenances.itemType} = 'asset' and exists (
+      select 1 from ${assets}
+       where ${assets.id} = ${maintenances.itemId}
+         and ${assets.deletedAt} is null
+         ${doBem ? sql`and ${doBem}` : sql``}
+    ))`,
+    sql`(${maintenances.itemType} = 'vehicle' and exists (
+      select 1 from ${vehicles}
+       where ${vehicles.id} = ${maintenances.itemId}
+         and ${vehicles.deletedAt} is null
+         ${doVeiculo ? sql`and ${doVeiculo}` : sql``}
+    ))`,
+  ];
+  return or(...alternativas) as SQL;
+}
+
+/**
+ * Recorte da reserva.
+ *
+ * Como a manutenção, a reserva aponta para o item (`itemType` + `itemId`) e não
+ * tem local próprio. A sala reservada é ela mesma um local, então nesse caso o
+ * recorte incide direto sobre `locations`.
+ */
+export function condicaoReserva(escopo: Escopo): SQL | undefined {
+  if (escopo.irrestrito) return undefined;
+  if (!escopo.recortes.length) return sql`false`;
+
+  const existe = (
+    tipo: string,
+    tabela: typeof assets | typeof kits | typeof accessories,
+    cond: SQL | undefined,
+  ) => sql`(${reservas.itemType} = ${tipo} and exists (
+    select 1 from ${tabela}
+     where ${tabela.id} = ${reservas.itemId}
+       and ${tabela.deletedAt} is null
+       ${cond ? sql`and ${cond}` : sql``}
+  ))`;
+
+  const alternativas: SQL[] = [
+    existe("asset", assets, condicaoDeEscopo(escopo, {
+      locationId: assets.locationId, departmentId: assets.departmentId,
+      companyId: assets.companyId, categoryId: assets.categoryId,
+    })),
+    existe("kit", kits, condicaoDeEscopo(escopo, {
+      locationId: kits.locationId, categoryId: kits.categoryId,
+    })),
+    existe("accessory", accessories, condicaoDeEscopo(escopo, {
+      locationId: accessories.locationId, categoryId: accessories.categoryId,
+    })),
+    // reservar uma sala: o próprio item é o local
+    sql`(${reservas.itemType} = 'location' and exists (
+      select 1 from ${locations}
+       where ${locations.id} = ${reservas.itemId}
+         and ${locations.deletedAt} is null
+         ${(() => {
+           const c = condicaoDeEscopo(escopo, { locationId: locations.id });
+           return c ? sql`and ${c}` : sql``;
+         })()}
+    ))`,
+  ];
+  return or(...alternativas) as SQL;
+}
+
+/**
+ * A ordem de manutenção está ao alcance? Resolve pelo item que ela conserta.
+ * Consulta pontual, para a ficha — a listagem usa `condicaoManutencao`.
+ */
+export async function alcancaManutencao(orgId: number, escopo: Escopo, manutencaoId: number) {
+  if (escopo.irrestrito) return true;
+  const [r] = await db.select({ n: sql<number>`1` })
+    .from(maintenances)
+    .where(and(
+      eq(maintenances.id, manutencaoId),
+      eq(maintenances.organizationId, orgId),
+      condicaoManutencao(escopo),
+    ));
+  return Boolean(r);
+}
+
+/** Idem para a reserva. */
+export async function alcancaReserva(orgId: number, escopo: Escopo, reservaId: number) {
+  if (escopo.irrestrito) return true;
+  const [r] = await db.select({ n: sql<number>`1` })
+    .from(reservas)
+    .where(and(
+      eq(reservas.id, reservaId),
+      eq(reservas.organizationId, orgId),
+      condicaoReserva(escopo),
+    ));
+  return Boolean(r);
 }
