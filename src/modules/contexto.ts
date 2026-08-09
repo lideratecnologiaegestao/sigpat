@@ -229,3 +229,14 @@ export async function locaisDaFilial(orgId: number, locationId: number | null) {
   }
   return todos.filter((l) => dentro.has(l.id)).map(({ id, name }) => ({ id, name }));
 }
+
+/**
+ * Local do contexto quando o formulário não informou nenhum.
+ *
+ * Existe separado de `comContexto` porque veículo, kit, acessório, componente,
+ * consumível e imóvel têm local mas não departamento — passar `departmentId`
+ * a eles acrescentaria um campo que a tabela não tem.
+ */
+export function localDoContexto(informado: number | null | undefined, ctx: Contexto) {
+  return informado ?? ctx.locationId;
+}

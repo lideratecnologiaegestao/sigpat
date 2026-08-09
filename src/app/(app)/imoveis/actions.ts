@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
+import { autorizar, autorizarCriacao } from "@/lib/guarda";
+import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import { createRealEstate, updateRealEstate, softDeleteRealEstate, type RealEstateInput } from "@/modules/real-estate";
 
 const num = (v: FormDataEntryValue | null) => {
@@ -33,9 +35,11 @@ function parse(formData: FormData): RealEstateInput {
 
 export async function createRealEstateAction(formData: FormData) {
   const s = await requireUser();
-  await assertCan(s, "real_estate:create");
-  const data = parse(formData);
-  if (!data.name) return;
+  const bruto = parse(formData);
+  if (!bruto.name) return;
+  // o imóvel entra na unidade em que a pessoa está trabalhando
+  const data = { ...bruto, locationId: localDoContexto(bruto.locationId, await contextoAtivo(s)) };
+  await autorizarCriacao("real_estate:create", { locationId: data.locationId, categoryId: data.categoryId });
   const ctx = await auditContextFrom(s);
   const id = await createRealEstate(ctx, data);
   revalidatePath("/imoveis");
@@ -43,11 +47,12 @@ export async function createRealEstateAction(formData: FormData) {
 }
 
 export async function updateRealEstateAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "real_estate:update");
   const id = Number(formData.get("id"));
+  if (!id) return;
+  // confere permissão E área: poder editar não é poder editar *este*
+  const { s } = await autorizar("real_estate:update", { tipo: "real_estate", id });
   const data = parse(formData);
-  if (!id || !data.name) return;
+  if (!data.name) return;
   const ctx = await auditContextFrom(s);
   await updateRealEstate(ctx, id, data);
   revalidatePath(`/imoveis/${id}`); revalidatePath("/imoveis");
@@ -55,9 +60,10 @@ export async function updateRealEstateAction(formData: FormData) {
 }
 
 export async function deactivateRealEstateAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "real_estate:delete");
   const id = Number(formData.get("id"));
+  if (!id) return;
+  // confere permissão E área: poder editar não é poder editar *este*
+  const { s } = await autorizar("real_estate:delete", { tipo: "real_estate", id });
   if (!id) return;
   const ctx = await auditContextFrom(s);
   await softDeleteRealEstate(ctx, id);

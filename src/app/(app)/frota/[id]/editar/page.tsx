@@ -8,6 +8,7 @@ import { arvoreDeCategorias } from "@/modules/catalogo";
 import { assetFormOptions } from "@/modules/lookups";
 import { getOrgSettings } from "@/modules/org-settings";
 import { opcoesDeVarios, rotulosDeVarios } from "@/modules/tipos";
+import { contextoAtivo } from "@/modules/contexto";
 import { Alert } from "@/components/ui";
 import { VehicleForm } from "@/components/vehicle-form";
 import { updateVehicleAction } from "../../actions";
@@ -27,6 +28,7 @@ export default async function EditarVeiculoPage({
     rotulosDeVarios(s.orgId, DOMINIOS),
     searchParams,
   ]);
+  const contexto = await contextoAtivo(s);
   const [v] = await db.select().from(vehicles)
     .where(and(eq(vehicles.id, Number(id)), eq(vehicles.organizationId, s.orgId)));
   if (!v) notFound();
@@ -43,7 +45,7 @@ export default async function EditarVeiculoPage({
       <VehicleForm categorias={categorias} contas={opts.contas} action={updateVehicleAction}
         vehicle={v} submitLabel="Salvar alterações"
         showValues={settings.showValues} contabil={settings.contabilAtivo}
-        tipos={tipos} rotulos={rotulos} />
+        tipos={tipos} rotulos={rotulos} locais={opts.locations} contexto={contexto} />
     </div>
   );
 }

@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
+import { autorizar, autorizarCriacao } from "@/lib/guarda";
+import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import { createComponent, installComponent, removeComponent, softDeleteComponent } from "@/modules/components";
 import { tentar } from "@/lib/acao";
 
@@ -14,15 +16,17 @@ const num = (v: FormDataEntryValue | null) => {
 
 export async function criarComponenteAction(formData: FormData) {
   const s = await requireUser();
-  await assertCan(s, "asset:create");
   const name = String(formData.get("name") ?? "").trim();
   if (!name) redirect(`/componentes?erro=${encodeURIComponent("Informe o nome do componente.")}`);
+  // entra na unidade em que a pessoa está trabalhando
+  const local = localDoContexto(num(formData.get("locationId")), await contextoAtivo(s));
+  await autorizarCriacao("asset:create", { locationId: local, categoryId: num(formData.get("categoryId")) });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => createComponent(ctx, {
     name,
     serial: String(formData.get("serial") ?? "").trim() || null,
     categoryId: num(formData.get("categoryId")),
-    locationId: num(formData.get("locationId")),
+    locationId: local,
     qty: num(formData.get("qty")),
     minQty: num(formData.get("minQty")),
     purchaseCost: num(formData.get("purchaseCost")),
@@ -59,9 +63,10 @@ export async function retirarComponenteAction(formData: FormData) {
 }
 
 export async function desativarComponenteAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:delete");
   const id = Number(formData.get("id"));
+  if (!id) return;
+  // confere permissão E área: poder editar não é poder editar *este*
+  const { s } = await autorizar("asset:delete", { tipo: "component", id });
   if (!id) return;
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => softDeleteComponent(ctx, id));

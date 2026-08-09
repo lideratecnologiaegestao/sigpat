@@ -4,6 +4,7 @@ import { arvoreDeCategorias } from "@/modules/catalogo";
 import { assetFormOptions } from "@/modules/lookups";
 import { getOrgSettings } from "@/modules/org-settings";
 import { opcoesDeVarios, rotulosDeVarios } from "@/modules/tipos";
+import { contextoAtivo } from "@/modules/contexto";
 import { Alert } from "@/components/ui";
 import { VehicleForm } from "@/components/vehicle-form";
 import { createVehicleAction } from "../actions";
@@ -22,6 +23,7 @@ export default async function NovoVeiculoPage({
     rotulosDeVarios(s.orgId, DOMINIOS),
     searchParams,
   ]);
+  const contexto = await contextoAtivo(s);
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -33,7 +35,7 @@ export default async function NovoVeiculoPage({
       {sp.erro && <Alert>{sp.erro}</Alert>}
       <VehicleForm categorias={categorias} contas={opts.contas} action={createVehicleAction}
         submitLabel="Criar veículo" showValues={settings.showValues} contabil={settings.contabilAtivo}
-        tipos={tipos} rotulos={rotulos} />
+        tipos={tipos} rotulos={rotulos} locais={opts.locations} contexto={contexto} />
     </div>
   );
 }

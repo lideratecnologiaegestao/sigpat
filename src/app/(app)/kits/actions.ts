@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
+import { autorizar, autorizarCriacao } from "@/lib/guarda";
+import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import {
   criarKit, atualizarKit, adicionarItem, removerItem, desativarKit,
   emprestarKit, devolverKit, type TipoItem,
@@ -66,9 +68,10 @@ function ler(formData: FormData) {
 
 export async function criarKitAction(formData: FormData) {
   const s = await requireUser();
-  await assertCan(s, "kit:create");
-  const data = ler(formData);
-  if (!data.name) redirect(`/kits?erro=${encodeURIComponent("Dê um nome ao kit.")}`);
+  const bruto = ler(formData);
+  if (!bruto.name) redirect(`/kits?erro=${encodeURIComponent("Dê um nome ao kit.")}`);
+  const data = { ...bruto, locationId: localDoContexto(bruto.locationId, await contextoAtivo(s)) };
+  await autorizarCriacao("kit:create", { locationId: data.locationId, categoryId: data.categoryId });
 
   const ctx = await auditContextFrom(s);
   let id: number | null = null;
@@ -80,9 +83,10 @@ export async function criarKitAction(formData: FormData) {
 }
 
 export async function atualizarKitAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "kit:update");
   const id = Number(formData.get("id"));
+  if (!id) return;
+  // confere permissão E área: poder editar não é poder editar *este*
+  const { s } = await autorizar("kit:update", { tipo: "kit", id });
   if (!id) return;
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => atualizarKit(ctx, id, ler(formData)));
@@ -125,9 +129,10 @@ export async function removerItemAction(formData: FormData) {
 }
 
 export async function desativarKitAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "kit:delete");
   const id = Number(formData.get("id"));
+  if (!id) return;
+  // confere permissão E área: poder editar não é poder editar *este*
+  const { s } = await autorizar("kit:delete", { tipo: "kit", id });
   if (!id) return;
   const ctx = await auditContextFrom(s);
   await desativarKit(ctx, id);

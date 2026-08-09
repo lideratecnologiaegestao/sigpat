@@ -14,6 +14,7 @@ export type VehicleFormData = {
   color?: string | null; fuel?: string | null; category?: string | null; odometer?: number | null;
   crlvExpiry?: Date | string | null; insuranceExpiry?: Date | string | null; notes?: string | null;
   categoryId?: number | null; subcategoryId?: number | null;
+  locationId?: number | null;
   situacao?: string | null; loanable?: boolean | null;
   cnhCategoriaExigida?: string | null;
   capacidadeTanque?: string | number | null; consumoReferencia?: string | number | null;
@@ -31,7 +32,7 @@ const ORIGENS = [
 
 export function VehicleForm({
   action, vehicle, submitLabel, categorias = [], contas = [], showValues = true, contabil = false,
-  tipos = {}, rotulos = {},
+  tipos = {}, rotulos = {}, locais = [], contexto,
 }: {
   action: (fd: FormData) => void;
   vehicle?: VehicleFormData;
@@ -44,6 +45,9 @@ export function VehicleForm({
   /** Listas do cadastro de tipos, por domínio. */
   tipos?: Record<string, Tipo[]>;
   rotulos?: Record<string, Record<string, string>>;
+  locais?: { id: number; name: string }[];
+  /** Unidade ativa; preenche o cadastro novo. */
+  contexto?: { locationId: number | null; localNome: string | null };
 }) {
   const d = (v: unknown) => (v != null ? String(v) : "");
   const dt = (v: Date | string | null | undefined) => (v ? new Date(v).toISOString().slice(0, 10) : "");
@@ -104,6 +108,14 @@ export function VehicleForm({
           hint="“Em uso” é definido pelo sistema quando o veículo sai.">
           <Select id="situacao" name="situacao" defaultValue={vehicle?.situacao === "em_uso" ? "disponivel" : (vehicle?.situacao ?? "disponivel")}>
             {SITUACAO.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </Select>
+        </Field>
+        <Field label="Unidade / local" htmlFor="locationId"
+          hint={!vehicle?.id && contexto?.localNome ? `Em branco, entra em ${contexto.localNome}.` : undefined}>
+          <Select id="locationId" name="locationId"
+            defaultValue={d(vehicle?.locationId ?? (vehicle?.id ? null : contexto?.locationId))}>
+            <option value="">—</option>
+            {locais.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </Select>
         </Field>
         <Field label="CNH exigida" htmlFor="cnhCategoriaExigida" hint="A, B, C, D ou E. Em branco, não exige.">

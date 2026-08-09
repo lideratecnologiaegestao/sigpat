@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { autorizar, autorizarCriacao } from "@/lib/guarda";
+import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import { tentar } from "@/lib/acao";
 import { saveUpload } from "@/lib/uploads";
 import { createVehicle, updateVehicle, addFueling, setDriver, softDeleteVehicle, type VehicleInput } from "@/modules/vehicles";
@@ -95,9 +96,12 @@ function parse(formData: FormData): VehicleInput {
 }
 
 export async function createVehicleAction(formData: FormData) {
-  const data = parse(formData);
+  const bruto = parse(formData);
+  const sessao = await requireUser();
+  // o veículo passa a pertencer à unidade em que a pessoa está
+  const data = { ...bruto, locationId: localDoContexto(bruto.locationId, await contextoAtivo(sessao)) };
   const { s } = await autorizarCriacao("vehicle:create", {
-    categoryId: data.categoryId,
+    locationId: data.locationId, categoryId: data.categoryId,
   });
   if (!data.plate) redirect("/frota/novo?erro=" + encodeURIComponent("Informe a placa."));
   const ctx = await auditContextFrom(s);

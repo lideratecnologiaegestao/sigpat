@@ -10,6 +10,8 @@ export type VehicleInput = {
   fuel?: string | null; category?: string | null; odometer?: number | null;
   crlvExpiry?: Date | null; insuranceExpiry?: Date | null; notes?: string | null;
   categoryId?: number | null; subcategoryId?: number | null;
+  /** Unidade a que o veículo pertence — herdada do contexto de trabalho. */
+  locationId?: number | null;
   // operação
   situacao?: string | null; loanable?: boolean;
   cnhCategoriaExigida?: string | null;
@@ -45,6 +47,7 @@ const clean = (d: VehicleInput) => ({
   fuel: (d.fuel || "flex") as VehicleInput["fuel"], category: (d.category || "car") as VehicleInput["category"],
   odometer: d.odometer ?? 0, crlvExpiry: d.crlvExpiry ?? null, insuranceExpiry: d.insuranceExpiry ?? null, notes: d.notes || null,
   categoryId: d.categoryId ?? null, subcategoryId: d.subcategoryId ?? null,
+  locationId: d.locationId ?? null,
   situacao: (d.situacao || "disponivel") as "disponivel",
   loanable: d.loanable ?? true,
   cnhCategoriaExigida: d.cnhCategoriaExigida ? d.cnhCategoriaExigida.toUpperCase() : null,

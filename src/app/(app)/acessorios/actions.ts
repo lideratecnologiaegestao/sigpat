@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
+import { autorizar, autorizarCriacao } from "@/lib/guarda";
+import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import { tentar } from "@/lib/acao";
 import {
   createAccessory, updateAccessory, checkoutAccessory, checkinAccessory, softDeleteAccessory,
@@ -31,9 +33,10 @@ function ler(formData: FormData) {
 
 export async function criarAcessorioAction(formData: FormData) {
   const s = await requireUser();
-  await assertCan(s, "asset:create");
-  const data = ler(formData);
-  if (!data.name) redirect(`/acessorios?erro=${encodeURIComponent("Informe o nome do acessório.")}`);
+  const bruto = ler(formData);
+  if (!bruto.name) redirect(`/acessorios?erro=${encodeURIComponent("Informe o nome do acessório.")}`);
+  const data = { ...bruto, locationId: localDoContexto(bruto.locationId, await contextoAtivo(s)) };
+  await autorizarCriacao("asset:create", { locationId: data.locationId, categoryId: data.categoryId });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => createAccessory(ctx, data));
   revalidatePath("/acessorios");
@@ -41,9 +44,10 @@ export async function criarAcessorioAction(formData: FormData) {
 }
 
 export async function atualizarAcessorioAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:update");
   const id = Number(formData.get("id"));
+  if (!id) return;
+  // confere permissão E área: poder editar não é poder editar *este*
+  const { s } = await autorizar("asset:update", { tipo: "accessory", id });
   if (!id) return;
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => updateAccessory(ctx, id, ler(formData)));
@@ -83,9 +87,10 @@ export async function devolverAcessorioAction(formData: FormData) {
 }
 
 export async function desativarAcessorioAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:delete");
   const id = Number(formData.get("id"));
+  if (!id) return;
+  // confere permissão E área: poder editar não é poder editar *este*
+  const { s } = await autorizar("asset:delete", { tipo: "accessory", id });
   if (!id) return;
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => softDeleteAccessory(ctx, id));
