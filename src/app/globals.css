@@ -2,21 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Paleta.
+ *
+ * `muted-foreground` é o texto secundário — rótulos de menu, legendas, colunas
+ * de apoio. Ele estava claro demais: legível numa tela boa e num escritório
+ * escuro, e sumindo num monitor comum sob luz de galpão, que é onde o sistema
+ * roda. Foi escurecido no tema claro e clareado no escuro, e o mesmo vale para
+ * as bordas e para o realce do item ativo, que quase não se distinguia do fundo.
+ */
 :root {
   --radius: 0.7rem;
   --background: 210 20% 98%;
   --foreground: 215 28% 14%;
   --card: 0 0% 100%;
   --card-foreground: 215 28% 14%;
-  --muted: 210 16% 94%;
-  --muted-foreground: 215 14% 40%;
+  --muted: 210 18% 92%;
+  --muted-foreground: 215 20% 30%;
   --primary: 174 80% 30%;
   --primary-foreground: 0 0% 100%;
-  --accent: 174 70% 94%;
-  --accent-foreground: 174 80% 22%;
+  --accent: 174 58% 83%;
+  --accent-foreground: 174 90% 17%;
   --destructive: 0 72% 46%;
   --destructive-foreground: 0 0% 100%;
-  --border: 214 20% 88%;
+  --border: 214 20% 82%;
   --input: 214 20% 86%;
   --ring: 174 80% 30%;
 }
@@ -26,30 +35,30 @@
     --foreground: 210 20% 92%;
     --card: 215 28% 12%;
     --card-foreground: 210 20% 92%;
-    --muted: 215 24% 16%;
-    --muted-foreground: 215 16% 62%;
+    --muted: 215 22% 20%;
+    --muted-foreground: 215 20% 75%;
     --primary: 172 70% 45%;
     --primary-foreground: 215 30% 8%;
-    --accent: 174 60% 18%;
-    --accent-foreground: 172 70% 70%;
+    --accent: 174 55% 24%;
+    --accent-foreground: 172 85% 92%;
     --destructive: 0 70% 55%;
     --destructive-foreground: 0 0% 100%;
-    --border: 215 22% 22%;
+    --border: 215 20% 30%;
     --input: 215 22% 24%;
     --ring: 172 70% 45%;
   }
 }
 :root[data-theme="light"] {
   --background: 210 20% 98%; --foreground: 215 28% 14%; --card: 0 0% 100%; --card-foreground: 215 28% 14%;
-  --muted: 210 16% 94%; --muted-foreground: 215 14% 40%; --primary: 174 80% 30%; --primary-foreground: 0 0% 100%;
-  --accent: 174 70% 94%; --accent-foreground: 174 80% 22%; --destructive: 0 72% 46%; --destructive-foreground: 0 0% 100%;
-  --border: 214 20% 88%; --input: 214 20% 86%; --ring: 174 80% 30%;
+  --muted: 210 18% 92%; --muted-foreground: 215 20% 30%; --primary: 174 80% 30%; --primary-foreground: 0 0% 100%;
+  --accent: 174 58% 83%; --accent-foreground: 174 90% 17%; --destructive: 0 72% 46%; --destructive-foreground: 0 0% 100%;
+  --border: 214 20% 82%; --input: 214 20% 86%; --ring: 174 80% 30%;
 }
 :root[data-theme="dark"] {
   --background: 215 30% 8%; --foreground: 210 20% 92%; --card: 215 28% 12%; --card-foreground: 210 20% 92%;
-  --muted: 215 24% 16%; --muted-foreground: 215 16% 62%; --primary: 172 70% 45%; --primary-foreground: 215 30% 8%;
-  --accent: 174 60% 18%; --accent-foreground: 172 70% 70%; --destructive: 0 70% 55%; --destructive-foreground: 0 0% 100%;
-  --border: 215 22% 22%; --input: 215 22% 24%; --ring: 172 70% 45%;
+  --muted: 215 22% 20%; --muted-foreground: 215 20% 75%; --primary: 172 70% 45%; --primary-foreground: 215 30% 8%;
+  --accent: 174 55% 24%; --accent-foreground: 172 85% 92%; --destructive: 0 70% 55%; --destructive-foreground: 0 0% 100%;
+  --border: 215 20% 30%; --input: 215 22% 24%; --ring: 172 70% 45%;
 }
 
 * { border-color: hsl(var(--border)); }

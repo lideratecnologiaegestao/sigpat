@@ -81,12 +81,21 @@ export function Sidebar({ orgName, flags }: { orgName: string; flags?: NavFlags 
                 href={it.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                  active ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  // `relative` sustenta a barra do item ativo, que fica colada na
+                  // borda esquerda do menu
+                  "relative flex items-center gap-3 rounded-md py-2 pl-4 pr-3 text-sm font-medium transition-colors",
+                  active
+                    ? "bg-accent font-semibold text-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
-                <Icon size={17} aria-hidden />
-                {it.label}
+                {/* Cor sozinha não basta para dizer onde a pessoa está: a barra
+                    dá a mesma informação por forma e posição. */}
+                {active && (
+                  <span aria-hidden className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-full bg-primary" />
+                )}
+                <Icon size={18} aria-hidden className={cn("shrink-0", active && "text-primary")} />
+                <span className="truncate">{it.label}</span>
               </Link>
             );
           });
@@ -109,15 +118,15 @@ export function Sidebar({ orgName, flags }: { orgName: string; flags?: NavFlags 
                 aria-expanded={aberto}
                 aria-controls={painelId}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition-colors",
-                  "text-muted-foreground/70 hover:bg-muted hover:text-foreground",
-                  temAtivo && !aberto && "text-foreground",
+                  "flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs font-bold uppercase tracking-wide transition-colors",
+                  "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  temAtivo && "text-foreground",
                 )}
               >
                 <span className="flex-1 text-left">{grupo.titulo}</span>
                 {/* fechado com a rota dentro: o ponto avisa onde o usuário está */}
-                {temAtivo && !aberto && <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />}
-                <ChevronDown size={14} aria-hidden className={cn("shrink-0 transition-transform", aberto && "rotate-180")} />
+                {temAtivo && !aberto && <span className="h-2 w-2 rounded-full bg-primary" aria-hidden />}
+                <ChevronDown size={15} aria-hidden className={cn("shrink-0 transition-transform", aberto && "rotate-180")} />
               </button>
               <div id={painelId} hidden={!aberto} className="mt-0.5 flex flex-col gap-0.5">
                 {itens}
@@ -128,8 +137,8 @@ export function Sidebar({ orgName, flags }: { orgName: string; flags?: NavFlags 
       </nav>
 
       <div className="border-t">
-        <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
-          <Building2 size={14} aria-hidden />
+        <div className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground">
+          <Building2 size={14} aria-hidden className="shrink-0 text-muted-foreground" />
           <span className="truncate" title={orgName}>{orgName}</span>
         </div>
         <CreditoLidera className="border-t" />

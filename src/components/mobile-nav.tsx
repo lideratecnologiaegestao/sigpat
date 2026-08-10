@@ -34,7 +34,7 @@ export function MobileNav({ flags }: { flags?: NavFlags }) {
             {grupos.map((grupo, gi) => (
               <div key={grupo.titulo || `g${gi}`} className="mb-5">
                 {grupo.titulo && (
-                  <h3 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <h3 className="mb-2 px-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
                     {grupo.titulo}
                   </h3>
                 )}
@@ -45,12 +45,12 @@ export function MobileNav({ flags }: { flags?: NavFlags }) {
                     return (
                       <Link key={it.href} href={it.href} onClick={() => setOpen(false)}
                         className={cn("flex flex-col items-center gap-2 rounded-2xl border p-3 text-center transition-colors",
-                          active ? "border-primary bg-accent" : "hover:bg-muted")}>
+                          active ? "border-2 border-primary bg-accent" : "hover:bg-muted")}>
                         <span className={cn("grid h-14 w-14 place-items-center rounded-2xl",
                           active ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground")}>
                           <Icon size={26} />
                         </span>
-                        <span className="text-xs font-medium leading-tight">{it.label}</span>
+                        <span className={cn("text-xs leading-tight", active ? "font-bold text-accent-foreground" : "font-semibold")}>{it.label}</span>
                       </Link>
                     );
                   })}
@@ -71,21 +71,22 @@ export function MobileNav({ flags }: { flags?: NavFlags }) {
                 <span className="-mt-7 grid h-16 w-16 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background">
                   <Icon size={30} />
                 </span>
-                <span className="text-[11px] font-semibold text-primary">{it.label}</span>
+                <span className="text-xs font-bold text-primary">{it.label}</span>
               </Link>
             );
           }
           return (
             <Link key={it.href} href={it.href}
-              className={cn("flex flex-1 flex-col items-center justify-center gap-1", active ? "text-primary" : "text-muted-foreground")}>
-              <Icon size={24} />
-              <span className="text-[11px] font-medium">{it.label}</span>
+              className={cn("flex flex-1 flex-col items-center justify-center gap-1",
+                active ? "font-bold text-primary" : "font-semibold text-muted-foreground")}>
+              <Icon size={24} strokeWidth={active ? 2.4 : 2} />
+              <span className="text-xs">{it.label}</span>
             </Link>
           );
         })}
-        <button onClick={() => setOpen(true)} className="flex flex-1 flex-col items-center justify-center gap-1 text-muted-foreground" aria-label="Abrir menu">
+        <button onClick={() => setOpen(true)} className="flex flex-1 flex-col items-center justify-center gap-1 font-semibold text-muted-foreground" aria-label="Abrir menu">
           <Menu size={24} />
-          <span className="text-[11px] font-medium">Menu</span>
+          <span className="text-xs">Menu</span>
         </button>
       </nav>
     </>

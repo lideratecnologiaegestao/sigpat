@@ -4,7 +4,12 @@ import {
   Headphones, Cpu, Upload, HandCoins, CalendarDays, Landmark, CarFront, Undo2, BookOpen,
 } from "lucide-react";
 
-export type NavItem = { href: string; label: string; icon: React.ComponentType<{ size?: number }> };
+/** `className` entra no tipo porque o menu tinge o ícone do item ativo. */
+export type NavItem = {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
+};
 export type NavGroup = {
   titulo: string;
   itens: NavItem[];

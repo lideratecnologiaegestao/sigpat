@@ -59,12 +59,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             </Link>
             <SeletorContexto contexto={contexto} acao={trocarContextoAction} />
             {areas.length > 0 && (
-              <span className="hidden max-w-xs truncate rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs lg:inline"
+              <span className="hidden max-w-xs truncate rounded-md border border-amber-600/50 bg-amber-500/15 px-2 py-1 text-xs font-semibold text-amber-900 lg:inline dark:text-amber-200"
                 title={`Você enxerga apenas: ${areas.join(" | ")}`}>
                 Área: {areas.join(" | ")}
               </span>
             )}
-            <span className="hidden text-sm text-muted-foreground sm:inline">{s.name}</span>
+            <span className="hidden text-sm font-semibold sm:inline">{s.name}</span>
             <ThemeToggle />
             <form action={logoutAction}>
               <Button variant="outline" size="sm"><LogOut size={14} /> Sair</Button>

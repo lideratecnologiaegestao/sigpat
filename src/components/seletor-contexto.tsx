@@ -43,7 +43,7 @@ export function SeletorContexto({
 
   if (!contexto.podeTrocar) {
     return (
-      <span className="hidden items-center gap-1.5 rounded-md border px-2 py-1 text-xs text-muted-foreground lg:inline-flex"
+      <span className="hidden items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold lg:inline-flex"
         title={contexto.localCaminho ?? resumo}>
         {contexto.geral && !contexto.localNome ? <Globe size={12} /> : <Building2 size={12} />}
         {resumo}
@@ -58,7 +58,7 @@ export function SeletorContexto({
         onClick={() => setAberto((v) => !v)}
         aria-expanded={aberto}
         aria-haspopup="dialog"
-        className="flex max-w-[16rem] items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs hover:bg-muted"
+        className="flex max-w-[16rem] items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-semibold hover:bg-muted"
         title={contexto.localCaminho ?? resumo}
       >
         <Building2 size={13} className="shrink-0" />
@@ -73,7 +73,7 @@ export function SeletorContexto({
             <input type="hidden" name="volta" value={path} />
 
             <label className="flex flex-col gap-1 text-xs">
-              <span className="font-medium">Unidade</span>
+              <span className="font-bold">Unidade</span>
               <select name="locationId" defaultValue={contexto.locationId ?? ""}
                 className="h-9 rounded-md border bg-background px-2 text-sm">
                 {contexto.geral && <option value="">Toda a organização</option>}
@@ -86,7 +86,7 @@ export function SeletorContexto({
             </label>
 
             <label className="flex flex-col gap-1 text-xs">
-              <span className="font-medium">Departamento</span>
+              <span className="font-bold">Departamento</span>
               <select name="departmentId" defaultValue={contexto.departmentId ?? ""}
                 className="h-9 rounded-md border bg-background px-2 text-sm">
                 <option value="">Todos</option>
@@ -96,13 +96,13 @@ export function SeletorContexto({
               </select>
             </label>
 
-            <p className="text-[11px] leading-snug text-muted-foreground">
+            <p className="text-xs leading-snug text-muted-foreground">
               O que você cadastrar entra nesta unidade e neste departamento, sem precisar
               escolher em cada formulário. A troca não muda o que você enxerga nas listas.
             </p>
 
             <button type="submit"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:opacity-90">
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:opacity-90">
               <Check size={14} /> Trabalhar aqui
             </button>
           </form>
