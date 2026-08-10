@@ -99,6 +99,7 @@ esconde as seções de módulos desligados.
 | `/config/papeis` · `/config/papeis/[id]` | Grupos: matriz de permissões **e** áreas de atuação |
 | `/config/seguranca` | Da própria conta: verificação em duas etapas e códigos de recuperação |
 | `/config/tipos` | Listas cadastráveis (18 domínios) |
+| `/config/menu` | Nomes dos itens e seções do menu, no vocabulário da entidade |
 | `/config/catalogo` | Instalação do catálogo padrão |
 | `/config/preferencias` | Módulos opcionais e comportamento geral |
 | `/config/identidade` | Logotipo e cor da entidade |

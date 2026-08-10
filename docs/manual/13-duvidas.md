@@ -28,6 +28,7 @@
 | Sirvo em duas organizações com o mesmo e-mail. | Entre normalmente: o sistema pergunta em qual delas você quer trabalhar. |
 | O webhook não salva o endereço. | Endereços da rede interna são recusados de propósito — o servidor só chama serviços externos. |
 | O kit não sai e diz que falta saldo. | Algum acessório ou item de almoxarifado do conjunto está sem estoque. A tela mostra qual. |
+| Aqui não chamamos de "Bens móveis". | Troque o nome em Configurações › Nomes dos menus. Vale para toda a organização. |
 
 <a id="suporte"></a>
 

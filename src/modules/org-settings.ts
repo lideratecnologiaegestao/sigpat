@@ -20,6 +20,11 @@ export type OrgSettings = {
   contabilAtivo: boolean;
   /** Reavaliar pelos índices junto com a depreciação no fechamento. */
   reavaliacaoAutomatica: boolean;
+  /**
+   * Nomes que a organização deu aos menus. Chaves: `href` do item e `chave` do
+   * grupo. O que não estiver aqui usa o nome padrão.
+   */
+  menuRotulos: { itens?: Record<string, string>; grupos?: Record<string, string> };
 };
 
 export async function getOrgSettings(orgId: number): Promise<OrgSettings> {
@@ -34,6 +39,7 @@ export async function getOrgSettings(orgId: number): Promise<OrgSettings> {
     termText: (st.termText as string) ?? null,
     contabilAtivo: st.contabilAtivo === true,            // padrão: desligado
     reavaliacaoAutomatica: st.reavaliacaoAutomatica !== false, // só importa se contabilAtivo
+    menuRotulos: (st.menuRotulos as OrgSettings["menuRotulos"]) ?? {},
   };
 }
 

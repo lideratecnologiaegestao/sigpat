@@ -42,9 +42,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const unreadCount = Number(unread);
   const orgName = org?.name ?? "—";
   const flags = { contabil: settings.contabilAtivo };
+  const rotulos = settings.menuRotulos;
   return (
     <div className="flex min-h-screen">
-      <Sidebar orgName={orgName} flags={flags} />
+      <Sidebar orgName={orgName} flags={flags} rotulos={rotulos} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center gap-3 border-b bg-card px-4">
           <Link href="/dashboard" className="md:hidden" aria-label="SIGPAT — ir para o início">
@@ -73,7 +74,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </header>
         <main className="min-w-0 flex-1 p-4 pb-24 sm:p-5 md:pb-5">{children}</main>
       </div>
-      <MobileNav flags={flags} />
+      <MobileNav flags={flags} rotulos={rotulos} />
     </div>
   );
 }

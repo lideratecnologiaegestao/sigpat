@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Home, Package, ScanLine, ClipboardList, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { gruposVisiveis, type NavFlags } from "./nav-items";
+import { gruposVisiveis, type NavFlags, type RotulosMenu } from "./nav-items";
 
 const PRIMARY = [
   { href: "/dashboard", label: "Início", icon: Home },
@@ -13,9 +13,9 @@ const PRIMARY = [
   { href: "/inventario", label: "Inventário", icon: ClipboardList },
 ];
 
-export function MobileNav({ flags }: { flags?: NavFlags }) {
+export function MobileNav({ flags, rotulos }: { flags?: NavFlags; rotulos?: RotulosMenu }) {
   const path = usePathname();
-  const grupos = gruposVisiveis(flags);
+  const grupos = gruposVisiveis(flags, rotulos);
   const [open, setOpen] = useState(false);
   const isActive = (href: string) => path === href || path.startsWith(href + "/");
 

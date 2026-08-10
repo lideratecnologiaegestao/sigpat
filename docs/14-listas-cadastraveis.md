@@ -71,3 +71,24 @@ contrário o formulário mudaria silenciosamente o valor ao ser salvo.
 2. Rodar `npm run db:tipos`.
 3. Usar `TipoSelect` no formulário e `rotulosDe` na exibição.
 4. Guardar o **código** na coluna, nunca o rótulo.
+
+## O menu segue o mesmo princípio
+
+Os nomes dos itens e das seções do menu também são da entidade, não do sistema:
+**Configurações › Nomes dos menus** (`/config/menu`).
+
+A diferença de implementação é que eles não moram em `tipos`, e sim em
+`organizations.settings.menuRotulos` — são no máximo duas dezenas de pares
+`chave → nome`, sem ordem, sem cor, sem ativação, e uma tabela para isso seria
+mais estrutura do que o problema pede.
+
+- As chaves são o `href` do item e a `chave` do grupo (`NavGroup.chave`), ambos
+  estáveis. O título nunca é chave: renomear "Patrimônio" desfaria a
+  personalização na leitura seguinte.
+- `gruposVisiveis(flags, rotulos)` aplica os nomes na leitura e **não altera**
+  `NAV_GROUPS` — a definição original continua sendo a referência da tela de
+  personalização e do nome padrão.
+- Nome em branco cai no padrão. É o que permite desfazer uma troca sem lembrar o
+  texto original.
+- O estado aberto/fechado do acordeão do menu passou a ser guardado pela `chave`
+  pelo mesmo motivo: antes era pelo título, e renomear perderia a preferência.

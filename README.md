@@ -17,7 +17,7 @@
 | **Pessoas** | Cadastro com tipos definidos pela própria entidade, habilitação de condutores |
 | **Contabilidade** *(opcional)* | Plano de contas por natureza jurídica, índices econômicos, depreciação linear, fechamento de competência, prestação de contas |
 | **Relatórios** | Catálogo pronto + construtor, exportação CSV/XLSX/PDF, analytics, trilha de auditoria, central de alertas |
-| **Administração** | Usuários, grupos com abrangência por filial/departamento/categoria, listas cadastráveis, identidade visual, backups, rotinas, importação de planilhas |
+| **Administração** | Usuários, grupos com abrangência por filial/departamento/categoria, listas cadastráveis, **nomes de menu no vocabulário da entidade**, identidade visual, backups, rotinas, importação de planilhas |
 
 ### Frota — controle completo de uso
 

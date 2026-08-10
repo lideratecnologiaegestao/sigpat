@@ -4,29 +4,35 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Building2, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { gruposVisiveis, type NavFlags, type NavGroup } from "./nav-items";
+import { gruposVisiveis, type NavFlags, type NavGroup, type RotulosMenu } from "./nav-items";
 import { LogoSigpat, CreditoLidera } from "./marca";
 
 const CHAVE = "sigpat-menu-aberto";
 
-/** O grupo que contém a rota atual — sempre aberto, para o usuário se localizar. */
+/**
+ * O grupo que contém a rota atual — sempre aberto, para o usuário se localizar.
+ * Devolve a **chave**, não o título: o título a organização pode renomear, e a
+ * preferência de aberto/fechado não deve se perder por causa disso.
+ */
 function grupoDaRota(grupos: NavGroup[], path: string) {
   const dentro = (href: string) => path === href || path.startsWith(href + "/");
   // casa pelo item mais específico: /contabil/plano deve ganhar de /contabil
-  let melhor: { titulo: string; tamanho: number } | null = null;
+  let melhor: { chave: string; tamanho: number } | null = null;
   for (const g of grupos) {
     for (const it of g.itens) {
       if (dentro(it.href) && (!melhor || it.href.length > melhor.tamanho)) {
-        melhor = { titulo: g.titulo, tamanho: it.href.length };
+        melhor = { chave: g.chave, tamanho: it.href.length };
       }
     }
   }
-  return melhor?.titulo ?? null;
+  return melhor?.chave ?? null;
 }
 
-export function Sidebar({ orgName, flags }: { orgName: string; flags?: NavFlags }) {
+export function Sidebar(
+  { orgName, flags, rotulos }: { orgName: string; flags?: NavFlags; rotulos?: RotulosMenu },
+) {
   const path = usePathname();
-  const grupos = gruposVisiveis(flags);
+  const grupos = gruposVisiveis(flags, rotulos);
   const ativo = grupoDaRota(grupos, path);
 
   /*
@@ -56,9 +62,9 @@ export function Sidebar({ orgName, flags }: { orgName: string; flags?: NavFlags 
     try { localStorage.setItem(CHAVE, JSON.stringify([...abertos])); } catch { /* sem persistência */ }
   }, [abertos, carregado]);
 
-  const alternar = (titulo: string) => setAbertos((atual) => {
+  const alternar = (chave: string) => setAbertos((atual) => {
     const novo = new Set(atual);
-    if (novo.has(titulo)) novo.delete(titulo); else novo.add(titulo);
+    if (novo.has(chave)) novo.delete(chave); else novo.add(chave);
     return novo;
   });
 
@@ -106,15 +112,15 @@ export function Sidebar({ orgName, flags }: { orgName: string; flags?: NavFlags 
             return <div key={`g${gi}`} className="flex flex-col gap-0.5">{itens}</div>;
           }
 
-          const aberto = abertos.has(grupo.titulo);
+          const aberto = abertos.has(grupo.chave);
           const painelId = `menu-grupo-${gi}`;
-          const temAtivo = grupo.titulo === ativo;
+          const temAtivo = grupo.chave === ativo;
 
           return (
-            <div key={grupo.titulo} className="mt-1">
+            <div key={grupo.chave} className="mt-1">
               <button
                 type="button"
-                onClick={() => alternar(grupo.titulo)}
+                onClick={() => alternar(grupo.chave)}
                 aria-expanded={aberto}
                 aria-controls={painelId}
                 className={cn(

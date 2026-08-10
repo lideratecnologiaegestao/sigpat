@@ -561,6 +561,20 @@ Serve para preencher: o bem cadastrado herda a filial e o departamento ativos. N
 
 **Configurações › Segurança da conta** é da sua própria conta, não das dos outros: é onde se liga a verificação em duas etapas e se geram os códigos de recuperação. O passo a passo está no capítulo de acessos.
 
+## Nomes dos menus
+
+Em **Configurações › Nomes dos menus** você troca o nome de qualquer item ou seção do menu lateral pelo vocabulário da sua entidade. A igreja chama de *Ministérios* o que a escola chama de *Departamentos*; *Bens móveis* pode virar *Acervo*, *Frota* pode virar *Veículos da Casa*.
+
+1. Abra **Configurações › Nomes dos menus**.
+2. Cada linha mostra o nome de fábrica à esquerda e um campo à direita. Escreva o nome que a sua entidade usa.
+3. Clique em **Salvar nomes**. O menu muda na hora, para todos os usuários da organização.
+
+- Campo em branco volta ao nome padrão — é como se desfaz uma troca sem precisar lembrar o texto original.
+- **Restaurar todos os nomes padrão** desfaz tudo de uma vez.
+- O limite é de 32 caracteres: o nome precisa caber na barra lateral e no menu do celular.
+
+> **Nota —** Renomear muda **só o que aparece no menu**. Os endereços das telas continuam os mesmos, então links salvos nos favoritos seguem funcionando, e o manual continua se referindo aos nomes de fábrica.
+
 ## Listas do sistema
 
 **Configurações › Listas do sistema** é onde toda classificação do SIGPAT é cadastrada. Não existe lista fixa no código: tipo de pessoa, tipo de local, tipo de movimentação, tipo de manutenção, combustível, categoria de veículo, situação do veículo, tipo de documento, posição de pneu e outras — todas se editam aqui.
@@ -620,6 +634,7 @@ Serve para preencher: o bem cadastrado herda a filial e o departamento ativos. N
 | Sirvo em duas organizações com o mesmo e-mail. | Entre normalmente: o sistema pergunta em qual delas você quer trabalhar. |
 | O webhook não salva o endereço. | Endereços da rede interna são recusados de propósito — o servidor só chama serviços externos. |
 | O kit não sai e diz que falta saldo. | Algum acessório ou item de almoxarifado do conjunto está sem estoque. A tela mostra qual. |
+| Aqui não chamamos de "Bens móveis". | Troque o nome em Configurações › Nomes dos menus. Vale para toda a organização. |
 
 ## Suporte
 

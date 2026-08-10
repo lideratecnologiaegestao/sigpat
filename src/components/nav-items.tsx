@@ -11,6 +11,12 @@ export type NavItem = {
   icon: React.ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
 };
 export type NavGroup = {
+  /**
+   * Identificador estável do grupo. É por ele que a organização guarda o nome
+   * personalizado — o título muda, a chave não, e por isso renomear "Patrimônio"
+   * não desfaz a personalização na próxima vez que alguém abrir a tela.
+   */
+  chave: string;
   titulo: string;
   itens: NavItem[];
   /** Grupo só aparece quando o módulo correspondente está habilitado. */
@@ -21,11 +27,24 @@ export type NavGroup = {
 export type NavFlags = { contabil?: boolean };
 
 /**
+ * Nomes que a organização escolheu para os menus.
+ *
+ * A igreja chama de "Ministérios" o que a escola chama de "Departamentos", e a
+ * empresa de "Setores". Em vez de decidir por elas, o vocabulário é delas: as
+ * chaves são `href` do item e `chave` do grupo, e o valor é o nome que aparece.
+ */
+export type RotulosMenu = {
+  itens?: Record<string, string>;
+  grupos?: Record<string, string>;
+};
+
+/**
  * Menu agrupado por assunto. O primeiro grupo não tem título — são os atalhos
  * que se usa o tempo todo e não precisam de cabeçalho para serem achados.
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
+    chave: "atalhos",
     titulo: "",
     itens: [
       { href: "/dashboard", label: "Início", icon: LayoutDashboard },
@@ -33,6 +52,7 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    chave: "patrimonio",
     titulo: "Patrimônio",
     itens: [
       { href: "/ativos", label: "Bens móveis", icon: Package },
@@ -43,6 +63,7 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    chave: "estoque",
     titulo: "Estoque",
     itens: [
       { href: "/almoxarifado", label: "Almoxarifado", icon: Boxes },
@@ -51,6 +72,7 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    chave: "operacao",
     titulo: "Operação",
     itens: [
       { href: "/agenda", label: "Agenda", icon: CalendarDays },
@@ -66,12 +88,14 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    chave: "pessoas",
     titulo: "Pessoas",
     itens: [
       { href: "/pessoas", label: "Pessoas", icon: Contact },
     ],
   },
   {
+    chave: "contabilidade",
     titulo: "Contabilidade",
     requer: "contabil",
     itens: [
@@ -83,6 +107,7 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    chave: "relatorios",
     titulo: "Relatórios",
     itens: [
       { href: "/relatorios", label: "Relatórios", icon: FileBarChart },
@@ -91,6 +116,7 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    chave: "administracao",
     titulo: "Administração",
     itens: [
       { href: "/importar", label: "Importar", icon: Upload },
@@ -99,6 +125,7 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    chave: "ajuda",
     titulo: "Ajuda",
     itens: [
       { href: "/manual", label: "Manual do sistema", icon: BookOpen },
@@ -106,9 +133,20 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-/** Grupos visíveis para os módulos habilitados na organização. */
-export function gruposVisiveis(flags: NavFlags = {}): NavGroup[] {
-  return NAV_GROUPS.filter((g) => !g.requer || flags[g.requer]);
+/**
+ * Grupos visíveis para os módulos habilitados, já com os nomes da organização.
+ *
+ * Nome em branco volta ao padrão: é o que permite desfazer uma personalização
+ * apagando o campo, sem precisar lembrar o texto original.
+ */
+export function gruposVisiveis(flags: NavFlags = {}, rotulos: RotulosMenu = {}): NavGroup[] {
+  return NAV_GROUPS
+    .filter((g) => !g.requer || flags[g.requer])
+    .map((g) => ({
+      ...g,
+      titulo: rotulos.grupos?.[g.chave]?.trim() || g.titulo,
+      itens: g.itens.map((it) => ({ ...it, label: rotulos.itens?.[it.href]?.trim() || it.label })),
+    }));
 }
 
 /** Lista achatada — usada pelo menu do celular, que mostra tudo em grade. */
