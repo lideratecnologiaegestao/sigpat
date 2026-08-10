@@ -75,6 +75,8 @@ Estavam registradas aqui como dívida e foram resolvidas:
 | Webhooks sem proteção contra SSRF | Destino interno recusado no cadastro **e** no disparo, sem seguir redirecionamento |
 | 2FA não implementado | TOTP por usuário, com dez códigos de recuperação |
 | ESLint não configurado | `eslint.config.mjs` em *flat config*; `npm run lint` limpo |
+| Relatórios sem conferência de permissão | Cada relatório declara a sua; o da trilha exige `audit:view` |
+| Trilha de auditoria sem registro de acesso (LGPD) | Consulta e exportação são registradas, e o dado pessoal é mascarado |
 
 ## Lacunas conhecidas
 

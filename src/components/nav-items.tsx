@@ -47,8 +47,7 @@ export const NAV_GROUPS: NavGroup[] = [
     chave: "atalhos",
     titulo: "",
     itens: [
-      { href: "/dashboard", label: "Início", icon: LayoutDashboard },
-      { href: "/analytics", label: "Analytics", icon: BarChart3 },
+      { href: "/dashboard", label: "Painel", icon: LayoutDashboard },
     ],
   },
   {
@@ -111,7 +110,6 @@ export const NAV_GROUPS: NavGroup[] = [
     titulo: "Relatórios",
     itens: [
       { href: "/relatorios", label: "Relatórios", icon: FileBarChart },
-      { href: "/auditoria", label: "Auditoria", icon: ScrollText },
       { href: "/notificacoes", label: "Notificações", icon: Bell },
     ],
   },
@@ -119,6 +117,10 @@ export const NAV_GROUPS: NavGroup[] = [
     chave: "administracao",
     titulo: "Administração",
     itens: [
+      // A trilha de auditoria é dado pessoal e ferramenta de conferência, não
+      // informação de trabalho diário: fica com a administração, atrás de
+      // permissão própria, e o acesso a ela é registrado.
+      { href: "/auditoria", label: "Auditoria", icon: ScrollText },
       { href: "/importar", label: "Importar", icon: Upload },
       { href: "/lixeira", label: "Desativados", icon: Trash2 },
       { href: "/config", label: "Configurações", icon: Settings },

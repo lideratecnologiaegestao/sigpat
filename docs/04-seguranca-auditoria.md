@@ -87,9 +87,11 @@ CREATE POLICY org_isolation ON assets USING (
 - `apply-triggers.ts` separa `DOMAIN_TABLES` (auditoria + guarda) de `APPEND_ONLY_TABLES`.
 - A consulta da trilha respeita a abrangência: `condicaoAuditoria` filtra por subconsulta `EXISTS`
   sobre a tabela de cada registro. Tabelas de administração só aparecem para quem é irrestrito.
+- **A trilha exige `audit:view`** — na tela, no relatório e na exportação. Enxergar um bem não dá
+  direito de ver quem mexeu nele, de qual endereço e a que horas.
+- **A consulta é registrada** (`AUDIT_VIEW`) e a exportação também (`EXPORT`). Ver a seção 7.
 
-**Previsto e não implementado:** particionamento mensal de `audit_log`, eventos de
-`LOGIN`/`LOGIN_FAIL`/`EXPORT` como ações próprias.
+**Previsto e não implementado:** particionamento mensal de `audit_log`.
 
 ## 5. Soft-delete universal — implementado
 
@@ -143,9 +145,31 @@ Três decisões que importam:
 
 - Dados pessoais mínimos: nome, documento, contato e vínculo.
 - O aceite de termo de responsabilidade é registrado com data, hora e IP.
-- Toda consulta e alteração de dados de pessoas passa pela trilha de auditoria.
-- **Anonimização em vez de exclusão** é a única via coerente com o soft-delete e com a trilha
-  imutável — a rotina de anonimização ainda **não** existe.
+- Toda alteração de dados de pessoas passa pela trilha de auditoria.
+
+### A trilha é o maior depósito de dado pessoal do sistema
+
+Ela guarda o retrato de cada linha **antes e depois** de cada alteração — inclusive CPF, RG,
+telefone, e-mail e hash de senha. Três medidas tratam disso (`src/modules/auditoria.ts`):
+
+1. **Acesso restrito.** Permissão própria (`audit:view`), tela fora do menu de operação, e o
+   relatório de auditoria some do catálogo de quem não pode abri-lo.
+2. **Minimização na exibição.** Senha, segredo de duas etapas, códigos de recuperação, tokens e
+   assinatura **nunca** aparecem. Documento, RG, e-mail, telefone, habilitação, matrícula e IP
+   aparecem mascarados — duas pontas visíveis bastam para reconhecer o registro sem revelar o
+   número; o e-mail preserva o domínio e esconde o nome.
+3. **Registro do acesso.** Consultar grava `AUDIT_VIEW`; exportar grava `EXPORT`. A consulta tem
+   janela de 10 minutos — sem ela, paginar dez páginas gravaria dez linhas iguais e o registro,
+   que existe para ser lido por quem fiscaliza, viraria ruído. A exportação não tem janela: levar
+   dado pessoal para fora do sistema é evento único, sempre. Quem administra a trilha vê, na
+   própria tela, **quem andou consultando** — a auditoria da auditoria.
+
+O painel principal **não** mostra a trilha. Atividade recente era informação de conferência
+disfarçada de informação de trabalho, e colocava nome de pessoa e ação alheia na primeira tela de
+todo mundo.
+
+**Anonimização em vez de exclusão** continua sendo a única via coerente com o soft-delete e com a
+trilha imutável — a rotina de anonimização ainda **não** existe.
 
 ## 8. Backup e continuidade
 

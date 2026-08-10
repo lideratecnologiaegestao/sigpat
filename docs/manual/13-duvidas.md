@@ -29,6 +29,9 @@
 | O webhook não salva o endereço. | Endereços da rede interna são recusados de propósito — o servidor só chama serviços externos. |
 | O kit não sai e diz que falta saldo. | Algum acessório ou item de almoxarifado do conjunto está sem estoque. A tela mostra qual. |
 | Aqui não chamamos de "Bens móveis". | Troque o nome em Configurações › Nomes dos menus. Vale para toda a organização. |
+| Sumiu o menu Analytics. | Os gráficos viraram cartões do painel. Inclua-os em Painel › Personalizar. |
+| Quero outro cartão no painel. | Painel › Personalizar. Só aparecem os cartões que o seu acesso alcança. |
+| Não acho a auditoria em Relatórios. | Ela passou para Administração › Auditoria e exige permissão própria. |
 
 <a id="suporte"></a>
 

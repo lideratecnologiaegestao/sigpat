@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUserComEscopo } from "@/lib/auth";
+import { assertCan } from "@/lib/rbac";
 import { getReport } from "@/reports/registry";
 import { Button, Card } from "@/components/ui";
 import { PrintButton } from "@/components/print-button";
@@ -11,6 +12,9 @@ export default async function RelatorioPage({ params }: { params: Promise<{ key:
   const def = getReport(key);
   if (!def) notFound();
   const { s, escopo: abrangencia } = await requireUserComEscopo();
+  // Antes não havia conferência nenhuma aqui: qualquer pessoa autenticada
+  // abria o relatório da trilha e exportava a trilha inteira.
+  await assertCan(s, def.permissao ?? "report:view");
   const { columns, rows } = await def.run(s.orgId, abrangencia);
 
   return (

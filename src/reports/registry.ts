@@ -11,6 +11,12 @@ export type Column = { key: string; label: string };
 export type ReportResult = { columns: Column[]; rows: Record<string, unknown>[] };
 export type ReportDef = {
   key: string; label: string; description: string;
+  /**
+   * Permissão exigida. Quase todo relatório se contenta com `report:view`; o da
+   * trilha não, porque expõe quem fez o quê, de qual endereço e a que horas —
+   * e exportar isso é levar dado pessoal para fora do sistema.
+   */
+  permissao?: string;
   /** `escopo` recorta o relatório à área do grupo de quem pede. */
   run: (org: number, escopo?: Escopo) => Promise<ReportResult>;
 };
@@ -108,6 +114,7 @@ export const REPORTS: Record<string, ReportDef> = {
   },
   "auditoria": {
     key: "auditoria", label: "Auditoria", description: "Últimos 500 eventos da trilha.",
+    permissao: "audit:view",
     run: async (org, escopo) => {
       const rows = await db.select({
         Quando: auditLog.occurredAt, Acao: auditLog.action, Tabela: auditLog.tableName,

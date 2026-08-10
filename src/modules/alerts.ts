@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, isNull, isNotNull, lt, lte, sql, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, consumables, licenses, maintenances } from "@/db/schema";
+import { escopoDe_, condicaoManutencao, type Escopo } from "./escopo";
 
 export type Alert = { id: number; title: string; detail: string; href: string };
 export type AlertGroups = {
@@ -12,23 +13,38 @@ export type AlertGroups = {
   total: number;
 };
 
-export async function computeAlerts(org: number): Promise<AlertGroups> {
+/**
+ * Pendências da organização.
+ *
+ * `escopo` é opcional porque há dois usos legítimos e diferentes: o resumo por
+ * e-mail e a API falam pela organização inteira; a tela fala com uma pessoa, e
+ * mostrar a ela a pendência de uma filial que ela não administra é ruído — além
+ * de contar o que existe do outro lado.
+ */
+export async function computeAlerts(org: number, escopo?: Escopo): Promise<AlertGroups> {
   const now = new Date();
   const in30 = new Date(now.getTime() + 30 * 24 * 3600 * 1000);
+  const recorte = {
+    bens: escopo ? escopoDe_.assets(escopo) : undefined,
+    consumiveis: escopo ? escopoDe_.consumables(escopo) : undefined,
+    manutencao: escopo ? condicaoManutencao(escopo) : undefined,
+  };
 
   const [overdue, low, lic, maint] = await Promise.all([
     db.select({ id: assets.id, name: assets.name, tag: assets.assetTag, due: assets.expectedCheckin })
       .from(assets)
-      .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), isNotNull(assets.assignedToId), lt(assets.expectedCheckin, now))),
+      .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), isNotNull(assets.assignedToId), lt(assets.expectedCheckin, now), recorte.bens)),
     db.select({ id: consumables.id, name: consumables.name, qty: consumables.qty, min: consumables.minQty })
       .from(consumables)
-      .where(and(eq(consumables.organizationId, org), isNull(consumables.deletedAt), sql`${consumables.qty} <= ${consumables.minQty}`)),
+      .where(and(eq(consumables.organizationId, org), isNull(consumables.deletedAt), sql`${consumables.qty} <= ${consumables.minQty}`, recorte.consumiveis)),
+    // Licença não tem filial nem departamento: é da organização inteira, e por
+    // isso não recebe recorte.
     db.select({ id: licenses.id, name: licenses.name, exp: licenses.expirationDate })
       .from(licenses)
       .where(and(eq(licenses.organizationId, org), isNull(licenses.deletedAt), isNotNull(licenses.expirationDate), lte(licenses.expirationDate, in30))),
     db.select({ id: maintenances.id, title: maintenances.title, due: maintenances.expectedCompletionDate })
       .from(maintenances)
-      .where(and(eq(maintenances.organizationId, org), isNull(maintenances.deletedAt), inArray(maintenances.status, ["scheduled", "in_progress"]), isNotNull(maintenances.expectedCompletionDate), lt(maintenances.expectedCompletionDate, now))),
+      .where(and(eq(maintenances.organizationId, org), isNull(maintenances.deletedAt), inArray(maintenances.status, ["scheduled", "in_progress"]), isNotNull(maintenances.expectedCompletionDate), lt(maintenances.expectedCompletionDate, now), recorte.manutencao)),
   ]);
 
   const fmt = (d: unknown) => (d ? new Date(d as string).toLocaleDateString("pt-BR") : "");

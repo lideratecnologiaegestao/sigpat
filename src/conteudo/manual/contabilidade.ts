@@ -170,13 +170,13 @@ export const RELATORIOS: Capitulo = {
       ],
     },
     {
-      id: "analytics",
-      titulo: "Analytics",
+      id: "painel-indicadores",
+      titulo: "Indicadores no painel",
       blocos: [
         {
           t: "p",
           texto:
-            "**Analytics** mostra os números em gráficos: patrimônio por categoria, por filial e por departamento, evolução das aquisições, custos de manutenção e uso da frota.",
+            "Os gráficos deixaram de ter tela própria: viraram **cartões do painel**, onde cada pessoa escolhe se quer vê-los. Bens por categoria, bens por situação, movimentações por mês e valores estão em **Painel › Personalizar**.",
         },
       ],
     },
@@ -192,7 +192,18 @@ export const RELATORIOS: Capitulo = {
         {
           t: "p",
           texto:
-            "Em **Relatórios › Auditoria** a trilha é consultável e exportável. Ela respeita a sua área de atuação: você vê os eventos dos registros que alcança, e não os das outras filiais.",
+            "A trilha fica em **Administração › Auditoria**, e exige permissão própria — enxergar um bem não dá direito de ver quem mexeu nele, de qual endereço e a que horas. Ela respeita a sua área de atuação: você vê os eventos dos registros que alcança, e não os das outras filiais.",
+        },
+        {
+          t: "p",
+          texto:
+            "A tela filtra por ação, assunto, pessoa e período, e cada evento tem um **detalhe** que mostra o valor antes e depois de cada campo alterado.",
+        },
+        {
+          t: "nota",
+          tom: "cuidado",
+          texto:
+            "A trilha guarda **dados pessoais**. Documento, RG, e-mail, telefone e habilitação aparecem mascarados; senhas, segredos de duas etapas e assinaturas nunca são exibidos. E **a sua consulta é registrada**, com data, hora e endereço de origem — quem olha também fica olhado. É o que a LGPD pede de quem guarda dado de terceiro.",
         },
         {
           t: "nota",

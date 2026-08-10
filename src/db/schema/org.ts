@@ -51,6 +51,12 @@ export const users = pgTable("users", {
   twoFactorConfirmedAt: timestamp("two_factor_confirmed_at", { withTimezone: true }),
   lastLoginAt: bigint("last_login_at", { mode: "number" }),
   locale: varchar("locale", { length: 10 }).notNull().default("pt-BR"),
+  /**
+   * Painel de cada um: quais cartões, em que ordem, e os atalhos que a pessoa
+   * criou. É preferência individual, não configuração da organização — o
+   * almoxarife e o tesoureiro olham para coisas diferentes na mesma entidade.
+   */
+  painel: jsonb("painel").$type<{ cartoes?: string[]; atalhos?: { rotulo: string; href: string }[] }>(),
   notes: text("notes"),
   ...trail(),
 }, (t) => [

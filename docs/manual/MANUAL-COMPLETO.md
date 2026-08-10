@@ -50,9 +50,27 @@ Cadastrou um bem sem informar a filial? Ele entra na filial ativa. O mesmo vale 
 
 > **Atenção —** Trocar de filial no cabeçalho **não esconde** os registros das outras. Ele diz onde você está trabalhando; quem decide o que você enxerga é a abrangência do seu grupo.
 
+## O painel
+
+A primeira tela depois de entrar é o **Painel**. Ele reúne os números, os gráficos e as pendências do seu dia — o que antes ficava dividido entre duas telas agora está em uma só.
+
+O painel já vem montado conforme o seu acesso: quem cuida do estoque encontra estoque, quem cuida da frota encontra frota, quem responde pela contabilidade encontra a última competência fechada. Ninguém precisa configurar nada para começar a trabalhar.
+
+Para deixá-lo do seu jeito, clique em **Personalizar**, no alto à direita:
+
+- **Incluir** um cartão da lista de disponíveis — só aparecem os que o seu acesso alcança.
+- **Remover** o que não interessa.
+- **Mover** para cima ou para baixo, definindo a ordem.
+- **Criar atalhos** para as telas que você mais usa; eles aparecem no cartão *Meus atalhos*.
+- **Voltar ao padrão** do seu grupo, quando quiser recomeçar.
+
+> **Nota —** A personalização é **sua**: não muda o painel de mais ninguém. E os números respeitam a sua área de atuação — o painel nunca soma bens de uma filial que você não administra.
+
+> **Atenção —** O painel **não mostra a trilha de auditoria**. Ela contém dados pessoais e ferramenta de conferência, não informação de trabalho diário: fica em **Administração › Auditoria**, para quem tem permissão.
+
 ## O menu
 
-No computador o menu fica à esquerda, dividido em seções que abrem e fecham (Patrimônio, Estoque, Operação, Pessoas, Contabilidade, Relatórios, Administração). O sistema lembra quais você deixou abertas. No celular o menu vira uma grade de atalhos.
+No computador o menu fica à esquerda, dividido em seções que abrem e fecham (Patrimônio, Estoque, Operação, Pessoas, Contabilidade, Relatórios, Administração, Ajuda). O sistema lembra quais você deixou abertas. No celular o menu vira uma grade de atalhos.
 
 O menu mostra apenas o que você pode usar: seções de módulos desligados (a Contabilidade, por exemplo) simplesmente não aparecem.
 
@@ -438,15 +456,19 @@ Refazer o fechamento de um mês já apurado é permitido e recalcula os valores 
 
 Precisa de um recorte que não está na lista? **Relatórios › Construtor** monta o seu: escolha as colunas, os filtros e a ordenação, e exporte.
 
-## Analytics
+## Indicadores no painel
 
-**Analytics** mostra os números em gráficos: patrimônio por categoria, por filial e por departamento, evolução das aquisições, custos de manutenção e uso da frota.
+Os gráficos deixaram de ter tela própria: viraram **cartões do painel**, onde cada pessoa escolhe se quer vê-los. Bens por categoria, bens por situação, movimentações por mês e valores estão em **Painel › Personalizar**.
 
 ## Trilha de auditoria
 
 Toda criação, alteração e desativação é registrada por gatilhos no banco de dados — não pelo programa. O registro guarda a tabela, o registro afetado, a ação, o autor, a data, o IP e os valores **antes e depois**.
 
-Em **Relatórios › Auditoria** a trilha é consultável e exportável. Ela respeita a sua área de atuação: você vê os eventos dos registros que alcança, e não os das outras filiais.
+A trilha fica em **Administração › Auditoria**, e exige permissão própria — enxergar um bem não dá direito de ver quem mexeu nele, de qual endereço e a que horas. Ela respeita a sua área de atuação: você vê os eventos dos registros que alcança, e não os das outras filiais.
+
+A tela filtra por ação, assunto, pessoa e período, e cada evento tem um **detalhe** que mostra o valor antes e depois de cada campo alterado.
+
+> **Importante —** A trilha guarda **dados pessoais**. Documento, RG, e-mail, telefone e habilitação aparecem mascarados; senhas, segredos de duas etapas e assinaturas nunca são exibidos. E **a sua consulta é registrada**, com data, hora e endereço de origem — quem olha também fica olhado. É o que a LGPD pede de quem guarda dado de terceiro.
 
 > **Importante —** A trilha é somente-inclusão: não existe tela, permissão ou comando que altere ou apague um evento já gravado.
 
@@ -635,6 +657,9 @@ Em **Configurações › Nomes dos menus** você troca o nome de qualquer item o
 | O webhook não salva o endereço. | Endereços da rede interna são recusados de propósito — o servidor só chama serviços externos. |
 | O kit não sai e diz que falta saldo. | Algum acessório ou item de almoxarifado do conjunto está sem estoque. A tela mostra qual. |
 | Aqui não chamamos de "Bens móveis". | Troque o nome em Configurações › Nomes dos menus. Vale para toda a organização. |
+| Sumiu o menu Analytics. | Os gráficos viraram cartões do painel. Inclua-os em Painel › Personalizar. |
+| Quero outro cartão no painel. | Painel › Personalizar. Só aparecem os cartões que o seu acesso alcança. |
+| Não acho a auditoria em Relatórios. | Ela passou para Administração › Auditoria e exige permissão própria. |
 
 ## Suporte
 

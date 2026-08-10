@@ -22,8 +22,15 @@ export const movementTypeEnum = pgEnum("movement_type", [
 
 export const movementSourceEnum = pgEnum("movement_source", ["web", "mobile", "portal", "api", "import"]);
 
+/**
+ * `AUDIT_VIEW` e `EXPORT` não vêm de gatilho: são gravados pela aplicação
+ * quando alguém **consulta** ou **exporta** a trilha. A LGPD pede registro do
+ * acesso a dado pessoal, e a trilha é o maior repositório deles no sistema —
+ * quem olha também fica olhado.
+ */
 export const auditActionEnum = pgEnum("audit_action", [
   "INSERT", "UPDATE", "DELETE", "SOFT_DELETE", "RESTORE", "PURGE", "LOGIN", "LOGIN_FAIL",
+  "AUDIT_VIEW", "EXPORT",
 ]);
 
 export const permEffectEnum = pgEnum("perm_effect", ["allow", "deny"]);

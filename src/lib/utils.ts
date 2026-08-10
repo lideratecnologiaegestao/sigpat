@@ -15,3 +15,10 @@ export function formatDateTime(d: Date | string | null | undefined) {
   const date = typeof d === "string" ? new Date(d) : d;
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(date);
 }
+
+/** Só a data — para prazos e agendas, onde a hora é ruído. */
+export function formatDate(d: Date | string | null | undefined) {
+  if (!d) return "—";
+  const date = typeof d === "string" ? new Date(d) : d;
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(date);
+}

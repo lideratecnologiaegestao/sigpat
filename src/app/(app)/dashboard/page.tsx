@@ -1,63 +1,51 @@
-import { sql, and, isNull, isNotNull, eq, desc } from "drizzle-orm";
-import { db } from "@/db";
-import { assets, statusLabels, auditLog, users } from "@/db/schema";
+import Link from "next/link";
+import { SlidersHorizontal } from "lucide-react";
 import { requireUserComEscopo } from "@/lib/auth";
-import { escopoDe_, condicaoAuditoria } from "@/modules/escopo";
-import { StatCard, Card } from "@/components/ui";
-import { formatDateTime } from "@/lib/utils";
+import { painelDe, carregarCartao, CARTAO_POR_CHAVE } from "@/modules/painel";
+import { CartaoView } from "@/components/painel-cartoes";
+import { Button } from "@/components/ui";
+
+export const metadata = { title: "Painel" };
 
 export default async function DashboardPage() {
-  const { s, escopo: abrangencia } = await requireUserComEscopo();
-  const org = s.orgId;
-  // os contadores seguem a abrangência: número que inclui filial alheia
-  // não ajuda ninguém e ainda revela o que existe do outro lado
-  const rec = escopoDe_.assets(abrangencia);
+  const { s, escopo } = await requireUserComEscopo();
+  const painel = await painelDe(s);
 
-  const [[total], [emUso], [manut], recent] = await Promise.all([
-    db.select({ n: sql<number>`count(*)` }).from(assets).where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), rec)),
-    db.select({ n: sql<number>`count(*)` }).from(assets).where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), isNotNull(assets.assignedToId), rec)),
-    db.select({ n: sql<number>`count(*)` })
-      .from(assets).innerJoin(statusLabels, eq(statusLabels.id, assets.statusId))
-      .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), eq(statusLabels.type, "pending"), rec)),
-    db.select({
-      id: auditLog.id, action: auditLog.action, table: auditLog.tableName,
-      recordId: auditLog.recordId, at: auditLog.occurredAt, actor: users.name,
-    }).from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId))
-      // a trilha só mostra o que a pessoa alcança; o que é de administração
-      // (papéis, tipos, plano de contas) fica para quem enxerga tudo
-      .where(and(eq(auditLog.organizationId, org), condicaoAuditoria(abrangencia)))
-      .orderBy(desc(auditLog.occurredAt)).limit(8),
-  ]);
-
-  const disponiveis = Number(total.n) - Number(emUso.n);
+  // Um cartão lento não deve segurar os outros: todos carregam juntos.
+  const cartoes = await Promise.all(
+    painel.cartoes.map(async (chave) => {
+      const def = CARTAO_POR_CHAVE.get(chave);
+      if (!def) return null;
+      return { def, dados: await carregarCartao(chave, s, escopo, painel.atalhos) };
+    }),
+  );
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-xl font-bold">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">Visão geral do patrimônio.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold">Olá, {s.name.split(" ")[0]}</h1>
+          <p className="text-sm text-muted-foreground">
+            {painel.padrao
+              ? "Este é o painel do seu grupo. Você pode montar o seu."
+              : "Seu painel, do seu jeito."}
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link href="/dashboard/personalizar"><SlidersHorizontal size={15} /> Personalizar</Link>
+        </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Ativos" value={Number(total.n)} hint="cadastrados (ativos)" />
-        <StatCard label="Em uso" value={Number(emUso.n)} hint="atribuídos" />
-        <StatCard label="Disponíveis" value={disponiveis} hint="prontos p/ uso" />
-        <StatCard label="Manutenção" value={Number(manut.n)} hint="status pendente" />
-      </div>
-
-      <Card className="p-4">
-        <h2 className="mb-3 text-sm font-semibold">Atividade recente (trilha de auditoria)</h2>
-        <ul className="divide-y text-sm">
-          {recent.length === 0 && <li className="py-3 text-muted-foreground">Sem atividade ainda.</li>}
-          {recent.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 py-2">
-              <span className="font-mono text-xs text-muted-foreground">{r.action}</span>
-              <span className="text-muted-foreground">{r.table}#{r.recordId}</span>
-              <span className="ml-auto text-xs text-muted-foreground">{r.actor ?? "sistema"} · {formatDateTime(r.at)}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      {cartoes.filter(Boolean).length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Seu painel está vazio. Use <Link href="/dashboard/personalizar" className="font-semibold text-primary hover:underline">Personalizar</Link> para
+          escolher o que aparece aqui.
+        </p>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {cartoes.map((c, i) => (c ? <CartaoView key={`${c.def.chave}-${i}`} def={c.def} dados={c.dados} /> : null))}
+        </div>
+      )}
     </div>
   );
 }

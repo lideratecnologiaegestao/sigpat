@@ -1,8 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import * as XLSX from "xlsx";
+import { headers } from "next/headers";
 import { getSession } from "@/lib/session";
+import { can } from "@/lib/rbac";
 import { escopoDe } from "@/modules/escopo";
 import { getReport } from "@/reports/registry";
+import { registrarConsulta } from "@/modules/auditoria";
 
 function csvCell(v: unknown): string {
   const s = v == null ? "" : String(v);
@@ -16,6 +19,22 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
   const { key } = await params;
   const def = getReport(key);
   if (!def) return new NextResponse("Relatório não encontrado", { status: 404 });
+
+  if (!(await can(session, def.permissao ?? "report:view"))) {
+    return new NextResponse("Sem permissão", { status: 403 });
+  }
+
+  // Exportar a trilha tira dado pessoal do sistema. Fica registrado, sempre —
+  // aqui não há janela de silêncio como na consulta em tela.
+  if (key === "auditoria") {
+    const h = await headers();
+    await registrarConsulta(session, {
+      ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+      agente: h.get("user-agent"),
+      filtro: {},
+      acao: "EXPORT",
+    });
+  }
 
   const { columns, rows } = await def.run(session.orgId, await escopoDe(session));
   const format = req.nextUrl.searchParams.get("format") ?? "csv";

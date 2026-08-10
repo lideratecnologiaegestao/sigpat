@@ -5,6 +5,7 @@
 - [O que é o SIGPAT](#o-que-e)
 - [Entrar no sistema](#entrar)
 - [O cabeçalho: onde você está trabalhando](#cabecalho)
+- [O painel](#painel)
 - [O menu](#menu)
 - [Como as listas funcionam](#listas)
 
@@ -44,11 +45,31 @@ Cadastrou um bem sem informar a filial? Ele entra na filial ativa. O mesmo vale 
 
 > **Atenção —** Trocar de filial no cabeçalho **não esconde** os registros das outras. Ele diz onde você está trabalhando; quem decide o que você enxerga é a abrangência do seu grupo.
 
+<a id="painel"></a>
+
+## O painel
+
+A primeira tela depois de entrar é o **Painel**. Ele reúne os números, os gráficos e as pendências do seu dia — o que antes ficava dividido entre duas telas agora está em uma só.
+
+O painel já vem montado conforme o seu acesso: quem cuida do estoque encontra estoque, quem cuida da frota encontra frota, quem responde pela contabilidade encontra a última competência fechada. Ninguém precisa configurar nada para começar a trabalhar.
+
+Para deixá-lo do seu jeito, clique em **Personalizar**, no alto à direita:
+
+- **Incluir** um cartão da lista de disponíveis — só aparecem os que o seu acesso alcança.
+- **Remover** o que não interessa.
+- **Mover** para cima ou para baixo, definindo a ordem.
+- **Criar atalhos** para as telas que você mais usa; eles aparecem no cartão *Meus atalhos*.
+- **Voltar ao padrão** do seu grupo, quando quiser recomeçar.
+
+> **Nota —** A personalização é **sua**: não muda o painel de mais ninguém. E os números respeitam a sua área de atuação — o painel nunca soma bens de uma filial que você não administra.
+
+> **Atenção —** O painel **não mostra a trilha de auditoria**. Ela contém dados pessoais e ferramenta de conferência, não informação de trabalho diário: fica em **Administração › Auditoria**, para quem tem permissão.
+
 <a id="menu"></a>
 
 ## O menu
 
-No computador o menu fica à esquerda, dividido em seções que abrem e fecham (Patrimônio, Estoque, Operação, Pessoas, Contabilidade, Relatórios, Administração). O sistema lembra quais você deixou abertas. No celular o menu vira uma grade de atalhos.
+No computador o menu fica à esquerda, dividido em seções que abrem e fecham (Patrimônio, Estoque, Operação, Pessoas, Contabilidade, Relatórios, Administração, Ajuda). O sistema lembra quais você deixou abertas. No celular o menu vira uma grade de atalhos.
 
 O menu mostra apenas o que você pode usar: seções de módulos desligados (a Contabilidade, por exemplo) simplesmente não aparecem.
 

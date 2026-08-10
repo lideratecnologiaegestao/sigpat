@@ -16,7 +16,8 @@
 | **Operação** | Empréstimos com termo de responsabilidade, agenda de reservas com fila, movimentações, manutenção preventiva e corretiva, solicitações, terminal de balcão, leitura por QR/código de barras, sessões de inventário |
 | **Pessoas** | Cadastro com tipos definidos pela própria entidade, habilitação de condutores |
 | **Contabilidade** *(opcional)* | Plano de contas por natureza jurídica, índices econômicos, depreciação linear, fechamento de competência, prestação de contas |
-| **Relatórios** | Catálogo pronto + construtor, exportação CSV/XLSX/PDF, analytics, trilha de auditoria, central de alertas |
+| **Painel** | Cartões montados conforme o acesso de cada um, personalizáveis: incluir, remover, reordenar e criar atalhos |
+| **Relatórios** | Catálogo pronto + construtor, exportação CSV/XLSX/PDF, central de alertas |
 | **Administração** | Usuários, grupos com abrangência por filial/departamento/categoria, listas cadastráveis, **nomes de menu no vocabulário da entidade**, identidade visual, backups, rotinas, importação de planilhas |
 
 ### Frota — controle completo de uso
@@ -34,6 +35,13 @@ Sessão própria em JWT com Argon2id, **verificação em duas etapas por aplicat
 webhooks que **não alcançam a rede interna** — conferidos no cadastro e de novo no disparo,
 sem seguir redirecionamento. E-mail único **por organização**: quem serve na igreja e na escola
 da mesma instalação tem conta nas duas.
+
+### Trilha de auditoria com cuidado de dado pessoal
+
+A trilha guarda o retrato de cada linha antes e depois de cada alteração — inclusive documento,
+contato e hash de senha. Por isso ela fica em tela própria com permissão própria, o que é sigiloso
+nunca aparece, o que é pessoal aparece mascarado, e **a consulta e a exportação são registradas**:
+quem olha também fica olhado.
 
 ### Controle de acesso em três camadas
 

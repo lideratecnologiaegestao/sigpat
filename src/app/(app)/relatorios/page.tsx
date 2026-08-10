@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { reportTemplates } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { REPORTS, getReport } from "@/reports/registry";
+import { can } from "@/lib/rbac";
 import { Button, Card } from "@/components/ui";
 import { deleteTemplateAction } from "./construtor/actions";
 import { FileBarChart, Wand2, Star } from "lucide-react";
@@ -13,6 +14,13 @@ export default async function RelatoriosPage() {
   const templates = await db.select().from(reportTemplates)
     .where(and(eq(reportTemplates.organizationId, s.orgId), isNull(reportTemplates.deletedAt)))
     .orderBy(desc(reportTemplates.id));
+
+  // Relatório que a pessoa não pode abrir também não entra no catálogo: um
+  // cartão que só serve para dar "sem permissão" é convite frustrado.
+  const catalogo = [];
+  for (const r of Object.values(REPORTS)) {
+    if (await can(s, r.permissao ?? "report:view")) catalogo.push(r);
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -48,7 +56,7 @@ export default async function RelatoriosPage() {
       <div>
         <h2 className="mb-2 text-sm font-semibold">Catálogo</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Object.values(REPORTS).map((r) => (
+          {catalogo.map((r) => (
             <Link key={r.key} href={`/relatorios/${r.key}`}>
               <Card className="flex h-full items-start gap-3 p-4 transition-colors hover:bg-muted/50">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-accent text-accent-foreground"><FileBarChart size={18} /></span>

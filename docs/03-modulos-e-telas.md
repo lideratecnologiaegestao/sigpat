@@ -19,8 +19,9 @@ esconde as seções de módulos desligados.
 
 | Rota | Tela |
 |------|------|
-| `/dashboard` | Indicadores, pendências e atividade recente (já filtrada pela abrangência) |
-| `/analytics` | Gráficos: patrimônio por categoria, filial e departamento; aquisições; custos |
+| `/dashboard` | **Painel** montado por cartões, com o padrão derivado das permissões de quem entra |
+| `/dashboard/personalizar` | Incluir, remover, reordenar cartões e criar atalhos — preferência de cada usuário |
+| `/analytics` | Redirecionamento para `/dashboard`; os gráficos viraram cartões |
 
 ## Patrimônio
 
@@ -85,7 +86,6 @@ esconde as seções de módulos desligados.
 | `/relatorios` | Catálogo: inventário geral, ativos por pessoa, empréstimos, estoque baixo, licenças, manutenções, auditoria |
 | `/relatorios/[key]` | Execução com filtros e exportação CSV/XLSX/PDF |
 | `/relatorios/construtor` | Relatório montado pelo usuário |
-| `/auditoria` | Trilha filtrada pela abrangência |
 | `/notificacoes` · `/alertas` | Avisos e central de pendências |
 
 ## Administração
@@ -109,6 +109,8 @@ esconde as seções de módulos desligados.
 | `/config/sso` | Login corporativo e diretórios |
 | `/rfid` · `/rfid/dispositivos` | Leitores fixos e portais |
 | `/importar` | Importação de planilha com mapeamento e prévia |
+| `/auditoria` | Trilha com filtros; exige `audit:view` e registra a própria consulta |
+| `/auditoria/[id]` | Evento em detalhe: campo a campo, antes e depois, com dado pessoal mascarado |
 | `/lixeira` | Desativados, com restauração |
 
 ## Ajuda
