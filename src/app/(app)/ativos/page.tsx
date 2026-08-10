@@ -42,7 +42,7 @@ export default async function AtivosPage({ searchParams }: { searchParams: Promi
   ]);
 
   // opções das ações em lote
-  const opcoes = await assetFormOptions(s.orgId);
+  const opcoes = await assetFormOptions(s.orgId, abrangencia);
   const semTombamento = await contarSemTombamento(s.orgId);
 
   return (

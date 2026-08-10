@@ -22,6 +22,7 @@
     "db:tipos": "tsx src/db/seed-tipos-cli.ts",
     "db:triggers": "tsx src/db/apply-triggers.ts",
     "db:backfill-terms": "tsx src/db/backfill-terms.ts",
+    "db:rede-exemplo": "tsx src/db/seed-cristo-salva.ts",
     "db:backup": "tsx src/db/backup-cli.ts",
     "db:restore": "tsx src/db/restore.ts"
   },

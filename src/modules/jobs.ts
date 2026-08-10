@@ -23,6 +23,7 @@ export async function generateAlertNotifications(orgId: number): Promise<number>
     ...a.lowStock.map((x) => ({ type: "low_stock", ref: `consumable:${x.id}`, title: "Estoque baixo", body: `${x.title} — ${x.detail}`, href: x.href })),
     ...a.expiringLicenses.map((x) => ({ type: "license_expiring", ref: `license:${x.id}`, title: "Licença vencendo", body: `${x.title} — ${x.detail}`, href: x.href })),
     ...a.overdueMaintenance.map((x) => ({ type: "maintenance_overdue", ref: `maint:${x.id}`, title: "Manutenção atrasada", body: `${x.title} — ${x.detail}`, href: x.href })),
+    ...a.contratosDeAluguel.map((x) => ({ type: "rent_expiring", ref: `imovel:${x.id}`, title: "Contrato de aluguel vencendo", body: `${x.title} — ${x.detail}`, href: x.href })),
   ];
 
   const desde = new Date(Date.now() - DIAS_SEM_REPETIR * 864e5);

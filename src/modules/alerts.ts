@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, isNull, isNotNull, lt, lte, sql, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, consumables, licenses, maintenances } from "@/db/schema";
+import { assets, consumables, licenses, maintenances, realEstate } from "@/db/schema";
 import { escopoDe_, condicaoManutencao, type Escopo } from "./escopo";
 
 export type Alert = { id: number; title: string; detail: string; href: string };
@@ -10,6 +10,8 @@ export type AlertGroups = {
   lowStock: Alert[];
   expiringLicenses: Alert[];
   overdueMaintenance: Alert[];
+  /** Contratos de locação a vencer ou já vencidos. */
+  contratosDeAluguel: Alert[];
   total: number;
 };
 
@@ -28,9 +30,12 @@ export async function computeAlerts(org: number, escopo?: Escopo): Promise<Alert
     bens: escopo ? escopoDe_.assets(escopo) : undefined,
     consumiveis: escopo ? escopoDe_.consumables(escopo) : undefined,
     manutencao: escopo ? condicaoManutencao(escopo) : undefined,
+    imoveis: escopo ? escopoDe_.realEstate(escopo) : undefined,
   };
 
-  const [overdue, low, lic, maint] = await Promise.all([
+  const in60 = new Date(now.getTime() + 60 * 24 * 3600 * 1000);
+
+  const [overdue, low, lic, maint, alugueis] = await Promise.all([
     db.select({ id: assets.id, name: assets.name, tag: assets.assetTag, due: assets.expectedCheckin })
       .from(assets)
       .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), isNotNull(assets.assignedToId), lt(assets.expectedCheckin, now), recorte.bens)),
@@ -45,6 +50,19 @@ export async function computeAlerts(org: number, escopo?: Escopo): Promise<Alert
     db.select({ id: maintenances.id, title: maintenances.title, due: maintenances.expectedCompletionDate })
       .from(maintenances)
       .where(and(eq(maintenances.organizationId, org), isNull(maintenances.deletedAt), inArray(maintenances.status, ["scheduled", "in_progress"]), isNotNull(maintenances.expectedCompletionDate), lt(maintenances.expectedCompletionDate, now), recorte.manutencao)),
+    // Sessenta dias é o prazo com que se renegocia um aluguel sem pressa; menos
+    // que isso já é correria, e é para evitar a correria que o alerta existe.
+    db.select({
+      id: realEstate.id, name: realEstate.name, fim: realEstate.contratoFim,
+      valor: realEstate.aluguelValor, locador: realEstate.locador,
+    })
+      .from(realEstate)
+      .where(and(
+        eq(realEstate.organizationId, org), isNull(realEstate.deletedAt),
+        eq(realEstate.occupancy, "rented"),
+        isNotNull(realEstate.contratoFim), lte(realEstate.contratoFim, in60),
+        recorte.imoveis,
+      )),
   ]);
 
   const fmt = (d: unknown) => (d ? new Date(d as string).toLocaleDateString("pt-BR") : "");
@@ -54,6 +72,20 @@ export async function computeAlerts(org: number, escopo?: Escopo): Promise<Alert
   const expiringLicenses: Alert[] = lic.map((l) => ({ id: l.id, title: l.name, detail: `Vence ${fmt(l.exp)}`, href: `/licencas/${l.id}` }));
   const overdueMaintenance: Alert[] = maint.map((m) => ({ id: m.id, title: m.title, detail: `Prevista ${fmt(m.due)}`, href: `/manutencao/${m.id}` }));
 
-  const total = overdueCheckins.length + lowStock.length + expiringLicenses.length + overdueMaintenance.length;
-  return { overdueCheckins, lowStock, expiringLicenses, overdueMaintenance, total };
+  const dinheiro = (v: unknown) =>
+    v == null ? "" : ` — ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v))}/mês`;
+  const contratosDeAluguel: Alert[] = alugueis.map((i) => {
+    const vencido = i.fim ? new Date(i.fim) < now : false;
+    return {
+      id: i.id,
+      title: i.name,
+      detail: `${vencido ? "Contrato vencido em" : "Contrato vence em"} ${fmt(i.fim)}`
+        + `${i.locador ? ` · ${i.locador}` : ""}${dinheiro(i.valor)}`,
+      href: `/imoveis/${i.id}`,
+    };
+  });
+
+  const total = overdueCheckins.length + lowStock.length + expiringLicenses.length
+    + overdueMaintenance.length + contratosDeAluguel.length;
+  return { overdueCheckins, lowStock, expiringLicenses, overdueMaintenance, contratosDeAluguel, total };
 }

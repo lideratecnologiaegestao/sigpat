@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { assets } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { assetFormOptions } from "@/modules/lookups";
 import { getOrgSettings } from "@/modules/org-settings";
 import { contextoAtivo } from "@/modules/contexto";
@@ -13,12 +13,12 @@ import { ChevronLeft } from "lucide-react";
 
 export default async function EditarAtivoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const [asset] = await db.select().from(assets)
     .where(and(eq(assets.id, Number(id)), eq(assets.organizationId, s.orgId)));
   if (!asset) notFound();
   const [options, settings, contexto] = await Promise.all([
-    assetFormOptions(s.orgId), getOrgSettings(s.orgId), contextoAtivo(s),
+    assetFormOptions(s.orgId, abrangencia), getOrgSettings(s.orgId), contextoAtivo(s),
   ]);
 
   return (

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { assets } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { assetFormOptions } from "@/modules/lookups";
 import { contarSemTombamento, PREFIXO_PADRAO } from "@/modules/assets";
 import { getOrgSettings } from "@/modules/org-settings";
@@ -18,7 +18,7 @@ type Params = { base?: string; qtd?: string; ok?: string; erro?: string };
 
 export default async function LotePage({ searchParams }: { searchParams: Promise<Params> }) {
   const sp = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
 
   // "Duplicar" abre esta tela já preenchida com os dados do bem de origem
   const baseId = sp.base ? Number(sp.base) : null;
@@ -33,7 +33,7 @@ export default async function LotePage({ searchParams }: { searchParams: Promise
     : [undefined];
 
   const [opcoes, pendentes, settings] = await Promise.all([
-    assetFormOptions(s.orgId),
+    assetFormOptions(s.orgId, abrangencia),
     contarSemTombamento(s.orgId),
     getOrgSettings(s.orgId),
   ]);

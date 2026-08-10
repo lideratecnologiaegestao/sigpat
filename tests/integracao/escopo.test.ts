@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, roleScopes } from "@/db/schema";
+import { assets, roleScopes, roles, userRoles, users } from "@/db/schema";
 import { escopoDe, condicaoDeEscopo, alcanca } from "@/modules/escopo";
 import { criarCenario, criarUsuarioComPapel, type Cenario } from "../fabrica";
 
@@ -109,6 +109,54 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("abrangência de grupo", () => 
 
     expect(alcanca(escopo, { locationId: c.locais.filialB.id, departmentId: c.deptos.midia.id })).toBe(true);
     expect(alcanca(escopo, { locationId: c.locais.filialA.id, departmentId: c.deptos.midia.id })).toBe(false);
+  });
+
+  it("o vínculo do usuário com a unidade estreita um grupo geral", async () => {
+    // O caso da rede: um grupo "Ministério de Louvor" para todas as igrejas, e
+    // o vínculo dizendo de qual igreja é cada pessoa.
+    const a = await criarUsuarioComPapel(c.org.id, "Louvor da rede");
+    await db.update(userRoles).set({ locationId: c.locais.filialA.id })
+      .where(eq(userRoles.userId, a.usuario.id));
+
+    const vistos = await visiveis(a.sessao);
+    expect(vistos).toContain("A-louvor");
+    expect(vistos).toContain("AA-louvor");   // a subárvore da unidade entra
+    expect(vistos).not.toContain("B-louvor");
+  });
+
+  it("o mesmo grupo, em unidades diferentes, enxerga coisas diferentes", async () => {
+    const [papelUnico] = await db.insert(roles).values({
+      organizationId: c.org.id, name: "Mídia da rede", slug: `midia-rede-${Date.now()}`,
+    }).returning();
+
+    const criar = async (nome: string, unidade: number) => {
+      const [u] = await db.insert(users).values({
+        organizationId: c.org.id, name: nome, email: `${nome}-${Date.now()}@teste.local`,
+        passwordHash: "x", activated: true,
+      }).returning();
+      await db.insert(userRoles).values({ userId: u.id, roleId: papelUnico.id, locationId: unidade });
+      return { userId: u.id, orgId: c.org.id, isSuperAdmin: false, name: nome, email: u.email };
+    };
+
+    const deA = await criar("midia-a", c.locais.filialA.id);
+    const deB = await criar("midia-b", c.locais.filialB.id);
+
+    expect(await visiveis(deA)).not.toContain("B-midia");
+    expect(await visiveis(deB)).not.toContain("A-midia");
+    expect(await visiveis(deB)).toContain("B-midia");
+  });
+
+  it("o vínculo estreita, nunca alarga o recorte do grupo", async () => {
+    const { papel, usuario, sessao } = await criarUsuarioComPapel(c.org.id, "Preso à Filial A");
+    await db.insert(roleScopes).values({
+      organizationId: c.org.id, roleId: papel.id, locationId: c.locais.filialA.id,
+    });
+    // vínculo aponta para uma unidade fora do recorte do grupo
+    await db.update(userRoles).set({ locationId: c.locais.filialB.id })
+      .where(eq(userRoles.userId, usuario.id));
+
+    // não vira acesso à Filial B, e também não vira acesso a tudo
+    expect(await visiveis(sessao)).toEqual([]);
   });
 
   it("somente leitura alcança para ver, mas não para alterar", async () => {

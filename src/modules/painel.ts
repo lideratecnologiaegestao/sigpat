@@ -47,7 +47,7 @@ export const CARTOES: DefinicaoCartao[] = [
   { chave: "resumo", titulo: "Resumo do patrimônio", largura: "cheia", permissao: "asset:view",
     descricao: "Quantos bens existem, quantos estão em uso, disponíveis e em manutenção." },
   { chave: "pendencias", titulo: "Precisa de você", largura: "cheia",
-    descricao: "Devoluções atrasadas, estoque no mínimo, licenças a vencer e manutenção fora do prazo." },
+    descricao: "Devoluções atrasadas, estoque no mínimo, licenças a vencer, manutenção fora do prazo e contratos de aluguel vencendo." },
   { chave: "meus-emprestimos", titulo: "Comigo agora", largura: "metade",
     descricao: "Os bens que estão sob a sua guarda, com a data prevista de devolução." },
   { chave: "valores", titulo: "Valores", largura: "cheia", permissao: "asset:view", exigeValores: true,
@@ -178,6 +178,7 @@ export async function carregarCartao(
         { titulo: "Estoque no mínimo", href: "/almoxarifado", itens: a.lowStock },
         { titulo: "Licenças a vencer", href: "/licencas", itens: a.expiringLicenses },
         { titulo: "Manutenção atrasada", href: "/manutencao", itens: a.overdueMaintenance },
+        { titulo: "Contratos de aluguel", href: "/imoveis", itens: a.contratosDeAluguel },
       ]
         .filter((g) => g.itens.length)
         .map((g) => ({

@@ -11,6 +11,12 @@ const num = (v: FormDataEntryValue | null) => {
   return v == null || v === "" || Number.isNaN(n) ? null : n;
 };
 
+/** Meio-dia para a data não escorregar de dia por causa do fuso. */
+const data = (v: FormDataEntryValue | null) => {
+  const t = String(v ?? "").trim();
+  return t ? new Date(`${t}T12:00:00`) : null;
+};
+
 function parse(formData: FormData): RealEstateInput {
   return {
     name: String(formData.get("name") ?? "").trim(),
@@ -25,6 +31,14 @@ function parse(formData: FormData): RealEstateInput {
     venalValue: num(formData.get("venalValue")),
     iptuRegistration: String(formData.get("iptuRegistration") ?? "").trim() || null,
     occupancy: String(formData.get("occupancy") ?? "own"),
+    locador: String(formData.get("locador") ?? "").trim() || null,
+    locadorContato: String(formData.get("locadorContato") ?? "").trim() || null,
+    contratoInicio: data(formData.get("contratoInicio")),
+    contratoFim: data(formData.get("contratoFim")),
+    aluguelValor: num(formData.get("aluguelValor")),
+    aluguelDiaVencimento: num(formData.get("aluguelDiaVencimento")),
+    reajusteIndice: String(formData.get("reajusteIndice") ?? "").trim().toUpperCase() || null,
+    contratoNotas: String(formData.get("contratoNotas") ?? "").trim() || null,
     notes: String(formData.get("notes") ?? "").trim() || null,
     locationId: num(formData.get("locationId")),
     categoryId: num(formData.get("categoryId")),

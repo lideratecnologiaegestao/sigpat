@@ -90,9 +90,30 @@ O passo a passo de cada tela está no [manual](docs/manual/README.md).
 | `npm run db:seed-contabil` | Instala o plano de contas e os índices econômicos |
 | `npm run db:backfill-terms` | Preenche termos de responsabilidade de registros antigos |
 | `npm run db:backup` / `npm run db:restore` | Dump e restauração do banco |
+| `npm run db:rede-exemplo` | Carrega uma rede inteira de demonstração (ver abaixo) |
 
 > Depois de acrescentar um módulo com permissões novas, rode `npm run db:permissoes`.
 > Sem isso o recurso existe mas nenhum grupo consegue recebê-lo.
+
+## Rede de demonstração
+
+`npm run db:rede-exemplo` monta a "Comunidade Evangélica Cristo Salva": sede nacional em
+Brasília, cinco subsedes regionais, a igreja sede de cada capital e congregações de bairro e de
+interior — 96 unidades, 2.400 membros, 1.152 usuários dos doze grupos, 3.813 bens, 40 veículos e
+96 imóveis, sendo 37 alugados com contrato e vencimento.
+
+Serve para conhecer o sistema com volume real: abrangência de grupo, contexto de trabalho,
+alertas e contabilidade só mostram o que fazem quando há dados suficientes para se atrapalharem.
+
+- Roda numa transação só: ou entra tudo, ou não entra nada.
+- Recusa rodar se a organização já existir — não duplica.
+- Todos os usuários têm a mesma senha, definida em `SEED_SENHA` (padrão `CristoSalva@2026`).
+  **É dado de demonstração; não use numa instalação de produção.**
+
+```bash
+npm run db:rede-exemplo
+# entre com, por exemplo, louvor.manaus-am@cristosalva.org.br
+```
 
 ## Configuração opcional
 

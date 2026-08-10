@@ -1,8 +1,9 @@
 import "server-only";
-import { and, eq, isNull, asc } from "drizzle-orm";
+import { and, eq, isNull, asc, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { assetModels, statusLabels, locations, departments, users, categories, manufacturers, suppliers, assets, customFields, people, contasContabeis } from "@/db/schema";
 import { arvoreDeCategorias } from "./catalogo";
+import type { Escopo } from "./escopo";
 
 export type CustomFieldDef = { id: number; name: string; type: string; options: string | null; required: boolean; showInList: boolean };
 
@@ -13,16 +14,33 @@ export async function activeCustomFields(org: number): Promise<CustomFieldDef[]>
     .orderBy(asc(customFields.displayOrder), asc(customFields.id));
 }
 
-export async function assetFormOptions(org: number) {
+/**
+ * Opções dos formulários e dos filtros de bens.
+ *
+ * `escopo` recorta locais e departamentos. Sem ele, a lista de filtros de quem
+ * responde por uma congregação em Manaus mostrava, num `select`, o nome de
+ * todas as unidades da rede — a listagem já isolava, mas o menu suspenso
+ * entregava a existência e o nome do que estava do outro lado.
+ */
+export async function assetFormOptions(org: number, escopo?: Escopo) {
+  const dentroDeLocais = escopo && !escopo.irrestrito
+    ? (escopo.locais.length ? inArray(locations.id, escopo.locais) : sql`false`)
+    : undefined;
+  const dentroDeDeptos = escopo && !escopo.irrestrito && escopo.departamentos.length
+    ? inArray(departments.id, escopo.departamentos)
+    : undefined;
+
   const [models, statuses, locs, deps, custom, cats, fabs, contas] = await Promise.all([
     db.select({ id: assetModels.id, name: assetModels.name }).from(assetModels)
       .where(and(eq(assetModels.organizationId, org), isNull(assetModels.deletedAt))).orderBy(asc(assetModels.name)),
     db.select({ id: statusLabels.id, name: statusLabels.name }).from(statusLabels)
       .where(and(eq(statusLabels.organizationId, org), isNull(statusLabels.deletedAt))).orderBy(asc(statusLabels.name)),
     db.select({ id: locations.id, name: locations.name }).from(locations)
-      .where(and(eq(locations.organizationId, org), isNull(locations.deletedAt))).orderBy(asc(locations.name)),
+      .where(and(eq(locations.organizationId, org), isNull(locations.deletedAt), dentroDeLocais))
+      .orderBy(asc(locations.name)),
     db.select({ id: departments.id, name: departments.name }).from(departments)
-      .where(and(eq(departments.organizationId, org), isNull(departments.deletedAt))).orderBy(asc(departments.name)),
+      .where(and(eq(departments.organizationId, org), isNull(departments.deletedAt), dentroDeDeptos))
+      .orderBy(asc(departments.name)),
     activeCustomFields(org),
     arvoreDeCategorias(org, "asset"),
     db.select({ id: manufacturers.id, name: manufacturers.name }).from(manufacturers)

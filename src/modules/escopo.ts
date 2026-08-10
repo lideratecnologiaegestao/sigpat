@@ -51,6 +51,9 @@ export const ESCOPO_TOTAL: Escopo = {
   recortes: [], soLeitura: false,
 };
 
+/** Alcança nada. Sem recorte e sem ser irrestrito, toda consulta volta vazia. */
+export const ESCOPO_NENHUM: Escopo = { ...ESCOPO_TOTAL, irrestrito: false };
+
 /**
  * Abre a subárvore de cada raiz separadamente, numa tabela hierárquica.
  * Devolve raiz → ids da sua subárvore (incluindo ela mesma).
@@ -94,7 +97,7 @@ async function descendentes(
 export async function escopoDe(s: SessionPayload): Promise<Escopo> {
   if (s.isSuperAdmin) return ESCOPO_TOTAL;
 
-  const vinculos = await db.select({ roleId: userRoles.roleId })
+  const vinculos = await db.select({ roleId: userRoles.roleId, unidadeId: userRoles.locationId })
     .from(userRoles)
     .innerJoin(roles, eq(roles.id, userRoles.roleId))
     .where(and(
@@ -103,10 +106,10 @@ export async function escopoDe(s: SessionPayload): Promise<Escopo> {
       isNull(roles.deletedAt),
       eq(roles.organizationId, s.orgId),
     ));
-  const papeis = vinculos.map((v) => v.roleId);
-  if (!papeis.length) return ESCOPO_TOTAL; // sem grupo: nada a restringir
+  if (!vinculos.length) return ESCOPO_TOTAL; // sem grupo: nada a restringir
 
-  const recortes = await db.select({
+  const papeis = [...new Set(vinculos.map((v) => v.roleId))];
+  const doPapel = await db.select({
     roleId: roleScopes.roleId,
     locationId: roleScopes.locationId,
     departmentId: roleScopes.departmentId,
@@ -121,18 +124,62 @@ export async function escopoDe(s: SessionPayload): Promise<Escopo> {
       isNull(roleScopes.deletedAt),
     ));
 
-  // Basta um grupo sem recorte para o usuário enxergar tudo: a abrangência é a
-  // união dos grupos, e o mais amplo prevalece.
-  const comRecorte = new Set(recortes.map((r) => r.roleId));
-  if (papeis.some((p) => !comRecorte.has(p))) return ESCOPO_TOTAL;
+  /*
+   * O vínculo usuário × grupo pode trazer uma **unidade**. É o que permite um
+   * grupo só — "Ministério de Louvor" — servir a uma rede inteira: a função e as
+   * permissões são as mesmas em toda parte, e quem diz de qual igreja é aquela
+   * pessoa é o vínculo dela. Sem isso, uma rede com cem congregações precisaria
+   * de cem cópias de cada grupo, e a tela de grupos viraria um paredão.
+   */
+  const comUnidade = vinculos.filter((v) => v.unidadeId != null);
+  const raizesLocal = [...new Set([
+    ...doPapel.map((r) => r.locationId),
+    ...comUnidade.map((v) => v.unidadeId),
+  ].filter((x): x is number => x != null))];
+  const raizesDepto = [...new Set(doPapel.map((r) => r.departmentId).filter((x): x is number => x != null))];
 
-  const raizesLocal = [...new Set(recortes.map((r) => r.locationId).filter((x): x is number => x != null))];
-  const raizesDepto = [...new Set(recortes.map((r) => r.departmentId).filter((x): x is number => x != null))];
-
-  const [locaisPorRaiz, departamentosPorRaiz] = await Promise.all([
+  const [locaisPorRaiz0, departamentosPorRaiz] = await Promise.all([
     descendentes(locations, s.orgId, raizesLocal),
     descendentes(departments, s.orgId, raizesDepto),
   ]);
+
+  type Recorte = (typeof doPapel)[number];
+  const recortes: Recorte[] = [];
+  let irrestrito = false;
+
+  for (const v of vinculos) {
+    const base = doPapel.filter((r) => r.roleId === v.roleId);
+
+    // Grupo sem recorte: vale a unidade do vínculo, se houver. Sem uma nem
+    // outra, o grupo é geral — e basta um geral para o usuário enxergar tudo.
+    if (!base.length) {
+      if (v.unidadeId == null) { irrestrito = true; break; }
+      recortes.push({
+        roleId: v.roleId, locationId: v.unidadeId,
+        departmentId: null, companyId: null, categoryId: null, somenteLeitura: false,
+      });
+      continue;
+    }
+
+    for (const r of base) {
+      if (v.unidadeId == null) { recortes.push(r); continue; }
+      // Vínculo estreita o recorte do grupo, nunca o alarga: a unidade só vale
+      // se estiver dentro do que o grupo já alcançava.
+      if (r.locationId == null) { recortes.push({ ...r, locationId: v.unidadeId }); continue; }
+      if (locaisPorRaiz0[r.locationId]?.includes(v.unidadeId)) {
+        recortes.push({ ...r, locationId: v.unidadeId });
+      }
+      // fora da subárvore do grupo: o recorte não se aplica a este vínculo
+    }
+  }
+
+  if (irrestrito) return ESCOPO_TOTAL;
+  // Vínculo apontando para fora do que o grupo alcança é cadastro torto. A
+  // saída segura é não enxergar nada, e não enxergar tudo.
+  if (!recortes.length) return ESCOPO_NENHUM;
+
+  const usadas = [...new Set(recortes.map((r) => r.locationId).filter((x): x is number => x != null))];
+  const locaisPorRaiz = Object.fromEntries(usadas.map((id) => [id, locaisPorRaiz0[id] ?? [id]]));
 
   return {
     irrestrito: false,

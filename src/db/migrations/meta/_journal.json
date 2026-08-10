@@ -218,6 +218,13 @@
       "when": 1786382277398,
       "tag": "0030_condemned_hydra",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1786385424522,
+      "tag": "0031_cooing_absorbing_man",
+      "breakpoints": true
     }
   ]
 }

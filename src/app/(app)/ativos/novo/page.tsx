@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { assetFormOptions } from "@/modules/lookups";
 import { getOrgSettings } from "@/modules/org-settings";
 import { contextoAtivo } from "@/modules/contexto";
@@ -8,9 +8,9 @@ import { createAssetAction } from "../actions";
 import { ChevronLeft } from "lucide-react";
 
 export default async function NovoAtivoPage() {
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const [options, settings, contexto] = await Promise.all([
-    assetFormOptions(s.orgId), getOrgSettings(s.orgId), contextoAtivo(s),
+    assetFormOptions(s.orgId, abrangencia), getOrgSettings(s.orgId), contextoAtivo(s),
   ]);
   return (
     <div className="flex flex-col gap-4">

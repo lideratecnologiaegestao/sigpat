@@ -111,7 +111,25 @@ export const realEstate = pgTable("real_estate", {
    * enxergaria os imóveis de todas.
    */
   locationId: bigint("location_id", { mode: "number" }).references(() => locations.id),
+  /** `own` (próprio), `rented` (alugado), `lent` (cedido/comodato). */
   occupancy: varchar("occupancy", { length: 64 }).notNull().default("own"),
+
+  /*
+   * Contrato de locação. Um patrimônio de rede é metade próprio e metade
+   * alugado, e o aluguel é a despesa que mais dói quando vence sem aviso —
+   * por isso a data de fim e o dia do vencimento entram no cadastro do imóvel
+   * e viram alerta, como garantia e manutenção já viravam.
+   */
+  locador: varchar("locador", { length: 200 }),
+  locadorContato: varchar("locador_contato", { length: 120 }),
+  contratoInicio: timestamp("contrato_inicio", { withTimezone: true }),
+  contratoFim: timestamp("contrato_fim", { withTimezone: true }),
+  aluguelValor: numeric("aluguel_valor", { precision: 15, scale: 2 }),
+  /** Dia do mês em que o aluguel vence (1–31). */
+  aluguelDiaVencimento: integer("aluguel_dia_vencimento"),
+  /** Índice de reajuste anual do contrato: IGPM, IPCA, INCC… */
+  reajusteIndice: varchar("reajuste_indice", { length: 32 }),
+  contratoNotas: text("contrato_notas"),
   responsibleId: bigint("responsible_id", { mode: "number" }),
   categoryId: bigint("category_id", { mode: "number" }).references(() => categories.id),
   subcategoryId: bigint("subcategory_id", { mode: "number" }).references(() => categories.id),

@@ -53,6 +53,26 @@ produziria `locais = {A, B}` e `departamentos = {Louvor, Mídia}`, e a condiçã
 `local ∈ locais AND departamento ∈ departamentos` deixaria passar **Filial B + Louvor**, que
 nenhum recorte concedeu. A condição correta é a disjunção das conjunções, recorte a recorte.
 
+### O vínculo do usuário com a unidade
+
+`user_roles.locationId` estreita o alcance do grupo **para aquele usuário**. É o que permite um
+grupo por função servir a uma rede inteira: "Ministério de Louvor" existe uma vez, e quem diz de
+qual igreja é cada pessoa é o vínculo dela.
+
+| Grupo tem recorte? | Vínculo tem unidade? | Alcance efetivo |
+|---|---|---|
+| não | não | organização inteira |
+| não | sim | a unidade do vínculo e a subárvore dela |
+| sim | não | os recortes do grupo |
+| sim | sim | cada recorte com a unidade do vínculo no lugar da do grupo — se ela estiver **dentro** da subárvore do recorte |
+| sim | sim, fora do recorte | nada (`ESCOPO_NENHUM`) |
+
+A última linha é deliberada: vínculo apontando para fora do que o grupo alcança é cadastro torto,
+e a saída segura é não enxergar nada, não enxergar tudo.
+
+Sem isso, uma rede com noventa congregações precisaria de noventa cópias de cada grupo — 1.080
+grupos e outras tantas linhas de recorte — e a tela de grupos viraria um paredão.
+
 ### Onde se aplica
 
 ```ts
@@ -108,5 +128,8 @@ dentro da organização; nunca a atravessa.
 3. Filtrar as listagens com `condicaoDeEscopo`.
 4. Guardar as gravações com `autorizar` / `autorizarCriacao`.
 5. Preencher a área a partir do contexto na criação.
-6. Acrescentar o tipo em `recorteDoRegistro` (`src/lib/guarda.ts`) e, se o módulo for auditável
+6. **Recortar também as listas de opções** (`select` de local, departamento). A listagem isolada
+   com o filtro aberto entrega, pelo menu suspenso, a existência e o nome do que está do outro
+   lado — foi o que aconteceu com `assetFormOptions` antes de receber o escopo.
+7. Acrescentar o tipo em `recorteDoRegistro` (`src/lib/guarda.ts`) e, se o módulo for auditável
    por bem, em `condicaoAuditoria`.

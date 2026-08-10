@@ -77,6 +77,9 @@ Estavam registradas aqui como dívida e foram resolvidas:
 | ESLint não configurado | `eslint.config.mjs` em *flat config*; `npm run lint` limpo |
 | Relatórios sem conferência de permissão | Cada relatório declara a sua; o da trilha exige `audit:view` |
 | Trilha de auditoria sem registro de acesso (LGPD) | Consulta e exportação são registradas, e o dado pessoal é mascarado |
+| Um grupo por unidade era inevitável numa rede | `user_roles.location_id` passou a estreitar o alcance por usuário |
+| Imóvel alugado sem contrato nem alerta | Locador, vigência, valor, dia do vencimento e índice de reajuste, com alerta 60 dias antes |
+| Filtros vazavam nomes de fora da área | `assetFormOptions` recorta locais e departamentos pela abrangência |
 
 ## Lacunas conhecidas
 

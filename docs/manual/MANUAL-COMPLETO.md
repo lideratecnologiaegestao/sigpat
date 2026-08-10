@@ -258,6 +258,10 @@ O painel de cada veículo soma tudo o que ele consumiu — combustível, manuten
 
 Imóveis também entram na contabilidade. Terreno não deprecia; edificação deprecia — o plano de contas já separa os dois.
 
+Quando o imóvel é **alugado ou cedido**, o cadastro guarda o contrato: locador e contato, início e fim, valor do aluguel, dia do vencimento e índice de reajuste.
+
+> **Atenção —** O fim do contrato vira **alerta 60 dias antes** — prazo com que se renegocia um aluguel sem pressa. Contrato já vencido aparece em vermelho na central de alertas e no painel.
+
 ## Licenças de software
 
 Em **Patrimônio › Licenças** cada licença tem um número de **assentos**. Ao atribuir a licença a uma pessoa ou a um computador, um assento é consumido; ao liberar, ele volta.
@@ -539,6 +543,14 @@ Dentro de um recorte as dimensões **se somam**: filial B + departamento Louvor 
 
 > **Nota —** Grupo **sem nenhuma área cadastrada enxerga a organização inteira**. É o comportamento de acesso geral — e é o padrão de quem nunca mexeu nessa tela.
 
+## Um grupo para uma rede inteira
+
+Uma rede com dezenas de congregações não precisa de um grupo *Louvor* para cada uma. Crie **um** grupo por função — Ministério de Louvor, Mídia, Almoxarifado — e, ao cadastrar o usuário, informe a **unidade** dele.
+
+O grupo diz o **assunto** (o louvor responde pelos instrumentos do departamento de louvor); o vínculo do usuário diz a **igreja**. O líder de louvor de Manaus e o de Recife usam o mesmo grupo e não enxergam nada um do outro.
+
+> **Nota —** A unidade do vínculo **estreita**, nunca alarga: se o grupo já é limitado a uma filial, apontar o usuário para outra não lhe dá acesso a ela — nesse caso ele não enxerga nada, que é a saída segura de um cadastro torto.
+
 ## Exemplos práticos
 
 | Precisa de | Permissões | Áreas |
@@ -548,6 +560,7 @@ Dentro de um recorte as dimensões **se somam**: filial B + departamento Louvor 
 | Coordenador que opera a Filial A e acompanha a Filial B | as permissões de operação | Duas áreas: **Filial A**; e **Filial B** marcada como somente leitura |
 | Responsável pela Filial A e por tudo abaixo dela (AA e AB) | as permissões da função | Uma área: filial **Filial A** — as filhas entram sozinhas |
 | Auditor da entidade inteira | ver, exportar, conferir | Nenhuma área (acesso geral) |
+| Rede com 90 congregações, um grupo de louvor para todas | bem: ver, criar, alterar; empréstimo | Uma área no grupo: departamento **Louvor** + categoria **Instrumentos**; a igreja vem do **vínculo de cada usuário** |
 
 ## Contexto de trabalho
 

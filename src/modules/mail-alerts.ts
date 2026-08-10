@@ -64,6 +64,7 @@ export async function enviarResumoAlertas(orgId: number, forcar = false): Promis
       ${bloco("Manutenções atrasadas", a.overdueMaintenance, "#d97706")}
       ${bloco("Licenças vencendo", a.expiringLicenses, "#2563eb")}
       ${bloco("Estoque baixo", a.lowStock, "#6b7280")}
+      ${bloco("Contratos de aluguel vencendo", a.contratosDeAluguel, "#b45309")}
       <p style="margin:26px 0 0">
         <a href="${baseUrl()}/alertas" style="background:#0d9488;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;display:inline-block">
           Ver todos os alertas

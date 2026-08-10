@@ -10,7 +10,12 @@ export type RealEstateInput = {
   acquisitionValue?: number | null; venalValue?: number | null; iptuRegistration?: string | null;
   occupancy?: string | null;   categoryId?: number | null; subcategoryId?: number | null;
   locationId?: number | null;
-notes?: string | null;
+  // contrato de locação — só fazem sentido quando a ocupação é "rented"
+  locador?: string | null; locadorContato?: string | null;
+  contratoInicio?: Date | null; contratoFim?: Date | null;
+  aluguelValor?: number | null; aluguelDiaVencimento?: number | null;
+  reajusteIndice?: string | null; contratoNotas?: string | null;
+  notes?: string | null;
 };
 
 const clean = (d: RealEstateInput) => ({
@@ -24,6 +29,14 @@ const clean = (d: RealEstateInput) => ({
   venalValue: d.venalValue != null ? String(d.venalValue) : null,
   iptuRegistration: d.iptuRegistration || null,
   occupancy: (d.occupancy || "own") as RealEstateInput["occupancy"],
+  locador: d.locador || null,
+  locadorContato: d.locadorContato || null,
+  contratoInicio: d.contratoInicio ?? null,
+  contratoFim: d.contratoFim ?? null,
+  aluguelValor: d.aluguelValor != null ? String(d.aluguelValor) : null,
+  aluguelDiaVencimento: d.aluguelDiaVencimento ?? null,
+  reajusteIndice: d.reajusteIndice || null,
+  contratoNotas: d.contratoNotas || null,
   notes: d.notes || null,
   categoryId: d.categoryId ?? null, subcategoryId: d.subcategoryId ?? null,
 });
