@@ -1,24 +1,44 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
-import { createSchedule, completeSchedule, softDeleteSchedule } from "@/modules/maintenance";
+import { createSchedule, completeSchedule, softDeleteSchedule, type TipoIntervalo } from "@/modules/maintenance";
+
+/** Para onde voltar depois de salvar — a ficha do bem ou a lista de planos. */
+function destino(formData: FormData) {
+  const v = String(formData.get("voltarPara") ?? "").trim();
+  // só caminho interno: `voltarPara` vem do formulário e não merece confiança
+  return /^\/[a-z0-9/_-]*$/i.test(v) ? v : "/manutencao/preventiva";
+}
 
 export async function createScheduleAction(formData: FormData) {
   const s = await requireUser();
   await assertCan(s, "asset:update");
   const itemId = Number(formData.get("itemId"));
   const title = String(formData.get("title") ?? "").trim();
-  if (!itemId || !title) return;
+  const volta = destino(formData);
+  if (!itemId || !title) return redirect(volta);
+
+  // Os botões de atalho ("Semestral") mandam `preset=months:6` e mandam junto o
+  // resto do formulário; o atalho tem precedência sobre os campos.
+  const preset = String(formData.get("preset") ?? "");
+  const [tipoPreset, valorPreset] = preset.includes(":") ? preset.split(":") : [null, null];
+
   const due = String(formData.get("nextDueAt") ?? "");
   const ctx = await auditContextFrom(s);
   await createSchedule(ctx, {
-    itemId, title,
-    intervalType: (String(formData.get("intervalType") ?? "days")) as "days" | "km" | "hours",
-    intervalValue: Number(formData.get("intervalValue") ?? 30),
-    nextDueAt: due ? new Date(due) : null,
+    itemId,
+    itemType: String(formData.get("itemType") ?? "asset"),
+    title,
+    maintenanceType: String(formData.get("maintenanceType") ?? "preventive"),
+    intervalType: (tipoPreset ?? String(formData.get("intervalType") ?? "months")) as TipoIntervalo,
+    intervalValue: Number(valorPreset ?? formData.get("intervalValue") ?? 6),
+    nextDueAt: due ? new Date(`${due}T12:00:00`) : null,
   });
   revalidatePath("/manutencao/preventiva");
+  revalidatePath(volta);
+  redirect(volta);
 }
 
 export async function completeScheduleAction(formData: FormData) {
@@ -28,7 +48,9 @@ export async function completeScheduleAction(formData: FormData) {
   if (!id) return;
   const ctx = await auditContextFrom(s);
   await completeSchedule(ctx, id);
-  revalidatePath("/manutencao/preventiva"); revalidatePath("/manutencao");
+  const volta = destino(formData);
+  revalidatePath("/manutencao/preventiva"); revalidatePath("/manutencao"); revalidatePath(volta);
+  redirect(volta);
 }
 
 export async function deleteScheduleAction(formData: FormData) {
@@ -38,5 +60,7 @@ export async function deleteScheduleAction(formData: FormData) {
   if (!id) return;
   const ctx = await auditContextFrom(s);
   await softDeleteSchedule(ctx, id);
-  revalidatePath("/manutencao/preventiva");
+  const volta = destino(formData);
+  revalidatePath("/manutencao/preventiva"); revalidatePath(volta);
+  redirect(volta);
 }

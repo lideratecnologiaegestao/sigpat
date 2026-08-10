@@ -18,6 +18,12 @@ import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { SignaturePad } from "@/components/signature-pad";
 import { formatDateTime, formatBRL } from "@/lib/utils";
+import { planosDoItem } from "@/modules/maintenance";
+import { opcoesDe, rotulosDe } from "@/modules/tipos";
+import { PlanosPreventivos } from "@/components/planos-preventivos";
+import {
+  createScheduleAction, completeScheduleAction, deleteScheduleAction,
+} from "../../manutencao/preventiva/actions";
 import { checkoutAssetAction, checkinAssetAction, deactivateAssetAction } from "../actions";
 import { ChevronLeft, Pencil, LogIn, LogOut, Trash2, QrCode, FileSignature, Copy } from "lucide-react";
 
@@ -92,6 +98,12 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
       : a.assignedType === "location" ? targets.locations : targets.departments;
     assignedName = pool.find((x) => x.id === a.assignedId)?.name ?? `${a.assignedType}#${a.assignedId}`;
   }
+  const [planos, tiposManutencao] = await Promise.all([
+    planosDoItem(s.orgId, assetId),
+    opcoesDe(s.orgId, "maintenance_type"),
+  ]);
+  const rotulosManutencao = await rotulosDe(s.orgId, "maintenance_type");
+
   const isAssigned = Boolean(a.assignedType && a.assignedId);
   const [acceptance] = isAssigned
     ? await db.select({ id: checkoutAcceptances.id }).from(checkoutAcceptances)
@@ -285,6 +297,17 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
           </table>
         </div>
       </Card>
+
+      {/* Manutenção periódica: vários planos por bem, cada um com o seu tipo. */}
+      <PlanosPreventivos
+        itemId={a.id}
+        planos={planos}
+        tipos={tiposManutencao}
+        rotulos={rotulosManutencao}
+        acaoCriar={createScheduleAction}
+        acaoConcluir={completeScheduleAction}
+        acaoRemover={deleteScheduleAction}
+      />
 
       {/* Histórico / Auditoria do ativo */}
       <Card className="p-4">

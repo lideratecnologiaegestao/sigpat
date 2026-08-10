@@ -1,19 +1,35 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { opcoesDe } from "@/modules/tipos";
-import { maintenanceFormOptions } from "@/modules/lookups";
+import { maintenanceFormOptions, assetFormOptions } from "@/modules/lookups";
 import { getOrgSettings } from "@/modules/org-settings";
+import { contextoAtivo, locaisDaFilial } from "@/modules/contexto";
+import { buscarBens } from "@/modules/busca-bens";
 import { Button, Card } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
+import { SeletorBem } from "@/components/seletor-bem";
 import { createMaintenanceAction } from "../actions";
 import { ChevronLeft } from "lucide-react";
 
 
 export default async function NovaManutencaoPage({ searchParams }: { searchParams: Promise<{ asset?: string }> }) {
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const TYPES = await opcoesDe(s.orgId, "maintenance_type");
   const { asset } = await searchParams;
-  const [opt, settings] = await Promise.all([maintenanceFormOptions(s.orgId), getOrgSettings(s.orgId)]);
+  const [opt, settings, contexto, opcoesBem] = await Promise.all([
+    maintenanceFormOptions(s.orgId), getOrgSettings(s.orgId),
+    contextoAtivo(s, abrangencia), assetFormOptions(s.orgId, abrangencia),
+  ]);
+
+  // Vindo da ficha de um bem (`?asset=`), ele já chega escolhido.
+  const inicial = asset
+    ? (await buscarBens(s.orgId, abrangencia, { termo: null, limite: 100 }, null))
+      .find((b) => b.id === Number(asset)) ?? null
+    : null;
+
+  const locaisDaUnidade = contexto.locationId
+    ? await locaisDaFilial(s.orgId, contexto.locationId)
+    : opcoesBem.locations;
 
   return (
     <div className="flex flex-col gap-4">
@@ -29,12 +45,18 @@ export default async function NovaManutencaoPage({ searchParams }: { searchParam
           <div className="sm:col-span-2">
             <Field label="Título" htmlFor="title" required><Input id="title" name="title" required placeholder="Ex.: Troca de tela" /></Field>
           </div>
-          <Field label="Ativo" htmlFor="itemId" required>
-            <Select id="itemId" name="itemId" required defaultValue={asset ?? ""}>
-              <option value="" disabled>Selecione…</option>
-              {opt.assets.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.tag})</option>)}
-            </Select>
-          </Field>
+          <div className="sm:col-span-2">
+            <SeletorBem
+              name="itemId" label="Bem" required inicial={inicial}
+              unidade={contexto.localNome}
+              filtros={{
+                categorias: opcoesBem.categorias.map((c) => ({ id: c.id, name: c.name })),
+                locais: locaisDaUnidade,
+                status: opcoesBem.statuses,
+              }}
+              hint="Digite o número de patrimônio e tecle Enter, ou use Buscar."
+            />
+          </div>
           <Field label="Tipo" htmlFor="maintenanceType">
             <Select id="maintenanceType" name="maintenanceType" defaultValue={TYPES.find((t) => t.padrao)?.codigo ?? ""}>
               {TYPES.map((t) => <option key={t.codigo} value={t.codigo}>{t.rotulo}</option>)}

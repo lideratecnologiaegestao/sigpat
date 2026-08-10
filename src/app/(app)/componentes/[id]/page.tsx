@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, eq, isNull, desc, asc } from "drizzle-orm";
+import { and, eq, isNull, desc } from "drizzle-orm";
 import { db } from "@/db";
 import { components, componentAssets, assets, categories, locations } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { contextoAtivo } from "@/modules/contexto";
 import { installedQty } from "@/modules/components";
 import { Alert, Badge, Button, Card } from "@/components/ui";
-import { Field, Input, Select, Textarea } from "@/components/form";
+import { Field, Input, Textarea } from "@/components/form";
+import { SeletorBem } from "@/components/seletor-bem";
 import { ConfirmButton } from "@/components/confirm-button";
 import { formatDateTime } from "@/lib/utils";
 import { instalarComponenteAction, retirarComponenteAction, desativarComponenteAction } from "../actions";
@@ -19,7 +21,8 @@ export default async function ComponentePage({
 }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const { id } = await params;
   const { ok, erro } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
+  const contexto = await contextoAtivo(s, abrangencia);
   const compId = Number(id);
 
   const [c] = await db.select({
@@ -33,7 +36,7 @@ export default async function ComponentePage({
     .where(and(eq(components.id, compId), eq(components.organizationId, s.orgId)));
   if (!c) notFound();
 
-  const [instalacoes, instalado, bens] = await Promise.all([
+  const [instalacoes, instalado] = await Promise.all([
     db.select({
       id: componentAssets.id, qty: componentAssets.qty, note: componentAssets.note,
       desde: componentAssets.assignedAt, retirado: componentAssets.removedAt,
@@ -48,9 +51,6 @@ export default async function ComponentePage({
       ))
       .orderBy(desc(componentAssets.id)).limit(100),
     installedQty(s.orgId, compId),
-    db.select({ id: assets.id, name: assets.name, tag: assets.assetTag }).from(assets)
-      .where(and(eq(assets.organizationId, s.orgId), isNull(assets.deletedAt)))
-      .orderBy(asc(assets.name)).limit(500),
   ]);
 
   const livre = c.qty - instalado;
@@ -83,12 +83,7 @@ export default async function ComponentePage({
           ) : (
             <form action={instalarComponenteAction} className="flex flex-col gap-3">
               <input type="hidden" name="id" value={c.id} />
-              <Field label="Bem" htmlFor="assetId" required>
-                <Select id="assetId" name="assetId" required defaultValue="">
-                  <option value="" disabled>Selecione…</option>
-                  {bens.map((b) => <option key={b.id} value={b.id}>{b.tag} — {b.name}</option>)}
-                </Select>
-              </Field>
+              <SeletorBem name="assetId" label="Bem" required unidade={contexto.localNome} />
               <Field label="Quantidade" htmlFor="qty" hint={`${livre} disponível(is)`}>
                 <Input id="qty" name="qty" type="number" min="1" max={livre} defaultValue="1" />
               </Field>

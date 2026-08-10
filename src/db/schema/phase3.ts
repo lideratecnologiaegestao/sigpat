@@ -10,7 +10,12 @@ export const fuelEnum = pgEnum("fuel_type", ["gasoline", "ethanol", "diesel", "f
 export const vehicleCategoryEnum = pgEnum("vehicle_category", ["car", "van", "bus", "truck", "motorcycle", "other"]);
 export const realEstateKindEnum = pgEnum("real_estate_kind", ["land", "building", "room", "other"]);
 export const occupancyEnum = pgEnum("occupancy_type", ["own", "rented", "lent"]);
-export const scheduleIntervalEnum = pgEnum("schedule_interval", ["days", "km", "hours"]);
+/**
+ * `months` existe porque é assim que a rotina é combinada na prática — "de seis
+ * em seis meses", não "a cada 180 dias". Somar meses respeita o calendário:
+ * 31/01 mais um mês é 28/02, e não 03/03.
+ */
+export const scheduleIntervalEnum = pgEnum("schedule_interval", ["days", "months", "km", "hours"]);
 export const tagTypeEnum = pgEnum("tag_type", ["qr", "barcode", "rfid_uhf", "rfid_hf", "nfc"]);
 
 /** Veículo (frota). */
@@ -146,6 +151,12 @@ export const maintenanceSchedules = pgTable("maintenance_schedules", {
   itemType: varchar("item_type", { length: 32 }).notNull().default("asset"),
   itemId: bigint("item_id", { mode: "number" }).notNull(),
   title: varchar("title", { length: 200 }).notNull(),
+  /**
+   * Que serviço é: limpeza, preventiva, calibração, troca de filtro. Vem da
+   * lista cadastrável `maintenance_type`, a mesma da ordem de manutenção — um
+   * bem tem vários planos, e o tipo é o que os distingue na lista.
+   */
+  maintenanceType: varchar("maintenance_type", { length: 64 }).notNull().default("preventive"),
   intervalType: scheduleIntervalEnum("interval_type").notNull().default("days"),
   intervalValue: integer("interval_value").notNull().default(30),
   nextDueAt: timestamp("next_due_at", { withTimezone: true }),

@@ -1,0 +1,2 @@
+ALTER TYPE "public"."schedule_interval" ADD VALUE 'months' BEFORE 'km';--> statement-breakpoint
+ALTER TABLE "maintenance_schedules" ADD COLUMN "maintenance_type" varchar(64) DEFAULT 'preventive' NOT NULL;

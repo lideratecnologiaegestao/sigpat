@@ -140,7 +140,45 @@ export const OPERACAO: Capitulo = {
         {
           t: "p",
           texto:
-            "Em **Manutenção › Preventiva** ficam os planos recorrentes — a revisão dos 10.000 km, a limpeza semestral do ar-condicionado. O sistema avisa quando a data ou a quilometragem chega.",
+            "Para escolher o bem, **digite o número de patrimônio** e tecle Enter. Sem o número em mãos, use o botão **Buscar**: abre uma janela com busca por nome, série, categoria, local e situação. A busca começa pela **unidade que está no cabeçalho** — há uma opção para ampliar a toda a sua área.",
+        },
+      ],
+    },
+    {
+      id: "preventiva",
+      titulo: "Manutenção periódica",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "Alguns bens precisam de cuidado de tempos em tempos: limpeza dos filtros do ar-condicionado a cada seis meses, revisão do compressor todo ano, limpeza da mesa de som a cada três meses. Isso se cadastra **na ficha do bem**, na seção **Manutenção periódica**.",
+        },
+        {
+          t: "p",
+          texto:
+            "Um mesmo bem pode ter **quantos planos precisar** — cada um com o seu tipo e o seu intervalo. É o que distingue a limpeza semestral da revisão anual do mesmo aparelho.",
+        },
+        {
+          t: "passos",
+          itens: [
+            "Abra a ficha do bem e vá até **Manutenção periódica**.",
+            "Escreva o que será feito (ex.: *Limpeza dos filtros*) e escolha o **tipo**.",
+            "Informe o intervalo: a cada quantos **meses**, dias, quilômetros ou horas de uso. Os atalhos *Mensal*, *Trimestral*, *Semestral* e *Anual* preenchem de uma vez.",
+            "Se quiser, informe a data da primeira vez; em branco, ela conta a partir de hoje.",
+          ],
+        },
+        {
+          t: "lista",
+          itens: [
+            "Quando a data chega, o plano aparece na **central de alertas** e no painel.",
+            "Feita a manutenção, clique em **Feita**: o sistema registra uma ordem concluída e já agenda a próxima.",
+            "Meses são somados como meses — de 31 de janeiro, seis meses depois é 31 de julho, e um mês depois é 28 de fevereiro.",
+          ],
+        },
+        {
+          t: "p",
+          texto:
+            "**Manutenção › Preventiva** reúne os planos de todos os bens em uma lista só, útil para conferir o que vence no mês.",
         },
       ],
     },

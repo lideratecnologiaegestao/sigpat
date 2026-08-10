@@ -6,6 +6,7 @@
 - [Cadastro em lote e importação](#lote)
 - [Etiquetas, QR e código de barras](#etiquetas)
 - [A ficha do bem](#ficha)
+- [Escolher um bem nas telas de operação](#escolher-bem)
 - [Desativar e restaurar](#desativar)
 
 ---
@@ -54,6 +55,17 @@ O uso do leitor de câmera exige que o sistema esteja publicado em HTTPS — os 
 A ficha reúne, em um só lugar, tudo o que aconteceu com o bem: dados de cadastro, quem está com ele, histórico de empréstimos e devoluções, movimentações, ordens de manutenção, componentes instalados, acessórios entregues, arquivos anexados e a trilha de auditoria daquele registro.
 
 Nela também ficam as ações: editar, entregar, receber de volta, mandar para manutenção, transferir de local e desativar.
+
+<a id="escolher-bem"></a>
+
+## Escolher um bem nas telas de operação
+
+Onde é preciso apontar um bem — abrir manutenção, cadastrar um plano periódico, instalar um componente —, o campo funciona sempre do mesmo jeito:
+
+- **Digite o número de patrimônio** e tecle Enter. É o caminho de quem está com o bem na mão.
+- **Buscar** abre uma janela com busca por nome, número de série, categoria, local e situação.
+
+> **Nota —** A busca começa pelos bens da **unidade que aparece no cabeçalho** — quem trabalha em uma filial procura o bem dela. Marque *procurar em toda a minha área* para ampliar.
 
 <a id="desativar"></a>
 

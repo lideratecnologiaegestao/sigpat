@@ -80,6 +80,8 @@ Estavam registradas aqui como dívida e foram resolvidas:
 | Um grupo por unidade era inevitável numa rede | `user_roles.location_id` passou a estreitar o alcance por usuário |
 | Imóvel alugado sem contrato nem alerta | Locador, vigência, valor, dia do vencimento e índice de reajuste, com alerta 60 dias antes |
 | Filtros vazavam nomes de fora da área | `assetFormOptions` recorta locais e departamentos pela abrangência |
+| Lista ordenada não escala | Campo de bem por código + modal de busca avançada, começando pela unidade do cabeçalho |
+| Plano preventivo sem tipo e só em dias | Tipo próprio e intervalo em meses, com vários planos por bem |
 
 ## Lacunas conhecidas
 

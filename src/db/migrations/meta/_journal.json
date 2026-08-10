@@ -225,6 +225,13 @@
       "when": 1786385424522,
       "tag": "0031_cooing_absorbing_man",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1786389676580,
+      "tag": "0032_nosy_famine",
+      "breakpoints": true
     }
   ]
 }

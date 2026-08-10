@@ -177,6 +177,15 @@ A ficha reúne, em um só lugar, tudo o que aconteceu com o bem: dados de cadast
 
 Nela também ficam as ações: editar, entregar, receber de volta, mandar para manutenção, transferir de local e desativar.
 
+## Escolher um bem nas telas de operação
+
+Onde é preciso apontar um bem — abrir manutenção, cadastrar um plano periódico, instalar um componente —, o campo funciona sempre do mesmo jeito:
+
+- **Digite o número de patrimônio** e tecle Enter. É o caminho de quem está com o bem na mão.
+- **Buscar** abre uma janela com busca por nome, número de série, categoria, local e situação.
+
+> **Nota —** A busca começa pelos bens da **unidade que aparece no cabeçalho** — quem trabalha em uma filial procura o bem dela. Marque *procurar em toda a minha área* para ampliar.
+
 ## Desativar e restaurar
 
 Bem quebrado, vendido ou doado não é apagado: é **desativado**. Ele sai das listas, continua em **Administração › Desativados** e pode ser restaurado a qualquer momento, com todo o histórico intacto.
@@ -337,7 +346,24 @@ Ao cancelar ou concluir uma reserva, a primeira da fila daquele item é promovid
 
 Abra uma ordem em **Operação › Manutenção › Nova**: tipo (preventiva, corretiva, garantia), bem ou veículo, fornecedor/oficina, datas de início e conclusão, custo e descrição do serviço.
 
-Em **Manutenção › Preventiva** ficam os planos recorrentes — a revisão dos 10.000 km, a limpeza semestral do ar-condicionado. O sistema avisa quando a data ou a quilometragem chega.
+Para escolher o bem, **digite o número de patrimônio** e tecle Enter. Sem o número em mãos, use o botão **Buscar**: abre uma janela com busca por nome, série, categoria, local e situação. A busca começa pela **unidade que está no cabeçalho** — há uma opção para ampliar a toda a sua área.
+
+## Manutenção periódica
+
+Alguns bens precisam de cuidado de tempos em tempos: limpeza dos filtros do ar-condicionado a cada seis meses, revisão do compressor todo ano, limpeza da mesa de som a cada três meses. Isso se cadastra **na ficha do bem**, na seção **Manutenção periódica**.
+
+Um mesmo bem pode ter **quantos planos precisar** — cada um com o seu tipo e o seu intervalo. É o que distingue a limpeza semestral da revisão anual do mesmo aparelho.
+
+1. Abra a ficha do bem e vá até **Manutenção periódica**.
+2. Escreva o que será feito (ex.: *Limpeza dos filtros*) e escolha o **tipo**.
+3. Informe o intervalo: a cada quantos **meses**, dias, quilômetros ou horas de uso. Os atalhos *Mensal*, *Trimestral*, *Semestral* e *Anual* preenchem de uma vez.
+4. Se quiser, informe a data da primeira vez; em branco, ela conta a partir de hoje.
+
+- Quando a data chega, o plano aparece na **central de alertas** e no painel.
+- Feita a manutenção, clique em **Feita**: o sistema registra uma ordem concluída e já agenda a próxima.
+- Meses são somados como meses — de 31 de janeiro, seis meses depois é 31 de julho, e um mês depois é 28 de fevereiro.
+
+**Manutenção › Preventiva** reúne os planos de todos os bens em uma lista só, útil para conferir o que vence no mês.
 
 ## Solicitações
 

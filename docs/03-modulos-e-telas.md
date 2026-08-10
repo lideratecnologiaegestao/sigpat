@@ -57,7 +57,8 @@ esconde as seções de módulos desligados.
 | `/frota/saida` · `/frota/retorno` | Saída e retorno de veículo, com avaliação do condutor |
 | `/inventario` · `/inventario/[id]` · `/inventario/[id]/campo` | Sessões de contagem; a tela de campo é para o celular |
 | `/movimentacoes` | Entradas, saídas, transferências e baixas |
-| `/manutencao` · `/manutencao/nova` · `/manutencao/[id]` · `/manutencao/preventiva` | Ordens e planos recorrentes |
+| `/manutencao` · `/manutencao/nova` · `/manutencao/[id]` | Ordens corretivas e preventivas; o bem é escolhido por código ou pelo modal de busca |
+| `/manutencao/preventiva` | Planos periódicos de todos os bens numa lista só |
 | `/solicitacoes` | Pedidos de itens com aprovação |
 | `/terminal` | Balcão: etiqueta digitada ou lida, entrega em sequência |
 | `/scan` | Leitura por câmera (exige HTTPS) |
@@ -126,5 +127,6 @@ Conteúdo em `src/conteudo/manual/` — a mesma fonte que gera `docs/manual/*.md
 
 `/api/scan`, `/api/inventario/count`, `/api/relatorios/[key]`, `/api/termos/[id]/pdf`,
 `/api/branding/[tipo]`, `/api/media/[...path]`, `/api/backups/[nome]`, `/api/captura`,
+`/api/buscar/bens` (alimenta o modal "Buscar", sempre dentro da abrangência),
 `/api/cron/run` e a API pública `v1`: `/api/v1/assets`, `/api/v1/summary`,
 `/api/v1/reports/[key]`, `/api/v1/scan/batch`, `/api/v1/tags/[code]/resolve`.

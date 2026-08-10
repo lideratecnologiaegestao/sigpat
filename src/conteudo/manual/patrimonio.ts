@@ -89,6 +89,30 @@ export const BENS_MOVEIS: Capitulo = {
       ],
     },
     {
+      id: "escolher-bem",
+      titulo: "Escolher um bem nas telas de operação",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "Onde é preciso apontar um bem — abrir manutenção, cadastrar um plano periódico, instalar um componente —, o campo funciona sempre do mesmo jeito:",
+        },
+        {
+          t: "lista",
+          itens: [
+            "**Digite o número de patrimônio** e tecle Enter. É o caminho de quem está com o bem na mão.",
+            "**Buscar** abre uma janela com busca por nome, número de série, categoria, local e situação.",
+          ],
+        },
+        {
+          t: "nota",
+          tom: "info",
+          texto:
+            "A busca começa pelos bens da **unidade que aparece no cabeçalho** — quem trabalha em uma filial procura o bem dela. Marque *procurar em toda a minha área* para ampliar.",
+        },
+      ],
+    },
+    {
       id: "desativar",
       titulo: "Desativar e restaurar",
       blocos: [
