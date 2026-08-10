@@ -6,8 +6,8 @@ import {
 } from "@/modules/contabil";
 import { PLANOS, REGIMES } from "@/db/planos-de-contas";
 import { AlertTriangle, CalendarDays, FileBarChart, ScrollText, TrendingUp } from "lucide-react";
+import { formatBRL } from "@/lib/utils";
 
-const BRL = (v: string | number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v));
 
 export default async function ContabilPage() {
   const s = await requireUser();
@@ -35,11 +35,11 @@ export default async function ContabilPage() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Último fechamento" value={ultimo?.competencia ?? "—"}
           hint={ultimo ? `${ultimo.bensProcessados} bem(ns) processado(s)` : "Nenhuma competência fechada"} />
-        <StatCard label="Valor contábil" value={ultimo ? BRL(ultimo.totalContabil) : "—"}
+        <StatCard label="Valor contábil" value={ultimo ? formatBRL(ultimo.totalContabil) : "—"}
           hint="Custo menos depreciação acumulada" />
-        <StatCard label="Valor atualizado" value={ultimo ? BRL(ultimo.totalAtualizado) : "—"}
+        <StatCard label="Valor atualizado" value={ultimo ? formatBRL(ultimo.totalAtualizado) : "—"}
           hint="Gerencial, corrigido por índice" />
-        <StatCard label="Depreciação do mês" value={ultimo ? BRL(ultimo.totalDepreciacao) : "—"}
+        <StatCard label="Depreciação do mês" value={ultimo ? formatBRL(ultimo.totalDepreciacao) : "—"}
           hint="Lançada na competência" />
       </div>
 
@@ -113,9 +113,9 @@ export default async function ContabilPage() {
                       <Link href={`/contabil/fechamento?competencia=${f.competencia}`} className="hover:underline">{f.competencia}</Link>
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">{f.bensProcessados}</td>
-                    <td className="px-3 py-2 text-right">{BRL(f.totalDepreciacao)}</td>
-                    <td className="px-3 py-2 text-right font-medium">{BRL(f.totalContabil)}</td>
-                    <td className="px-3 py-2 text-right text-muted-foreground">{BRL(f.totalAtualizado)}</td>
+                    <td className="px-3 py-2 text-right">{formatBRL(f.totalDepreciacao)}</td>
+                    <td className="px-3 py-2 text-right font-medium">{formatBRL(f.totalContabil)}</td>
+                    <td className="px-3 py-2 text-right text-muted-foreground">{formatBRL(f.totalAtualizado)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -6,8 +6,8 @@ import { getOrgSettings } from "@/modules/org-settings";
 import { listarFechamentos, posicaoImobilizado, pendenciasContabeis, comp, compAnterior } from "@/modules/contabil";
 import { fecharCompetenciaAction } from "../actions";
 import { AlertTriangle, Lock } from "lucide-react";
+import { formatBRL } from "@/lib/utils";
 
-const BRL = (v: string | number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v));
 
 export default async function FechamentoPage({
   searchParams,
@@ -72,9 +72,9 @@ export default async function FechamentoPage({
       {jaFechada && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard label="Bens processados" value={jaFechada.bensProcessados} />
-          <StatCard label="Depreciação do mês" value={BRL(jaFechada.totalDepreciacao)} />
-          <StatCard label="Valor contábil" value={BRL(jaFechada.totalContabil)} hint="Vai ao Balanço" />
-          <StatCard label="Valor atualizado" value={BRL(jaFechada.totalAtualizado)} hint="Gerencial" />
+          <StatCard label="Depreciação do mês" value={formatBRL(jaFechada.totalDepreciacao)} />
+          <StatCard label="Valor contábil" value={formatBRL(jaFechada.totalContabil)} hint="Vai ao Balanço" />
+          <StatCard label="Valor atualizado" value={formatBRL(jaFechada.totalAtualizado)} hint="Gerencial" />
         </div>
       )}
 
@@ -111,11 +111,11 @@ export default async function FechamentoPage({
                       <span className="font-medium">{g.nome}</span>
                     </td>
                     <td className="px-3 py-2 text-right text-muted-foreground">{g.itens.length}</td>
-                    <td className="px-3 py-2 text-right">{BRL(g.custo)}</td>
-                    <td className="px-3 py-2 text-right">{BRL(g.depMes)}</td>
-                    <td className="px-3 py-2 text-right text-destructive">({BRL(g.depAcum)})</td>
-                    <td className="px-3 py-2 text-right font-medium">{BRL(g.contabil)}</td>
-                    <td className="px-3 py-2 text-right text-muted-foreground">{BRL(g.atualizado)}</td>
+                    <td className="px-3 py-2 text-right">{formatBRL(g.custo)}</td>
+                    <td className="px-3 py-2 text-right">{formatBRL(g.depMes)}</td>
+                    <td className="px-3 py-2 text-right text-destructive">({formatBRL(g.depAcum)})</td>
+                    <td className="px-3 py-2 text-right font-medium">{formatBRL(g.contabil)}</td>
+                    <td className="px-3 py-2 text-right text-muted-foreground">{formatBRL(g.atualizado)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -123,11 +123,11 @@ export default async function FechamentoPage({
                 <tr className="border-t-2 bg-muted/40 font-semibold">
                   <td className="px-3 py-2">Total</td>
                   <td className="px-3 py-2 text-right">{posicao.itens}</td>
-                  <td className="px-3 py-2 text-right">{BRL(posicao.totais.custo)}</td>
-                  <td className="px-3 py-2 text-right">{BRL(posicao.totais.depMes)}</td>
-                  <td className="px-3 py-2 text-right text-destructive">({BRL(posicao.totais.depAcum)})</td>
-                  <td className="px-3 py-2 text-right">{BRL(posicao.totais.contabil)}</td>
-                  <td className="px-3 py-2 text-right">{BRL(posicao.totais.atualizado)}</td>
+                  <td className="px-3 py-2 text-right">{formatBRL(posicao.totais.custo)}</td>
+                  <td className="px-3 py-2 text-right">{formatBRL(posicao.totais.depMes)}</td>
+                  <td className="px-3 py-2 text-right text-destructive">({formatBRL(posicao.totais.depAcum)})</td>
+                  <td className="px-3 py-2 text-right">{formatBRL(posicao.totais.contabil)}</td>
+                  <td className="px-3 py-2 text-right">{formatBRL(posicao.totais.atualizado)}</td>
                 </tr>
               </tfoot>
             </table>

@@ -4,8 +4,8 @@ import { Field, Input } from "@/components/form";
 import { PrintButton } from "@/components/print-button";
 import { prestacaoDeContas, dadosDaEntidade, posicaoImobilizado, ultimaCompetenciaFechada } from "@/modules/contabil";
 import { PLANOS, REGIMES } from "@/db/planos-de-contas";
+import { formatBRL } from "@/lib/utils";
 
-const BRL = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 
 const ORIGEM: Record<string, string> = {
   compra: "Aquisição por compra",
@@ -72,10 +72,10 @@ export default async function PrestacaoPage({
       </Card>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Saldo inicial" value={BRL(rel.saldoInicial.contabil)} hint={`Posição em ${de} (mês anterior)`} />
-        <StatCard label="Aquisições no período" value={BRL(aquisicoesTotal)} hint={`${rel.aquisicoes.reduce((t, a) => t + a.quantidade, 0)} bem(ns)`} />
-        <StatCard label="Depreciação do período" value={BRL(rel.depreciacaoPeriodo)} hint="Despesa reconhecida" />
-        <StatCard label="Saldo final" value={BRL(rel.saldoFinal.contabil)} hint={`${rel.saldoFinal.bens} bem(ns) em ${ate}`} />
+        <StatCard label="Saldo inicial" value={formatBRL(rel.saldoInicial.contabil)} hint={`Posição em ${de} (mês anterior)`} />
+        <StatCard label="Aquisições no período" value={formatBRL(aquisicoesTotal)} hint={`${rel.aquisicoes.reduce((t, a) => t + a.quantidade, 0)} bem(ns)`} />
+        <StatCard label="Depreciação do período" value={formatBRL(rel.depreciacaoPeriodo)} hint="Despesa reconhecida" />
+        <StatCard label="Saldo final" value={formatBRL(rel.saldoFinal.contabil)} hint={`${rel.saldoFinal.bens} bem(ns) em ${ate}`} />
       </div>
 
       <Card className="p-5">
@@ -86,24 +86,24 @@ export default async function PrestacaoPage({
             <tbody className="tabular-nums">
               <tr className="border-b">
                 <td className="py-2">Saldo contábil inicial</td>
-                <td className="py-2 text-right font-medium">{BRL(rel.saldoInicial.contabil)}</td>
+                <td className="py-2 text-right font-medium">{formatBRL(rel.saldoInicial.contabil)}</td>
               </tr>
               <tr className="border-b">
                 <td className="py-2 pl-4">(+) Aquisições e incorporações</td>
-                <td className="py-2 text-right text-green-600 dark:text-green-400">{BRL(aquisicoesTotal)}</td>
+                <td className="py-2 text-right text-green-600 dark:text-green-400">{formatBRL(aquisicoesTotal)}</td>
               </tr>
               <tr className="border-b">
                 <td className="py-2 pl-4">(−) Depreciação do período</td>
-                <td className="py-2 text-right text-destructive">({BRL(rel.depreciacaoPeriodo)})</td>
+                <td className="py-2 text-right text-destructive">({formatBRL(rel.depreciacaoPeriodo)})</td>
               </tr>
               <tr className="border-b-2 font-semibold">
                 <td className="py-2">Saldo contábil final</td>
-                <td className="py-2 text-right">{BRL(rel.saldoFinal.contabil)}</td>
+                <td className="py-2 text-right">{formatBRL(rel.saldoFinal.contabil)}</td>
               </tr>
               <tr>
                 <td className="py-2 text-muted-foreground">Variação no período</td>
                 <td className={`py-2 text-right font-medium ${movimento < 0 ? "text-destructive" : "text-green-600 dark:text-green-400"}`}>
-                  {movimento >= 0 ? "+" : "−"}{BRL(Math.abs(movimento))}
+                  {movimento >= 0 ? "+" : "−"}{formatBRL(Math.abs(movimento))}
                 </td>
               </tr>
             </tbody>
@@ -142,7 +142,7 @@ export default async function PrestacaoPage({
                 <tr key={a.origem} className="border-b last:border-0">
                   <td className="px-3 py-2">{ORIGEM[a.origem] ?? a.origem}</td>
                   <td className="px-3 py-2 text-right text-muted-foreground">{a.quantidade}</td>
-                  <td className="px-3 py-2 text-right font-medium">{BRL(a.valor)}</td>
+                  <td className="px-3 py-2 text-right font-medium">{formatBRL(a.valor)}</td>
                 </tr>
               ))}
             </tbody>
@@ -169,7 +169,7 @@ export default async function PrestacaoPage({
               {posicao.grupos.map((g) => (
                 <tr key={g.codigo} className="border-b last:border-0">
                   <td className="px-3 py-2">{g.nome}</td>
-                  <td className="px-3 py-2 text-right font-medium">{BRL(g.contabil)}</td>
+                  <td className="px-3 py-2 text-right font-medium">{formatBRL(g.contabil)}</td>
                   <td className="px-3 py-2 text-right text-muted-foreground">
                     {posicao.totais.contabil > 0 ? `${((g.contabil / posicao.totais.contabil) * 100).toFixed(1)}%` : "—"}
                   </td>

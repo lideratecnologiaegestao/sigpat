@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, isNull, isNotNull, lt, lte, sql, inArray } from "drizzle-orm";
 import { db } from "@/db";
+import { formatBRL } from "@/lib/utils";
 import { assets, consumables, licenses, maintenances, realEstate } from "@/db/schema";
 import { escopoDe_, condicaoManutencao, type Escopo } from "./escopo";
 
@@ -72,8 +73,7 @@ export async function computeAlerts(org: number, escopo?: Escopo): Promise<Alert
   const expiringLicenses: Alert[] = lic.map((l) => ({ id: l.id, title: l.name, detail: `Vence ${fmt(l.exp)}`, href: `/licencas/${l.id}` }));
   const overdueMaintenance: Alert[] = maint.map((m) => ({ id: m.id, title: m.title, detail: `Prevista ${fmt(m.due)}`, href: `/manutencao/${m.id}` }));
 
-  const dinheiro = (v: unknown) =>
-    v == null ? "" : ` — ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v))}/mês`;
+  const dinheiro = (v: unknown) => (v == null ? "" : ` — ${formatBRL(v as string)}/mês`);
   const contratosDeAluguel: Alert[] = alugueis.map((i) => {
     const vencido = i.fim ? new Date(i.fim) < now : false;
     return {

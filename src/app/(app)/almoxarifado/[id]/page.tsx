@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { getOrgSettings } from "@/modules/org-settings";
 import { Badge, Button, Card } from "@/components/ui";
 import { Field, Input, Textarea } from "@/components/form";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, formatBRL } from "@/lib/utils";
 import { stockInAction, stockOutAction } from "../actions";
 import { ChevronLeft, ArrowDownToLine, ArrowUpFromLine, AlertTriangle } from "lucide-react";
 
@@ -95,7 +95,7 @@ export default async function ConsumivelFichaPage({ params }: { params: Promise<
           <dl className="grid gap-2 text-sm">
             <div className="flex justify-between"><dt className="text-muted-foreground">Saldo atual</dt><dd className="font-medium tabular-nums">{c.qty} {c.unit}</dd></div>
             <div className="flex justify-between"><dt className="text-muted-foreground">Estoque mínimo</dt><dd className="tabular-nums">{c.minQty}</dd></div>
-            {settings.showValues && <div className="flex justify-between"><dt className="text-muted-foreground">Custo unitário</dt><dd>{c.cost ? `R$ ${c.cost}` : "—"}</dd></div>}
+            {settings.showValues && <div className="flex justify-between"><dt className="text-muted-foreground">Custo unitário</dt><dd>{formatBRL(c.cost)}</dd></div>}
           </dl>
           {c.notes && <p className="mt-3 border-t pt-3 text-sm text-muted-foreground">{c.notes}</p>}
         </Card>

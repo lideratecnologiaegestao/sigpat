@@ -3,8 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { Card, Badge, Button } from "@/components/ui";
 import { PrintButton } from "@/components/print-button";
 import { relatorioValores, anosComFechamento, dadosDaEntidade, PERIODICIDADES, type Periodicidade } from "@/modules/contabil";
+import { formatBRL } from "@/lib/utils";
 
-const BRL = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 
 export default async function RelatorioPage({
   searchParams,
@@ -95,11 +95,11 @@ export default async function RelatorioPage({
                           : <>{l.rotulo} <span className="text-xs">(em aberto)</span></>}
                       </td>
                       <td className="px-3 py-2 text-right">{l.fechado ? l.bens : "—"}</td>
-                      <td className="px-3 py-2 text-right">{l.fechado ? BRL(l.custo) : "—"}</td>
-                      <td className="px-3 py-2 text-right">{l.fechado ? BRL(l.depreciacaoPeriodo) : "—"}</td>
-                      <td className="px-3 py-2 text-right">{l.fechado ? `(${BRL(l.depAcum)})` : "—"}</td>
-                      <td className="px-3 py-2 text-right font-medium">{l.fechado ? BRL(l.contabil) : "—"}</td>
-                      <td className="px-3 py-2 text-right">{l.fechado ? BRL(l.atualizado) : "—"}</td>
+                      <td className="px-3 py-2 text-right">{l.fechado ? formatBRL(l.custo) : "—"}</td>
+                      <td className="px-3 py-2 text-right">{l.fechado ? formatBRL(l.depreciacaoPeriodo) : "—"}</td>
+                      <td className="px-3 py-2 text-right">{l.fechado ? `(${formatBRL(l.depAcum)})` : "—"}</td>
+                      <td className="px-3 py-2 text-right font-medium">{l.fechado ? formatBRL(l.contabil) : "—"}</td>
+                      <td className="px-3 py-2 text-right">{l.fechado ? formatBRL(l.atualizado) : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -114,7 +114,7 @@ export default async function RelatorioPage({
               <b className={variacao < 0 ? "text-destructive" : "text-green-600 dark:text-green-400"}>
                 {Math.abs(variacao).toFixed(1)}%
               </b>. A diferença entre o valor contábil e o atualizado é o efeito da correção por índices
-              — {BRL(ultimo.atualizado - ultimo.contabil)} no último período fechado.
+              — {formatBRL(ultimo.atualizado - ultimo.contabil)} no último período fechado.
             </p>
           )}
 
@@ -144,10 +144,10 @@ export default async function RelatorioPage({
                           <span className="font-medium">{g.nome}</span>
                         </td>
                         <td className="px-3 py-2 text-right text-muted-foreground">{g.itens.length}</td>
-                        <td className="px-3 py-2 text-right">{BRL(g.custo)}</td>
-                        <td className="px-3 py-2 text-right text-destructive">({BRL(g.depAcum)})</td>
-                        <td className="px-3 py-2 text-right font-medium">{BRL(g.contabil)}</td>
-                        <td className="px-3 py-2 text-right text-muted-foreground">{BRL(g.atualizado)}</td>
+                        <td className="px-3 py-2 text-right">{formatBRL(g.custo)}</td>
+                        <td className="px-3 py-2 text-right text-destructive">({formatBRL(g.depAcum)})</td>
+                        <td className="px-3 py-2 text-right font-medium">{formatBRL(g.contabil)}</td>
+                        <td className="px-3 py-2 text-right text-muted-foreground">{formatBRL(g.atualizado)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -155,10 +155,10 @@ export default async function RelatorioPage({
                     <tr className="border-t-2 bg-muted/40 font-semibold">
                       <td className="px-3 py-2">Total</td>
                       <td className="px-3 py-2 text-right">{rel.detalhe.itens}</td>
-                      <td className="px-3 py-2 text-right">{BRL(rel.detalhe.totais.custo)}</td>
-                      <td className="px-3 py-2 text-right text-destructive">({BRL(rel.detalhe.totais.depAcum)})</td>
-                      <td className="px-3 py-2 text-right">{BRL(rel.detalhe.totais.contabil)}</td>
-                      <td className="px-3 py-2 text-right">{BRL(rel.detalhe.totais.atualizado)}</td>
+                      <td className="px-3 py-2 text-right">{formatBRL(rel.detalhe.totais.custo)}</td>
+                      <td className="px-3 py-2 text-right text-destructive">({formatBRL(rel.detalhe.totais.depAcum)})</td>
+                      <td className="px-3 py-2 text-right">{formatBRL(rel.detalhe.totais.contabil)}</td>
+                      <td className="px-3 py-2 text-right">{formatBRL(rel.detalhe.totais.atualizado)}</td>
                     </tr>
                   </tfoot>
                 </table>

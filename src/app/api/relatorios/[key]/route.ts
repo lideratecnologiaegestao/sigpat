@@ -6,6 +6,7 @@ import { can } from "@/lib/rbac";
 import { escopoDe } from "@/modules/escopo";
 import { getReport } from "@/reports/registry";
 import { registrarConsulta } from "@/modules/auditoria";
+import { formatBRL } from "@/lib/utils";
 
 function csvCell(v: unknown): string {
   const s = v == null ? "" : String(v);
@@ -39,9 +40,31 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
   const { columns, rows } = await def.run(session.orgId, await escopoDe(session));
   const format = req.nextUrl.searchParams.get("format") ?? "csv";
 
+  const ehDinheiro = (chave: string) => def.moeda?.includes(chave) ?? false;
+
   if (format === "xlsx") {
-    const data = rows.map((r) => Object.fromEntries(columns.map((c) => [c.label, r[c.key]])));
+    // No XLSX o dinheiro vai como **número**, com máscara de moeda: assim o
+    // Excel mostra "R$ 1.234,56" no formato de quem abre e continua somando a
+    // coluna. Texto formatado ficaria bonito e não somaria.
+    const data = rows.map((r) => Object.fromEntries(columns.map((c) => [
+      c.label,
+      ehDinheiro(c.key) && r[c.key] != null ? Number(r[c.key]) : r[c.key],
+    ])));
     const ws = XLSX.utils.json_to_sheet(data);
+
+    const colunasDinheiro = columns
+      .map((c, i) => (ehDinheiro(c.key) ? i : -1))
+      .filter((i) => i >= 0);
+    for (const i of colunasDinheiro) {
+      for (let linha = 2; linha <= rows.length + 1; linha++) {
+        const celula = ws[XLSX.utils.encode_cell({ c: i, r: linha - 1 })];
+        if (celula && typeof celula.v === "number") {
+          celula.t = "n";
+          celula.z = 'R$ #,##0.00';
+        }
+      }
+    }
+
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Relatorio");
     const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
@@ -53,8 +76,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
     });
   }
 
+  // CSV separado por ponto e vírgula e com vírgula decimal: é o que o Excel em
+  // português abre sem perguntar nada.
   const header = columns.map((c) => csvCell(c.label)).join(";");
-  const lines = rows.map((r) => columns.map((c) => csvCell(r[c.key])).join(";"));
+  const lines = rows.map((r) => columns.map((c) => csvCell(
+    ehDinheiro(c.key) ? formatBRL(r[c.key] as string | number | null, "") : r[c.key],
+  )).join(";"));
   const csv = "﻿" + [header, ...lines].join("\r\n"); // BOM p/ Excel abrir UTF-8
   return new NextResponse(csv, {
     headers: {

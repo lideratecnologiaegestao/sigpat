@@ -3,11 +3,9 @@ import {
   AlertTriangle, ArrowRight, CalendarDays, Car, ClipboardList, HandCoins, Landmark, Link2,
 } from "lucide-react";
 import { Card, StatCard, Badge } from "@/components/ui";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatBRL, formatInteiro } from "@/lib/utils";
 import type { DadosCartao, DefinicaoCartao, Barra } from "@/modules/painel";
 
-const BRL = (v: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(v);
 
 function Barras({ dados }: { dados: Barra[] }) {
   const max = Math.max(1, ...dados.map((d) => d.value));
@@ -27,7 +25,7 @@ function Barras({ dados }: { dados: Barra[] }) {
               }}
             />
           </span>
-          <span className="text-right font-semibold tabular-nums">{d.value}</span>
+          <span className="text-right font-semibold tabular-nums">{formatInteiro(d.value)}</span>
         </div>
       ))}
     </div>
@@ -71,10 +69,10 @@ export function CartaoView({ def, dados }: { def: DefinicaoCartao; dados: DadosC
     case "resumo":
       return (
         <div className="grid grid-cols-2 gap-4 lg:col-span-2 lg:grid-cols-4">
-          <StatCard label="Bens cadastrados" value={dados.total} hint="ativos na sua área" />
-          <StatCard label="Em uso" value={dados.emUso} hint="sob responsabilidade de alguém" />
-          <StatCard label="Disponíveis" value={dados.disponiveis} hint="prontos para entrega" />
-          <StatCard label="Em manutenção" value={dados.manutencao} hint="fora de operação" />
+          <StatCard label="Bens cadastrados" value={formatInteiro(dados.total)} hint="ativos na sua área" />
+          <StatCard label="Em uso" value={formatInteiro(dados.emUso)} hint="sob responsabilidade de alguém" />
+          <StatCard label="Disponíveis" value={formatInteiro(dados.disponiveis)} hint="prontos para entrega" />
+          <StatCard label="Em manutenção" value={formatInteiro(dados.manutencao)} hint="fora de operação" />
         </div>
       );
 
@@ -136,9 +134,9 @@ export function CartaoView({ def, dados }: { def: DefinicaoCartao; dados: DadosC
     case "valores":
       return (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-2">
-          <StatCard label="Bens móveis" value={BRL(dados.patrimonio)} hint="valor de aquisição" />
-          <StatCard label="Bens imóveis" value={BRL(dados.imoveis)} hint="venal ou de aquisição" />
-          <StatCard label="Manutenção" value={BRL(dados.manutencao)} hint="custo acumulado" />
+          <StatCard label="Bens móveis" value={formatBRL(dados.patrimonio)} hint="valor de aquisição" />
+          <StatCard label="Bens imóveis" value={formatBRL(dados.imoveis)} hint="venal ou de aquisição" />
+          <StatCard label="Manutenção" value={formatBRL(dados.manutencao)} hint="custo acumulado" />
         </div>
       );
 

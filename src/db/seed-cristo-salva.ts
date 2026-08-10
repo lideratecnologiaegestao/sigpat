@@ -225,7 +225,7 @@ async function main() {
        * quem diz é o vínculo dela com a unidade, logo abaixo — por isso doze
        * grupos bastam para uma rede de quase cem congregações.
        */
-      const departmentId = deptoPorNome.get(g.departamento) ?? null;
+      const departmentId = g.soDoDepartamento ? deptoPorNome.get(g.departamento) ?? null : null;
       const categoryId = g.categoria ? catPorNome.get(g.categoria) ?? null : null;
       if (departmentId || categoryId) {
         await tx.insert(s.roleScopes).values({

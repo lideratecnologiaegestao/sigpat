@@ -17,6 +17,12 @@ export type ReportDef = {
    * e exportar isso é levar dado pessoal para fora do sistema.
    */
   permissao?: string;
+  /**
+   * Colunas que carregam dinheiro. A tela e o CSV as formatam no padrão
+   * brasileiro; o XLSX guarda o número e aplica a máscara, para a planilha
+   * continuar somando.
+   */
+  moeda?: string[];
   /** `escopo` recorta o relatório à área do grupo de quem pede. */
   run: (org: number, escopo?: Escopo) => Promise<ReportResult>;
 };
@@ -99,6 +105,7 @@ export const REPORTS: Record<string, ReportDef> = {
   },
   "manutencoes": {
     key: "manutencoes", label: "Manutenções", description: "Ordens de manutenção e custos.",
+    moeda: ["Custo"],
     run: async (org, escopo) => {
       const rows = await db.select({
         Titulo: maintenances.title, Ativo: assets.name, Tipo: maintenances.maintenanceType,

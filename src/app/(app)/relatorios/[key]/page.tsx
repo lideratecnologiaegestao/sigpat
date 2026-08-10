@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUserComEscopo } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
+import { formatBRL } from "@/lib/utils";
 import { getReport } from "@/reports/registry";
 import { Button, Card } from "@/components/ui";
 import { PrintButton } from "@/components/print-button";
@@ -50,7 +51,16 @@ export default async function RelatorioPage({ params }: { params: Promise<{ key:
                 )}
                 {rows.map((r, i) => (
                   <tr key={i} className="border-b last:border-0">
-                    {columns.map((c) => <td key={c.key} className="px-3 py-2">{r[c.key] != null ? String(r[c.key]) : "—"}</td>)}
+                    {columns.map((c) => {
+                      const ehDinheiro = def.moeda?.includes(c.key);
+                      return (
+                        <td key={c.key} className={ehDinheiro ? "px-3 py-2 text-right tabular-nums" : "px-3 py-2"}>
+                          {ehDinheiro
+                            ? formatBRL(r[c.key] as string | number | null)
+                            : r[c.key] != null ? String(r[c.key]) : "—"}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>

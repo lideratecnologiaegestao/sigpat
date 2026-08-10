@@ -8,7 +8,7 @@ import { alcanca } from "@/modules/escopo";
 import { opcoesDe, rotulosDe } from "@/modules/tipos";
 import { getOrgSettings } from "@/modules/org-settings";
 import { Badge, Button, Card } from "@/components/ui";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, formatBRL } from "@/lib/utils";
 import { deactivateRealEstateAction } from "../actions";
 import { ChevronLeft, Pencil, Trash2, MapPin } from "lucide-react";
 
@@ -55,7 +55,7 @@ export default async function ImovelFichaPage({ params }: { params: Promise<{ id
           {[
             ["Matrícula", r.registrationNumber], ["Inscrição IPTU", r.iptuRegistration], ["Responsável", resp],
             ["Área total", r.areaTotal ? `${r.areaTotal} m²` : null], ["Área construída", r.areaBuilt ? `${r.areaBuilt} m²` : null],
-            ...(settings.showValues ? [["Aquisição", r.acquisitionValue ? `R$ ${r.acquisitionValue}` : null], ["Valor venal", r.venalValue ? `R$ ${r.venalValue}` : null]] : []),
+            ...(settings.showValues ? [["Aquisição", r.acquisitionValue ? formatBRL(r.acquisitionValue) : null], ["Valor venal", r.venalValue ? formatBRL(r.venalValue) : null]] : []),
             ["Data de aquisição", r.acquisitionDate ? formatDateTime(r.acquisitionDate) : null],
           ].map(([k, v]) => (
             <div key={k as string}><dt className="text-xs uppercase tracking-wide text-muted-foreground">{k}</dt><dd className="mt-0.5">{(v as string) ?? "—"}</dd></div>

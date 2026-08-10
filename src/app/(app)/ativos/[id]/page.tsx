@@ -17,7 +17,7 @@ import { getOrgSettings } from "@/modules/org-settings";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { SignaturePad } from "@/components/signature-pad";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, formatBRL } from "@/lib/utils";
 import { checkoutAssetAction, checkinAssetAction, deactivateAssetAction } from "../actions";
 import { ChevronLeft, Pencil, LogIn, LogOut, Trash2, QrCode, FileSignature, Copy } from "lucide-react";
 
@@ -135,7 +135,7 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
               ["Categoria", a.categoria], ["Subcategoria", a.subcategoria],
               ["Marca", a.marca], ["Modelo", a.modelName ?? a.model],
               ["Série", a.serial], ["Local", a.location], ["Departamento", a.department],
-              ...(settings.showValues ? [["Custo", a.purchaseCost ? `R$ ${a.purchaseCost}` : null]] : []),
+              ...(settings.showValues ? [["Custo", a.purchaseCost ? formatBRL(a.purchaseCost) : null]] : []),
               ["Último check-out", a.lastCheckout ? formatDateTime(a.lastCheckout) : null],
               ["Devolução prevista", a.expectedCheckin ? formatDateTime(a.expectedCheckin) : null],
             ].map(([k, v]) => (

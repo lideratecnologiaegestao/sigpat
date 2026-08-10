@@ -163,6 +163,15 @@ export type GrupoDef = {
   departamento: string;
   /** Categoria pela qual o grupo é responsável, quando há uma. */
   categoria?: string;
+  /**
+   * Se o grupo enxerga só o próprio departamento.
+   *
+   * Vale para ministério — o louvor responde pelos instrumentos do louvor. Não
+   * vale para quem serve a unidade inteira: o tesoureiro precisa somar todo o
+   * patrimônio da igreja, e o almoxarife atende todos os ministérios. Para
+   * esses, o recorte é a unidade do vínculo, e mais nada.
+   */
+  soDoDepartamento?: boolean;
   /** Tipo de pessoa predominante no grupo. */
   tipoPessoa: string;
   permissoes: string[];
@@ -182,17 +191,17 @@ export const GRUPOS: GrupoDef[] = [
     permissoes: [...OPERA_BENS, "person:view", "kit:view", "real_estate:view"],
   },
   {
-    chave: "louvor", nome: "Ministério de Louvor", departamento: "Ministério de Louvor",
+    chave: "louvor", soDoDepartamento: true, nome: "Ministério de Louvor", departamento: "Ministério de Louvor",
     categoria: "Instrumentos musicais", tipoPessoa: "lider_de_louvor",
     permissoes: [...OPERA_BENS, "kit:view", "kit:checkout", "kit:checkin"],
   },
   {
-    chave: "midia", nome: "Ministério de Mídia", departamento: "Ministério de Mídia",
+    chave: "midia", soDoDepartamento: true, nome: "Ministério de Mídia", departamento: "Ministério de Mídia",
     categoria: "Áudio e vídeo", tipoPessoa: "lider_de_midia",
     permissoes: [...OPERA_BENS, "kit:view", "kit:checkout", "kit:checkin"],
   },
   {
-    chave: "artisticas", nome: "Ministério de Expressões Artísticas", departamento: "Expressões Artísticas",
+    chave: "artisticas", soDoDepartamento: true, nome: "Ministério de Expressões Artísticas", departamento: "Expressões Artísticas",
     categoria: "Cenografia e figurino", tipoPessoa: "lider_ministerial",
     permissoes: [...OPERA_BENS],
   },
@@ -206,19 +215,19 @@ export const GRUPOS: GrupoDef[] = [
     permissoes: [...OPERA_BENS, "asset:audit", "report:view"],
   },
   {
-    chave: "escola-lideres", nome: "Escola de Líderes", departamento: "Escola de Líderes", tipoPessoa: "lider_ministerial",
+    chave: "escola-lideres", soDoDepartamento: true, nome: "Escola de Líderes", departamento: "Escola de Líderes", tipoPessoa: "lider_ministerial",
     permissoes: [...SO_VE, "asset:checkout", "asset:checkin"],
   },
   {
-    chave: "rede-jovens", nome: "Rede de Jovens", departamento: "Rede de Jovens", tipoPessoa: "lider_de_celula",
+    chave: "rede-jovens", soDoDepartamento: true, nome: "Rede de Jovens", departamento: "Rede de Jovens", tipoPessoa: "lider_de_celula",
     permissoes: [...SO_VE, "asset:checkout", "asset:checkin"],
   },
   {
-    chave: "rede-adultos", nome: "Rede de Adultos", departamento: "Rede de Adultos", tipoPessoa: "lider_de_celula",
+    chave: "rede-adultos", soDoDepartamento: true, nome: "Rede de Adultos", departamento: "Rede de Adultos", tipoPessoa: "lider_de_celula",
     permissoes: [...SO_VE, "asset:checkout", "asset:checkin"],
   },
   {
-    chave: "rede-casais", nome: "Rede de Casais", departamento: "Rede de Casais", tipoPessoa: "lider_de_celula",
+    chave: "rede-casais", soDoDepartamento: true, nome: "Rede de Casais", departamento: "Rede de Casais", tipoPessoa: "lider_de_celula",
     permissoes: [...SO_VE, "asset:checkout", "asset:checkin"],
   },
   {

@@ -10,6 +10,7 @@ import { Badge, Button, Card } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
 import { Building2, Plus } from "lucide-react";
+import { formatBRL, formatValor } from "@/lib/utils";
 
 
 export default async function ImoveisPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
@@ -74,8 +75,8 @@ export default async function ImoveisPage({ searchParams }: { searchParams: Prom
                     <td className="px-3 py-2 font-medium"><Link href={`/imoveis/${r.id}`} className="hover:underline">{r.name}</Link></td>
                     <td className="px-3 py-2 text-muted-foreground">{KIND[r.kind] ?? r.kind}</td>
                     <td className="px-3 py-2 text-muted-foreground">{r.reg ?? "—"}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.area ?? "—"}</td>
-                    {settings.showValues && <td className="px-3 py-2 text-right tabular-nums">{r.venal ? `R$ ${r.venal}` : "—"}</td>}
+                    <td className="px-3 py-2 text-right tabular-nums">{formatValor(r.area, 2)}</td>
+                    {settings.showValues && <td className="px-3 py-2 text-right tabular-nums">{formatBRL(r.venal)}</td>}
                     <td className="px-3 py-2"><Badge color={occ?.cor ?? "#6b7280"}>{occ?.rotulo ?? r.occupancy}</Badge></td>
                   </tr>
                 );

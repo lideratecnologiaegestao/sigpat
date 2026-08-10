@@ -11,6 +11,7 @@ import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
 import { Wrench, Plus, CalendarClock } from "lucide-react";
 import { MAINT_STATUS } from "./labels";
+import { formatBRL } from "@/lib/utils";
 
 export default async function ManutencaoPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const { page: pageParam } = await searchParams;
@@ -75,7 +76,7 @@ export default async function ManutencaoPage({ searchParams }: { searchParams: P
                     <td className="px-3 py-2 text-muted-foreground">{r.asset ? <>{r.asset} <span className="font-mono text-xs">{r.tag}</span></> : "—"}</td>
                     <td className="px-3 py-2 text-muted-foreground">{MAINT_TYPE[r.type] ?? r.type}</td>
                     <td className="px-3 py-2"><Badge color={st.color}>{st.label}</Badge></td>
-                    {settings.showValues && <td className="px-3 py-2 text-right tabular-nums">{r.cost ? `R$ ${r.cost}` : "—"}</td>}
+                    {settings.showValues && <td className="px-3 py-2 text-right tabular-nums">{formatBRL(r.cost)}</td>}
                   </tr>
                 );
               })}

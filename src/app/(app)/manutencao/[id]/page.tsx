@@ -7,7 +7,7 @@ import { requireUserComEscopo } from "@/lib/auth";
 import { alcancaManutencao } from "@/modules/escopo";
 import { getOrgSettings } from "@/modules/org-settings";
 import { Badge, Button, Card } from "@/components/ui";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, formatBRL } from "@/lib/utils";
 import { setStatusAction, deactivateMaintenanceAction } from "../actions";
 import { MAINT_STATUS, MAINT_TYPE } from "../labels";
 import { ChevronLeft, Trash2 } from "lucide-react";
@@ -66,7 +66,7 @@ export default async function ManutencaoFichaPage({ params }: { params: Promise<
               ["Ativo", m.asset ? `${m.asset} (${m.tag})` : null],
               ["Tipo", MAINT_TYPE[m.type] ?? m.type],
               ["Fornecedor", m.supplier],
-              ...(settings.showValues ? [["Custo", m.cost ? `R$ ${m.cost}` : null]] : []),
+              ...(settings.showValues ? [["Custo", m.cost ? formatBRL(m.cost) : null]] : []),
               ["Início", m.start ? formatDateTime(m.start) : null],
               ["Previsão", m.expected ? formatDateTime(m.expected) : null],
               ["Conclusão", m.done ? formatDateTime(m.done) : null],

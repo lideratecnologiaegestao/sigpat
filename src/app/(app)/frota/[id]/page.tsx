@@ -14,7 +14,7 @@ import {
 import { opcoesDe, rotulosDeVarios } from "@/modules/tipos";
 import { Alert, Badge, Button, Card, StatCard } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, formatBRL } from "@/lib/utils";
 import {
   addFuelingAction, setDriverAction, deactivateVehicleAction, registrarPneuAction,
   registrarSeguroAction, registrarPecaAction, registrarMultaAction, registrarDocumentoAction,
@@ -24,7 +24,6 @@ import {
   ShieldCheck, Wrench, FileText, TriangleAlert, LogOut, LogIn,
 } from "lucide-react";
 
-const BRL = (v: number | string | null) => v == null ? "—" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v));
 const KM = (v: number | null) => v == null ? "—" : `${v.toLocaleString("pt-BR")} km`;
 
 const ABAS = [
@@ -151,8 +150,8 @@ export default async function VeiculoFichaPage({
             <StatCard label="Hodômetro" value={KM(v.odometer)} hint="Atualizado a cada saída e retorno" />
             <StatCard label="Consumo médio" value={consumo.medio ? `${consumo.medio.toFixed(2)} km/l` : "—"}
               hint={consumo.abastecimentos < 2 ? "Precisa de 2 abastecimentos" : `${consumo.abastecimentos} abastecimentos`} />
-            {mostrar && <StatCard label="Custo por km" value={consumo.custoPorKm ? BRL(consumo.custoPorKm) : "—"} hint="Só combustível" />}
-            {mostrar && <StatCard label="Custo acumulado" value={BRL(custos.total)} hint="Tudo somado" />}
+            {mostrar && <StatCard label="Custo por km" value={consumo.custoPorKm ? formatBRL(consumo.custoPorKm) : "—"} hint="Só combustível" />}
+            {mostrar && <StatCard label="Custo acumulado" value={formatBRL(custos.total)} hint="Tudo somado" />}
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
@@ -182,10 +181,10 @@ export default async function VeiculoFichaPage({
                   <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Contabilidade</h3>
                   <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
                     {[
-                      ["Custo de aquisição", v.purchaseCost ? BRL(v.purchaseCost) : null],
-                      ["Valor justo", v.valorJusto ? BRL(v.valorJusto) : null],
+                      ["Custo de aquisição", v.purchaseCost ? formatBRL(v.purchaseCost) : null],
+                      ["Valor justo", v.valorJusto ? formatBRL(v.valorJusto) : null],
                       ["Vida útil", v.vidaUtilMeses ? `${v.vidaUtilMeses} meses` : null],
-                      ["Valor residual", v.valorResidual ? BRL(v.valorResidual) : null],
+                      ["Valor residual", v.valorResidual ? formatBRL(v.valorResidual) : null],
                       ["Início da depreciação", v.inicioDepreciacao ? formatDateTime(v.inicioDepreciacao) : null],
                     ].map(([k, val]) => (
                       <div key={k as string}>
@@ -208,11 +207,11 @@ export default async function VeiculoFichaPage({
                       .map(([k, val]) => (
                         <div key={k} className="flex justify-between gap-3">
                           <dt className="text-muted-foreground">{k}</dt>
-                          <dd className="tabular-nums">{BRL(val)}</dd>
+                          <dd className="tabular-nums">{formatBRL(val)}</dd>
                         </div>
                       ))}
                     <div className="mt-1 flex justify-between gap-3 border-t pt-1.5 font-semibold">
-                      <dt>Total</dt><dd className="tabular-nums">{BRL(custos.total)}</dd>
+                      <dt>Total</dt><dd className="tabular-nums">{formatBRL(custos.total)}</dd>
                     </div>
                   </dl>
                 </Card>
@@ -264,7 +263,7 @@ export default async function VeiculoFichaPage({
                       <td className="px-3 py-2">{o.title}</td>
                       <td className="px-3 py-2 text-xs text-muted-foreground">{o.startDate ? formatDateTime(o.startDate) : "—"}</td>
                       <td className="px-3 py-2"><Badge color={o.status === "done" ? "#16a34a" : "#d97706"}>{o.status}</Badge></td>
-                      {mostrar && <td className="px-3 py-2 text-right tabular-nums">{o.cost ? BRL(o.cost) : "—"}</td>}
+                      {mostrar && <td className="px-3 py-2 text-right tabular-nums">{o.cost ? formatBRL(o.cost) : "—"}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -395,7 +394,7 @@ export default async function VeiculoFichaPage({
                         <td className="px-3 py-2 text-xs text-muted-foreground">{formatDateTime(f.date)}</td>
                         <td className="px-3 py-2 text-right">{KM(f.odometer)}</td>
                         <td className="px-3 py-2 text-right">{f.liters ?? "—"}</td>
-                        {mostrar && <td className="px-3 py-2 text-right">{f.total ? BRL(f.total) : "—"}</td>}
+                        {mostrar && <td className="px-3 py-2 text-right">{f.total ? formatBRL(f.total) : "—"}</td>}
                         <td className="px-3 py-2 text-right">
                           {trecho ? <b>{trecho.kmPorLitro.toFixed(2)}</b> : <span className="text-muted-foreground">—</span>}
                         </td>
@@ -488,7 +487,7 @@ export default async function VeiculoFichaPage({
                           </span>
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums">{KM(p.odometro)}</td>
-                        {mostrar && <td className="px-3 py-2 text-right tabular-nums">{p.custoTotal ? BRL(p.custoTotal) : "—"}</td>}
+                        {mostrar && <td className="px-3 py-2 text-right tabular-nums">{p.custoTotal ? formatBRL(p.custoTotal) : "—"}</td>}
                         <td className="px-3 py-2 text-xs">
                           {p.proximaKm == null && p.proximaEm == null ? <span className="text-muted-foreground">—</span> : (
                             <span className={vencida ? "font-medium text-destructive" : ""}>
@@ -643,8 +642,8 @@ export default async function VeiculoFichaPage({
                           {sg.inicioVigencia ? formatDateTime(sg.inicioVigencia) : "—"} → {sg.fimVigencia ? formatDateTime(sg.fimVigencia) : "—"}
                           <span className="mt-0.5 block">{vigente ? <Badge color="#16a34a">vigente</Badge> : <Badge color="#6b7280">encerrada</Badge>}</span>
                         </td>
-                        {mostrar && <td className="px-3 py-2 text-right tabular-nums">{sg.premio ? BRL(sg.premio) : "—"}</td>}
-                        {mostrar && <td className="px-3 py-2 text-right tabular-nums">{sg.franquia ? BRL(sg.franquia) : "—"}</td>}
+                        {mostrar && <td className="px-3 py-2 text-right tabular-nums">{sg.premio ? formatBRL(sg.premio) : "—"}</td>}
+                        {mostrar && <td className="px-3 py-2 text-right tabular-nums">{sg.franquia ? formatBRL(sg.franquia) : "—"}</td>}
                         <td className="px-3 py-2 text-xs text-muted-foreground">{sg.telefoneAssistencia ?? "—"}</td>
                       </tr>
                     );
@@ -710,7 +709,7 @@ export default async function VeiculoFichaPage({
                         ? <Link href={`/frota/${vid}?aba=viagens`} className="underline">identificado pela viagem</Link>
                         : <span className="text-muted-foreground">não identificado</span>}
                     </td>
-                    {mostrar && <td className="px-3 py-2 text-right tabular-nums">{mt.valor ? BRL(mt.valor) : "—"}</td>}
+                    {mostrar && <td className="px-3 py-2 text-right tabular-nums">{mt.valor ? formatBRL(mt.valor) : "—"}</td>}
                     <td className="px-3 py-2 text-xs">
                       {mt.vencimento ? formatDateTime(mt.vencimento) : "—"}
                       {mt.pagaEm && <Badge color="#16a34a">paga</Badge>}
@@ -770,7 +769,7 @@ export default async function VeiculoFichaPage({
                         {d.validoAte ? formatDateTime(d.validoAte) : "—"}
                         {vencido && <Badge color="#dc2626">vencido</Badge>}
                       </td>
-                      {mostrar && <td className="px-3 py-2 text-right tabular-nums">{d.valor ? BRL(d.valor) : "—"}</td>}
+                      {mostrar && <td className="px-3 py-2 text-right tabular-nums">{d.valor ? formatBRL(d.valor) : "—"}</td>}
                     </tr>
                   );
                 })}
