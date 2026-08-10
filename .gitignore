@@ -22,6 +22,9 @@ tsconfig.tsbuildinfo
 # empréstimos e devoluções. Nada disso pertence ao repositório.
 storage/backups
 storage/uploads
+# storage/exportacoes guarda planilhas de acesso: login de todo mundo e, na
+# entrega inicial, a senha em texto. Não é coisa de repositório.
+storage/exportacoes
 storage/**/*.dump
 storage/**/*.sql
 

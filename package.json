@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "docs:manual": "tsx scripts/gerar-manual.ts",
+    "exportar:acessos": "tsx scripts/exportar-acessos.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:push": "drizzle-kit push",

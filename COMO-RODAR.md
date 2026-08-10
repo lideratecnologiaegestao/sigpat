@@ -91,6 +91,7 @@ O passo a passo de cada tela está no [manual](docs/manual/README.md).
 | `npm run db:backfill-terms` | Preenche termos de responsabilidade de registros antigos |
 | `npm run db:backup` / `npm run db:restore` | Dump e restauração do banco |
 | `npm run db:rede-exemplo` | Carrega uma rede inteira de demonstração (ver abaixo) |
+| `npm run exportar:acessos [slug]` | Planilha .xlsx com logins, unidades e grupos de uma organização |
 
 > Depois de acrescentar um módulo com permissões novas, rode `npm run db:permissoes`.
 > Sem isso o recurso existe mas nenhum grupo consegue recebê-lo.
@@ -113,7 +114,13 @@ alertas e contabilidade só mostram o que fazem quando há dados suficientes par
 ```bash
 npm run db:rede-exemplo
 # entre com, por exemplo, louvor.manaus-am@cristosalva.org.br
+
+npm run exportar:acessos          # planilha dos logins em storage/exportacoes/
 ```
+
+A planilha sai em `storage/exportacoes/`, pasta **fora do controle de versão**: ela lista o login
+de todo mundo e, na entrega inicial, a senha em texto. Trate-a como documento sigiloso — entregue
+a cada líder só a linha dele, e apague o arquivo depois.
 
 ## Configuração opcional
 
