@@ -89,6 +89,20 @@ await autorizarCriacao("asset:create", destino);          // confere o destino a
 
 `autorizar` também recusa quando o recorte que alcança o registro é `somenteLeitura`.
 
+### Dimensão ausente não recorta
+
+`alcanca` distingue a **ausência** da chave do valor nulo, e confundir as duas já causou 404 em
+toda ficha de pessoa:
+
+| No objeto perguntado | Significa | Efeito |
+|---|---|---|
+| chave ausente | a entidade não tem essa dimensão (pessoa não tem local) | não recorta |
+| chave presente e nula | a entidade tem a dimensão e o registro está sem valor | recorte por ela não alcança |
+
+É a mesma regra de `condicaoDeEscopo`, que já ignorava a dimensão quando o chamador não passava a
+coluna. **Lista e ficha precisam concordar**: mostrar na listagem e recusar na abertura faz o
+sistema mentir para quem o usa.
+
 ### Entidades polimórficas
 
 Manutenção, reserva e trilha de auditoria não têm filial nem departamento próprios: apontam para

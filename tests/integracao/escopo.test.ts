@@ -159,6 +159,47 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("abrangência de grupo", () => 
     expect(await visiveis(sessao)).toEqual([]);
   });
 
+  it("lista e ficha concordam: dimensão que a entidade não tem não recorta", async () => {
+    // Pessoa não tem local — a coluna não existe na tabela. Um grupo recortado
+    // por filial precisa alcançar as pessoas do seu departamento assim mesmo,
+    // senão a listagem mostra e a ficha devolve 404.
+    const { papel, sessao } = await criarUsuarioComPapel(c.org.id, "Filial A e pessoas");
+    await db.insert(roleScopes).values({
+      organizationId: c.org.id, roleId: papel.id, locationId: c.locais.filialA.id,
+    });
+    const escopo = await escopoDe(sessao);
+
+    // objeto sem a chave `locationId`: é assim que a ficha de pessoa pergunta
+    expect(alcanca(escopo, { departmentId: c.deptos.louvor.id })).toBe(true);
+
+    // e o bem, que **tem** local, continua sendo recortado por ele
+    expect(alcanca(escopo, { locationId: c.locais.filialB.id, departmentId: c.deptos.louvor.id })).toBe(false);
+    expect(alcanca(escopo, { locationId: c.locais.filialA.id, departmentId: c.deptos.louvor.id })).toBe(true);
+  });
+
+  it("registro sem valor numa dimensão que a entidade tem continua fora do recorte", async () => {
+    const { papel, sessao } = await criarUsuarioComPapel(c.org.id, "Recorte por filial");
+    await db.insert(roleScopes).values({
+      organizationId: c.org.id, roleId: papel.id, locationId: c.locais.filialA.id,
+    });
+    const escopo = await escopoDe(sessao);
+
+    // chave presente e nula: o bem existe, mas não está em filial nenhuma
+    expect(alcanca(escopo, { locationId: null, departmentId: c.deptos.louvor.id })).toBe(false);
+  });
+
+  it("recorte por departamento continua valendo para pessoa", async () => {
+    const { papel, sessao } = await criarUsuarioComPapel(c.org.id, "Só louvor");
+    await db.insert(roleScopes).values({
+      organizationId: c.org.id, roleId: papel.id, departmentId: c.deptos.louvor.id,
+    });
+    const escopo = await escopoDe(sessao);
+
+    expect(alcanca(escopo, { departmentId: c.deptos.louvor.id })).toBe(true);
+    expect(alcanca(escopo, { departmentId: c.deptos.midia.id })).toBe(false);
+    expect(alcanca(escopo, { departmentId: null })).toBe(false);
+  });
+
   it("somente leitura alcança para ver, mas não para alterar", async () => {
     const { papel, sessao } = await criarUsuarioComPapel(c.org.id, "Observador");
     await db.insert(roleScopes).values({

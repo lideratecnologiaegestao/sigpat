@@ -304,19 +304,38 @@ export function alcanca(escopo: Escopo, item: {
   if (escopo.irrestrito) return true;
   if (!escopo.recortes.length) return false;
 
+  /*
+   * A **ausência** da chave e o valor nulo são coisas diferentes, e confundi-las
+   * já custou caro: pessoa não tem local — a coluna não existe na tabela —, e
+   * tratar isso como "local vazio" fazia a ficha recusar quem a listagem tinha
+   * acabado de mostrar. Lista e ficha precisam concordar, senão o sistema passa
+   * a mentir para quem o usa.
+   *
+   *  - chave ausente  → a dimensão não se aplica a esta entidade; não recorta;
+   *  - chave nula     → a entidade tem a dimensão e o registro está sem valor;
+   *                     um recorte por ela não o alcança.
+   *
+   * É a mesma regra de `condicaoDeEscopo`, que já ignorava a dimensão quando o
+   * chamador não passava a coluna.
+   */
+  const temLocal = "locationId" in item;
+  const temDepto = "departmentId" in item;
+  const temEmpresa = "companyId" in item;
+  const temCategoria = "categoryId" in item;
+
   return escopo.recortes.some((r) => {
-    if (r.locationId != null) {
+    if (r.locationId != null && temLocal) {
       if (item.locationId == null) return false;
       const arvore = escopo.locaisPorRaiz[r.locationId] ?? [r.locationId];
       if (!arvore.includes(item.locationId)) return false;
     }
-    if (r.departmentId != null) {
+    if (r.departmentId != null && temDepto) {
       if (item.departmentId == null) return false;
       const arvore = escopo.departamentosPorRaiz[r.departmentId] ?? [r.departmentId];
       if (!arvore.includes(item.departmentId)) return false;
     }
-    if (r.companyId != null && item.companyId !== r.companyId) return false;
-    if (r.categoryId != null && item.categoryId !== r.categoryId) return false;
+    if (r.companyId != null && temEmpresa && item.companyId !== r.companyId) return false;
+    if (r.categoryId != null && temCategoria && item.categoryId !== r.categoryId) return false;
     return true;
   });
 }
