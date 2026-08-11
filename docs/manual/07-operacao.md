@@ -19,6 +19,8 @@
 
 **Operação › Empréstimos** registra a entrega de um bem a uma pessoa e a devolução. Na entrega informa-se o responsável, a data prevista de devolução e observações; na devolução, o estado em que o bem voltou.
 
+A lista mostra o que está na **unidade do cabeçalho** — é dali que o bem sai. Para atender outra unidade, troque no cabeçalho ou clique em **Ver toda a minha área**.
+
 Se a categoria do bem exigir **termo de responsabilidade**, o sistema gera o termo em PDF e o envia para aceite. O termo aceito fica guardado com data, hora e IP de quem assinou.
 
 Empréstimos vencidos aparecem na central de alertas e podem gerar aviso por e-mail, se a rotina de alertas estiver configurada.

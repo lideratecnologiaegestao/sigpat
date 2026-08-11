@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNull, isNotNull, or, ilike, asc, desc, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, isNotNull, or, ilike, asc, desc, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
@@ -17,6 +17,15 @@ export type FiltroEmprestimo = {
   subcategoryId?: number | null;
   /** Abrangência do grupo: sem ela a tela ofereceria bens de outra filial. */
   escopo?: Escopo;
+  /**
+   * Locais da unidade ativa no cabeçalho.
+   *
+   * Diferente da abrangência: aquela diz o que a pessoa **pode** ver, esta diz
+   * onde ela **está**. Empréstimo é operação de balcão — quem atende em Coxipó
+   * entrega o que está em Coxipó, e listar o que está a duzentos quilômetros só
+   * atrapalha. A tela deixa ampliar num clique, e diz que está filtrando.
+   */
+  unidade?: number[] | null;
 };
 
 function filtros(f: FiltroEmprestimo): SQL[] {
@@ -25,6 +34,7 @@ function filtros(f: FiltroEmprestimo): SQL[] {
     const rec = escopoDe_.assets(f.escopo);
     if (rec) cond.push(rec);
   }
+  if (f.unidade?.length) cond.push(inArray(assets.locationId, f.unidade));
   if (f.busca) {
     const t = `%${f.busca.trim()}%`;
     cond.push(or(ilike(assets.assetTag, t), ilike(assets.name, t), ilike(assets.serial, t))!);
@@ -163,18 +173,20 @@ export async function termoEmAberto(orgId: number, assetId: number) {
 }
 
 /** Contadores do painel de empréstimos, dentro da abrangência de quem olha. */
-export async function resumoEmprestimos(orgId: number, escopo?: Escopo) {
-  // sem o recorte, o número contaria bens de filiais que a pessoa nem vê
+export async function resumoEmprestimos(orgId: number, escopo?: Escopo, unidade?: number[] | null) {
+  // sem o recorte, o número contaria bens de filiais que a pessoa nem vê;
+  // sem a unidade, contaria o que não está no balcão de quem olha
   const rec = escopo ? escopoDe_.assets(escopo) : undefined;
+  const naUnidade = unidade?.length ? inArray(assets.locationId, unidade) : undefined;
   const [[disp], [empr], [atraso]] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int` }).from(assets).where(and(
       eq(assets.organizationId, orgId), isNull(assets.deletedAt),
-      eq(assets.loanable, true), isNull(assets.assignedToId), rec)),
+      eq(assets.loanable, true), isNull(assets.assignedToId), rec, naUnidade)),
     db.select({ n: sql<number>`count(*)::int` }).from(assets).where(and(
-      eq(assets.organizationId, orgId), isNull(assets.deletedAt), isNotNull(assets.assignedToId), rec)),
+      eq(assets.organizationId, orgId), isNull(assets.deletedAt), isNotNull(assets.assignedToId), rec, naUnidade)),
     db.select({ n: sql<number>`count(*)::int` }).from(assets).where(and(
       eq(assets.organizationId, orgId), isNull(assets.deletedAt), isNotNull(assets.assignedToId),
-      sql`${assets.expectedCheckin} < now()`, rec)),
+      sql`${assets.expectedCheckin} < now()`, rec, naUnidade)),
   ]);
   return { disponiveis: Number(disp.n), emprestados: Number(empr.n), atrasados: Number(atraso.n) };
 }

@@ -69,10 +69,15 @@ export const PRIMEIROS_PASSOS: Capitulo = {
             "Cadastrou um bem sem informar a filial? Ele entra na filial ativa. O mesmo vale para o departamento. Se você preencher esses campos à mão, o que você escreveu prevalece — desde que esteja dentro da sua área de atuação.",
         },
         {
+          t: "p",
+          texto:
+            "Nas telas de **operação de balcão** — empréstimo, devolução, saída de veículo, inventário — a lista já começa pelo que está na unidade ativa, porque é dali que o item sai fisicamente. A tela avisa que está filtrando e oferece **Ver toda a minha área** num clique.",
+        },
+        {
           t: "nota",
           tom: "atencao",
           texto:
-            "Trocar de filial no cabeçalho **não esconde** os registros das outras. Ele diz onde você está trabalhando; quem decide o que você enxerga é a abrangência do seu grupo.",
+            "Nas telas de **cadastro e consulta** — bens móveis, pessoas, frota — trocar a filial no cabeçalho **não esconde** nada: você continua vendo tudo o que a sua área alcança. Quem decide o que você enxerga é a abrangência do seu grupo; o cabeçalho diz onde você está.",
         },
       ],
     },

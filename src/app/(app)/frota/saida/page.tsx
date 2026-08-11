@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
+import { contextoAtivo, locaisDaFilial } from "@/modules/contexto";
+import { FiltroDeUnidade } from "@/components/filtro-unidade";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { PhotoCapture } from "@/components/photo-capture";
@@ -12,11 +14,18 @@ import { ChevronLeft, CarFront, TriangleAlert } from "lucide-react";
 
 export default async function SaidaPage({
   searchParams,
-}: { searchParams: Promise<{ veiculo?: string; erro?: string }> }) {
-  const s = await requireUser();
+}: { searchParams: Promise<{ veiculo?: string; erro?: string; todas?: string }> }) {
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const sp = await searchParams;
+
+  // A chave do carro está na unidade onde a pessoa está.
+  const contexto = await contextoAtivo(s, abrangencia);
+  const soDaUnidade = sp.todas !== "1" && contexto.locationId != null;
+  const unidade = soDaUnidade
+    ? (await locaisDaFilial(s.orgId, contexto.locationId!)).map((l) => l.id)
+    : null;
   const [disponiveis, condutores, opts, NIVEIS_TANQUE, CAT] = await Promise.all([
-    veiculosDisponiveis(s.orgId), condutoresDisponiveis(s.orgId), assetFormOptions(s.orgId),
+    veiculosDisponiveis(s.orgId, abrangencia, unidade), condutoresDisponiveis(s.orgId), assetFormOptions(s.orgId, abrangencia),
     opcoesDe(s.orgId, "nivel_tanque"), rotulosDe(s.orgId, "vehicle_category"),
   ]);
   const locais = opts.locations;
@@ -37,6 +46,9 @@ export default async function SaidaPage({
       </div>
 
       {sp.erro && <Alert>{sp.erro}</Alert>}
+
+      <FiltroDeUnidade unidade={contexto.localNome} ativo={soDaUnidade} caminho="/frota/saida"
+        params={{ veiculo: sp.veiculo }} />
 
       {disponiveis.length === 0 ? (
         <Card className="p-8 text-center">

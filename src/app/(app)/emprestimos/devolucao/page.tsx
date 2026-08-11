@@ -3,6 +3,8 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { assets } from "@/db/schema";
 import { requireUserComEscopo } from "@/lib/auth";
+import { contextoAtivo, locaisDaFilial } from "@/modules/contexto";
+import { FiltroDeUnidade } from "@/components/filtro-unidade";
 import { bensEmprestados, nomeDoResponsavel, termoEmAberto } from "@/modules/loans";
 import { consumableFormOptions } from "@/modules/lookups";
 import { Alert, Badge, Button, Card } from "@/components/ui";
@@ -22,7 +24,7 @@ const ESTADOS: [string, string][] = [
   ["discard", "Para descarte"],
 ];
 
-type Params = { bem?: string; erro?: string; ok?: string };
+type Params = { bem?: string; erro?: string; ok?: string; todas?: string };
 
 export default async function DevolucaoPage({ searchParams }: { searchParams: Promise<Params> }) {
   const sp = await searchParams;
@@ -112,7 +114,13 @@ export default async function DevolucaoPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const emprestados = await bensEmprestados(s.orgId, { escopo: abrangencia });
+  // Devolução também é balcão: o que voltou está na unidade de quem recebe.
+  const contexto = await contextoAtivo(s, abrangencia);
+  const soDaUnidade = sp.todas !== "1" && contexto.locationId != null;
+  const unidade = soDaUnidade
+    ? (await locaisDaFilial(s.orgId, contexto.locationId!)).map((l) => l.id)
+    : null;
+  const emprestados = await bensEmprestados(s.orgId, { escopo: abrangencia, unidade });
 
   return (
     <div className="flex flex-col gap-4">
@@ -124,6 +132,8 @@ export default async function DevolucaoPage({ searchParams }: { searchParams: Pr
         <h1 className="text-xl font-bold">Devolução</h1>
         <p className="text-sm text-muted-foreground">{emprestados.length} bem(ns) em poder de responsáveis.</p>
       </div>
+
+      <FiltroDeUnidade unidade={contexto.localNome} ativo={soDaUnidade} caminho="/emprestimos/devolucao" />
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">

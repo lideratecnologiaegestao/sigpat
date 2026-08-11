@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { requireUserComEscopo } from "@/lib/auth";
+import { contextoAtivo, locaisDaFilial } from "@/modules/contexto";
+import { FiltroDeUnidade } from "@/components/filtro-unidade";
 import { arvoreDeCategorias } from "@/modules/catalogo";
 import {
   bensDisponiveis, bensEmprestados, emprestimosEncerrados, resumoEmprestimos, nomeDoResponsavel,
@@ -14,7 +16,12 @@ const COND: Record<string, string> = {
   good: "Bom", fair: "Regular", damaged: "Danificado", repair: "Em reparo", discard: "Para descarte",
 };
 
-type Params = { vista?: string; busca?: string; cat?: string; sub?: string; ok?: string; erro?: string; termo?: string };
+type Params = {
+  vista?: string; busca?: string; cat?: string; sub?: string;
+  ok?: string; erro?: string; termo?: string;
+  /** `1` = mostrar toda a área de atuação, e não só a unidade do cabeçalho. */
+  todas?: string;
+};
 
 export default async function EmprestimosPage({ searchParams }: { searchParams: Promise<Params> }) {
   const sp = await searchParams;
@@ -26,9 +33,24 @@ export default async function EmprestimosPage({ searchParams }: { searchParams: 
     subcategoryId: sp.sub ? Number(sp.sub) : null,
   };
 
-  const [resumo, categorias] = await Promise.all([resumoEmprestimos(s.orgId, abrangencia), arvoreDeCategorias(s.orgId, "asset")]);
-  const disponiveis = vista === "disponiveis" ? await bensDisponiveis(s.orgId, { ...filtro, escopo: abrangencia }) : [];
-  const emprestados = vista === "emprestados" ? await bensEmprestados(s.orgId, { ...filtro, escopo: abrangencia }) : [];
+  /*
+   * Empréstimo é operação de balcão: quem atende numa congregação entrega o que
+   * está ali. Por isso a lista começa na unidade do cabeçalho — e diz que
+   * começou, com um clique para abrir toda a área.
+   */
+  const contexto = await contextoAtivo(s, abrangencia);
+  const soDaUnidade = sp.todas !== "1" && contexto.locationId != null;
+  const unidade = soDaUnidade
+    ? (await locaisDaFilial(s.orgId, contexto.locationId!)).map((l) => l.id)
+    : null;
+  const alcance = { ...filtro, escopo: abrangencia, unidade };
+
+  const [resumo, categorias] = await Promise.all([
+    resumoEmprestimos(s.orgId, abrangencia, unidade),
+    arvoreDeCategorias(s.orgId, "asset"),
+  ]);
+  const disponiveis = vista === "disponiveis" ? await bensDisponiveis(s.orgId, alcance) : [];
+  const emprestados = vista === "emprestados" ? await bensEmprestados(s.orgId, alcance) : [];
   const encerrados = vista === "encerrados" ? await emprestimosEncerrados(s.orgId, abrangencia) : [];
 
   const aba = (chave: string, rotulo: string, n?: number) => {
@@ -36,6 +58,7 @@ export default async function EmprestimosPage({ searchParams }: { searchParams: 
     if (chave !== "disponiveis") qs.set("vista", chave);
     if (sp.busca) qs.set("busca", sp.busca);
     if (sp.cat) qs.set("cat", sp.cat);
+    if (sp.todas === "1") qs.set("todas", "1");
     return (
       <Button key={chave} asChild variant={vista === chave ? "default" : "outline"} size="sm">
         <Link href={`/emprestimos${qs.toString() ? `?${qs}` : ""}`}>
@@ -82,8 +105,18 @@ export default async function EmprestimosPage({ searchParams }: { searchParams: 
       </div>
 
       {vista !== "encerrados" && (
+        <FiltroDeUnidade
+          unidade={contexto.localNome}
+          ativo={soDaUnidade}
+          caminho="/emprestimos"
+          params={{ vista: sp.vista, busca: sp.busca, cat: sp.cat, sub: sp.sub }}
+        />
+      )}
+
+      {vista !== "encerrados" && (
         <Card className="p-3">
           <form className="flex flex-wrap items-end gap-2">
+            {sp.todas === "1" && <input type="hidden" name="todas" value="1" />}
             {vista !== "disponiveis" && <input type="hidden" name="vista" value={vista} />}
             <label className="flex flex-1 flex-col gap-1 text-sm sm:max-w-xs">
               <span className="font-medium">Buscar</span>

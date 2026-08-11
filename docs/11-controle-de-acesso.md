@@ -161,6 +161,19 @@ Cookie `sigpat_contexto`, no formato `locId:depId`.
   (veículo, kit, acessório, componente, consumível, imóvel).
 - Quem tem uma única opção de cada não vê seletor — vê o rótulo.
 
+### Onde o contexto também filtra
+
+A regra geral continua valendo — contexto preenche, abrangência restringe —, com uma exceção
+deliberada: nas telas de **operação de balcão** a lista começa pela unidade ativa, porque o item
+sai fisicamente dali. São elas: empréstimo, devolução, saída de veículo, nova sessão de inventário
+e o modal de busca de bem.
+
+O filtro **nunca é silencioso**: `FiltroDeUnidade` diz o que está sendo mostrado e oferece "Ver
+toda a minha área" (`?todas=1`). Filtrar sem avisar troca uma confusão — "por que aparece bem de
+outra unidade?" — por outra pior: "cadê o bem que eu sei que existe?".
+
+Telas de cadastro e consulta (bens, pessoas, frota) **não** filtram por contexto.
+
 ## Multi-organização
 
 Toda tabela de domínio tem `organizationId` e **toda** consulta o filtra. A abrangência atua

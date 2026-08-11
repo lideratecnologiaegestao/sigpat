@@ -6,6 +6,7 @@ import {
   vehicleDocs, vehicleFuelings, people, users, maintenances,
 } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
+import { escopoDe_, type Escopo } from "./escopo";
 
 const dec = (v: unknown) => Number(v ?? 0);
 
@@ -283,7 +284,14 @@ export async function historicoViagens(orgId: number, vehicleId: number, limite 
 }
 
 /** Veículos liberados para sair agora. */
-export async function veiculosDisponiveis(orgId: number) {
+/**
+ * Veículos prontos para sair.
+ *
+ * `escopo` recorta pela abrangência e `unidade` pela filial do cabeçalho —
+ * a chave do carro está na unidade onde a pessoa está, e listar a van de outro
+ * estado só atrapalha quem vai pegar a estrada agora.
+ */
+export async function veiculosDisponiveis(orgId: number, escopo?: Escopo, unidade?: number[] | null) {
   return db.select({
     id: vehicles.id, placa: vehicles.plate, tag: vehicles.assetTag,
     marca: vehicles.brand, modelo: vehicles.model, categoria: vehicles.category,
@@ -294,6 +302,8 @@ export async function veiculosDisponiveis(orgId: number) {
     .where(and(
       eq(vehicles.organizationId, orgId), isNull(vehicles.deletedAt),
       eq(vehicles.loanable, true), eq(vehicles.situacao, "disponivel"),
+      escopo ? escopoDe_.vehicles(escopo) : undefined,
+      unidade?.length ? inArray(vehicles.locationId, unidade) : undefined,
     ))
     .orderBy(asc(vehicles.plate));
 }

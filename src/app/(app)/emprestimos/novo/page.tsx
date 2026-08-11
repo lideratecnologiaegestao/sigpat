@@ -4,6 +4,8 @@ import { db } from "@/db";
 import { assets, categories, manufacturers, locations } from "@/db/schema";
 import { alias } from "drizzle-orm/pg-core";
 import { requireUserComEscopo } from "@/lib/auth";
+import { contextoAtivo, locaisDaFilial } from "@/modules/contexto";
+import { FiltroDeUnidade } from "@/components/filtro-unidade";
 import { arvoreDeCategorias } from "@/modules/catalogo";
 import { bensDisponiveis } from "@/modules/loans";
 import { checkoutTargets } from "@/modules/lookups";
@@ -20,7 +22,7 @@ export const dynamic = "force-dynamic";
 const c1 = alias(categories, "n_cat");
 const c2 = alias(categories, "n_sub");
 
-type Params = { bem?: string; busca?: string; cat?: string; sub?: string; erro?: string };
+type Params = { bem?: string; busca?: string; cat?: string; sub?: string; erro?: string; todas?: string };
 
 export default async function NovoEmprestimoPage({ searchParams }: { searchParams: Promise<Params> }) {
   const sp = await searchParams;
@@ -129,9 +131,17 @@ export default async function NovoEmprestimoPage({ searchParams }: { searchParam
   }
 
   // Nenhum bem escolhido ainda: busca por patrimônio ou lista com filtros.
+  // A lista começa na unidade do cabeçalho — é de lá que o bem sai.
+  const contexto = await contextoAtivo(s, abrangencia);
+  const soDaUnidade = sp.todas !== "1" && contexto.locationId != null;
+  const unidade = soDaUnidade
+    ? (await locaisDaFilial(s.orgId, contexto.locationId!)).map((l) => l.id)
+    : null;
+
   const [categorias, lista] = await Promise.all([
     arvoreDeCategorias(s.orgId, "asset"),
     bensDisponiveis(s.orgId, {
+      unidade,
       escopo: abrangencia,
       busca: sp.busca ?? null,
       categoryId: sp.cat ? Number(sp.cat) : null,
@@ -150,8 +160,12 @@ export default async function NovoEmprestimoPage({ searchParams }: { searchParam
         <p className="text-sm text-muted-foreground">Localize o bem pelo número de patrimônio ou pelos filtros.</p>
       </div>
 
+      <FiltroDeUnidade unidade={contexto.localNome} ativo={soDaUnidade} caminho="/emprestimos/novo"
+        params={{ busca: sp.busca, cat: sp.cat, sub: sp.sub }} />
+
       <Card className="p-3">
         <form className="flex flex-wrap items-end gap-2">
+          {sp.todas === "1" && <input type="hidden" name="todas" value="1" />}
           <label className="flex flex-1 flex-col gap-1 text-sm sm:max-w-xs">
             <span className="font-medium">Patrimônio, nome ou série</span>
             <input name="busca" defaultValue={sp.busca ?? ""} autoFocus placeholder="SIGPAT-0001"
