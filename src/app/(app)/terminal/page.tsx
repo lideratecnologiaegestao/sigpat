@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, statusLabels } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { checkoutTargets } from "@/modules/lookups";
 import { Badge, Button, Card } from "@/components/ui";
 import { Field, Input, Select } from "@/components/form";
@@ -9,7 +9,7 @@ import { checkoutAssetAction, checkinAssetAction } from "../ativos/actions";
 import { ScanLine, LogOut, LogIn } from "lucide-react";
 
 export default async function TerminalPage({ searchParams }: { searchParams: Promise<{ tag?: string }> }) {
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const { tag } = await searchParams;
 
   let asset: { id: number; name: string; tag: string; status: string | null; assignedId: number | null } | null = null;
@@ -20,7 +20,7 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
       .where(and(eq(assets.organizationId, s.orgId), eq(assets.assetTag, tag.trim()), isNull(assets.deletedAt)));
     asset = a ?? null;
   }
-  const targets = asset ? await checkoutTargets(s.orgId) : { people: [], users: [], locations: [], departments: [] };
+  const targets = asset ? await checkoutTargets(s.orgId, abrangencia) : { people: [], users: [], locations: [], departments: [] };
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-5 py-6">

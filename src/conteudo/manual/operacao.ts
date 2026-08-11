@@ -218,7 +218,7 @@ export const OPERACAO: Capitulo = {
         {
           t: "passos",
           itens: [
-            "Crie a sessão e defina o recorte a conferir.",
+            "Crie a sessão e defina o recorte a conferir — a lista de locais traz os da **unidade que está no cabeçalho**; troque a unidade para contar outra.",
             "Em campo, pelo celular, leia as etiquetas — cada leitura marca o bem como encontrado.",
             "Acompanhe o andamento: encontrados, pendentes e itens achados fora do lugar.",
             "Ao encerrar, o sistema apresenta as divergências para conciliação.",

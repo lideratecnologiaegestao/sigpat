@@ -142,8 +142,10 @@ dentro da organização; nunca a atravessa.
 3. Filtrar as listagens com `condicaoDeEscopo`.
 4. Guardar as gravações com `autorizar` / `autorizarCriacao`.
 5. Preencher a área a partir do contexto na criação.
-6. **Recortar também as listas de opções** (`select` de local, departamento). A listagem isolada
-   com o filtro aberto entrega, pelo menu suspenso, a existência e o nome do que está do outro
-   lado — foi o que aconteceu com `assetFormOptions` antes de receber o escopo.
+6. **Recortar também as listas de opções** (`select` de local, departamento, destinatário). A
+   listagem isolada com o filtro aberto entrega, pelo menu suspenso, a existência e o nome do que
+   está do outro lado. Use `locaisParaEscolha` / `departamentosParaEscolha` (`src/modules/contexto.ts`)
+   em vez de consultar `locations` direto — elas cruzam a abrangência com a unidade do cabeçalho.
+   Já vazaram por aqui: `assetFormOptions`, a sessão de inventário e `checkoutTargets`.
 7. Acrescentar o tipo em `recorteDoRegistro` (`src/lib/guarda.ts`) e, se o módulo for auditável
    por bem, em `condicaoAuditoria`.

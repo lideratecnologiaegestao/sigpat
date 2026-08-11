@@ -3,6 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, roleScopes, roles, userRoles, users } from "@/db/schema";
 import { escopoDe, condicaoDeEscopo, alcanca } from "@/modules/escopo";
+import { locaisParaEscolha } from "@/modules/contexto";
 import { criarCenario, criarUsuarioComPapel, type Cenario } from "../fabrica";
 
 /**
@@ -198,6 +199,27 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("abrangência de grupo", () => 
     expect(alcanca(escopo, { departmentId: c.deptos.louvor.id })).toBe(true);
     expect(alcanca(escopo, { departmentId: c.deptos.midia.id })).toBe(false);
     expect(alcanca(escopo, { departmentId: null })).toBe(false);
+  });
+
+  it("as listas de escolha respeitam a abrangência e a unidade do cabeçalho", async () => {
+    // O `select` de local é tão porta de vazamento quanto a listagem: mostrar
+    // o nome de uma unidade de outra filial já entrega o que existe lá.
+    const { papel, sessao } = await criarUsuarioComPapel(c.org.id, "Escolha de locais");
+    await db.insert(roleScopes).values({
+      organizationId: c.org.id, roleId: papel.id, locationId: c.locais.filialA.id,
+    });
+    const escopo = await escopoDe(sessao);
+
+    const naArea = await locaisParaEscolha(c.org.id, escopo, null);
+    expect(naArea.map((l) => l.name).sort()).toEqual(["Filial A", "Filial AA", "Sala 1 (A)"]);
+
+    // com a unidade ativa mais estreita, a lista encolhe junto
+    const naUnidade = await locaisParaEscolha(c.org.id, escopo, c.locais.filialAA.id);
+    expect(naUnidade.map((l) => l.name)).toEqual(["Filial AA"]);
+
+    // e uma unidade fora da área não amplia nada
+    const forcado = await locaisParaEscolha(c.org.id, escopo, c.locais.filialB.id);
+    expect(forcado).toEqual([]);
   });
 
   it("somente leitura alcança para ver, mas não para alterar", async () => {

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { and, eq, isNull, desc } from "drizzle-orm";
 import { db } from "@/db";
 import { accessories, accessoryCheckouts, categories, locations, people, users, departments } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { checkoutTargets } from "@/modules/lookups";
 import { checkedOutCount } from "@/modules/accessories";
 import { Alert, Badge, Button, Card } from "@/components/ui";
@@ -20,7 +20,7 @@ export default async function AcessorioPage({
 }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const { id } = await params;
   const { ok, erro } = await searchParams;
-  const s = await requireUser();
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
   const acId = Number(id);
 
   const [a] = await db.select({
@@ -52,7 +52,7 @@ export default async function AcessorioPage({
       ))
       .orderBy(desc(accessoryCheckouts.id)).limit(100),
     checkedOutCount(s.orgId, acId),
-    checkoutTargets(s.orgId),
+    checkoutTargets(s.orgId, abrangencia),
   ]);
 
   const livre = a.qty - emUso;

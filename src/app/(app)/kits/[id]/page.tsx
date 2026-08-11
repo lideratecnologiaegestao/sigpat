@@ -45,7 +45,7 @@ export default async function KitFichaPage({
 
   const [sit, alvos, opcoes, bens, acess, cons, comps] = await Promise.all([
     disponibilidadeDoKit(s.orgId, kitId),
-    checkoutTargets(s.orgId),
+    checkoutTargets(s.orgId, abrangencia),
     consumableFormOptions(s.orgId),
     db.select({ id: assets.id, nome: assets.name, tag: sql<string>`coalesce(${assets.assetTag}, '(sem tombamento)')` }).from(assets)
       .where(and(eq(assets.organizationId, s.orgId), isNull(assets.deletedAt))).orderBy(asc(assets.name)),

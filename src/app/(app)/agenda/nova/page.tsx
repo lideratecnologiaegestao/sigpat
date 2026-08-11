@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireUserComEscopo } from "@/lib/auth";
 import { itensReservaveis, TIPOS_RESERVAVEIS } from "@/modules/reservas";
 import { checkoutTargets } from "@/modules/lookups";
 import { Alert, Button, Card } from "@/components/ui";
@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 
 export default async function NovaReservaPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const { erro } = await searchParams;
-  const s = await requireUser();
-  const [itens, alvos] = await Promise.all([itensReservaveis(s.orgId), checkoutTargets(s.orgId)]);
+  const { s, escopo: abrangencia } = await requireUserComEscopo();
+  const [itens, alvos] = await Promise.all([itensReservaveis(s.orgId), checkoutTargets(s.orgId, abrangencia)]);
 
   return (
     <div className="flex flex-col gap-4">

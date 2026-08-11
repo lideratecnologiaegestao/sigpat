@@ -42,7 +42,7 @@ export default async function NovoEmprestimoPage({ searchParams }: { searchParam
       .leftJoin(locations, eq(locations.id, assets.locationId))
       .where(and(eq(assets.id, bemId), eq(assets.organizationId, s.orgId), isNull(assets.deletedAt)));
 
-    const [alvos, term] = await Promise.all([checkoutTargets(s.orgId), resolveTermForAsset(s.orgId, bemId)]);
+    const [alvos, term] = await Promise.all([checkoutTargets(s.orgId, abrangencia), resolveTermForAsset(s.orgId, bemId)]);
 
     return (
       <div className="flex flex-col gap-4">

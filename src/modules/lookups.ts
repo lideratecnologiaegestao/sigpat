@@ -105,16 +105,38 @@ export async function consumableFormOptions(org: number) {
 }
 
 /** Alvos possíveis de check-out: pessoas, usuários, locais e departamentos. */
-export async function checkoutTargets(org: number) {
+/**
+ * Para quem se pode entregar um bem.
+ *
+ * `escopo` recorta as pessoas, os locais e os departamentos. Entregar a alguém
+ * de outra filial não é operação legítima de quem responde só pela sua, e a
+ * lista aberta ainda entregaria os nomes de lá.
+ */
+export async function checkoutTargets(org: number, escopo?: Escopo) {
+  const dentroDeLocais = escopo && !escopo.irrestrito
+    ? (escopo.locais.length ? inArray(locations.id, escopo.locais) : sql`false`)
+    : undefined;
+  const dentroDeDeptos = escopo && !escopo.irrestrito && escopo.departamentos.length
+    ? inArray(departments.id, escopo.departamentos)
+    : undefined;
+  // Pessoa só tem departamento; quando o recorte é só por filial, ela continua
+  // inteira — é a mesma regra de `alcanca`.
+  const pessoasNoAlcance = escopo && !escopo.irrestrito && escopo.departamentos.length
+    ? inArray(people.departmentId, escopo.departamentos)
+    : undefined;
+
   const [ppl, us, locs, deps] = await Promise.all([
     db.select({ id: people.id, name: people.name }).from(people)
-      .where(and(eq(people.organizationId, org), isNull(people.deletedAt), eq(people.active, true))).orderBy(asc(people.name)),
+      .where(and(eq(people.organizationId, org), isNull(people.deletedAt), eq(people.active, true), pessoasNoAlcance))
+      .orderBy(asc(people.name)),
     db.select({ id: users.id, name: users.name }).from(users)
       .where(and(eq(users.organizationId, org), isNull(users.deletedAt))).orderBy(asc(users.name)),
     db.select({ id: locations.id, name: locations.name }).from(locations)
-      .where(and(eq(locations.organizationId, org), isNull(locations.deletedAt))).orderBy(asc(locations.name)),
+      .where(and(eq(locations.organizationId, org), isNull(locations.deletedAt), dentroDeLocais))
+      .orderBy(asc(locations.name)),
     db.select({ id: departments.id, name: departments.name }).from(departments)
-      .where(and(eq(departments.organizationId, org), isNull(departments.deletedAt))).orderBy(asc(departments.name)),
+      .where(and(eq(departments.organizationId, org), isNull(departments.deletedAt), dentroDeDeptos))
+      .orderBy(asc(departments.name)),
   ]);
   return { people: ppl, users: us, locations: locs, departments: deps };
 }

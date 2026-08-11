@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { and, eq, isNull, asc, desc, sql } from "drizzle-orm";
+import { and, eq, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { inventorySessions, inventoryCounts, locations } from "@/db/schema";
+import { inventorySessions, inventoryCounts } from "@/db/schema";
 import { requireUserComEscopo } from "@/lib/auth";
 import { condicaoDeEscopo } from "@/modules/escopo";
+import { contextoAtivo, locaisParaEscolha } from "@/modules/contexto";
 import { Badge, Button, Card } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
@@ -40,8 +41,9 @@ export default async function InventarioPage({ searchParams }: { searchParams: P
       .groupBy(inventorySessions.id)
       .orderBy(desc(inventorySessions.id))
       .limit(PAGE_SIZE).offset(offsetFor(page)),
-    db.select({ id: locations.id, name: locations.name }).from(locations)
-      .where(and(eq(locations.organizationId, s.orgId), isNull(locations.deletedAt))).orderBy(asc(locations.name)),
+    // A contagem é da unidade em que a pessoa está: a lista traz os locais
+    // dela, e não a rede inteira.
+    contextoAtivo(s, abrangencia).then((ctx) => locaisParaEscolha(s.orgId, abrangencia, ctx.locationId)),
     db.select({ total: sql<number>`count(*)::int` }).from(inventorySessions).where(escopo),
   ]);
 

@@ -79,7 +79,7 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
   // id para abrir a ficha pela barra de endereços
   if (!alcanca(abrangencia, { locationId: a.locationId, departmentId: a.departmentId, companyId: a.companyId, categoryId: a.categoryId })) notFound();
 
-  const targets = await checkoutTargets(s.orgId);
+  const targets = await checkoutTargets(s.orgId, abrangencia);
   const cfDefs = await activeCustomFields(s.orgId);
   const invHistorico = await historicoDeInventario(s.orgId, assetId);
   const ultimoInv = invHistorico.find((h) => h.contadoEm) ?? null;

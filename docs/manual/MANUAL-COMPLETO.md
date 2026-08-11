@@ -378,7 +378,7 @@ Em **Operação › Solicitações** qualquer pessoa pede um item, informando qu
 
 O inventário é a conferência física do patrimônio. Em **Operação › Inventário** abre-se uma **sessão de contagem** delimitando o que será conferido (uma filial, um local, uma categoria).
 
-1. Crie a sessão e defina o recorte a conferir.
+1. Crie a sessão e defina o recorte a conferir — a lista de locais traz os da **unidade que está no cabeçalho**; troque a unidade para contar outra.
 2. Em campo, pelo celular, leia as etiquetas — cada leitura marca o bem como encontrado.
 3. Acompanhe o andamento: encontrados, pendentes e itens achados fora do lugar.
 4. Ao encerrar, o sistema apresenta as divergências para conciliação.

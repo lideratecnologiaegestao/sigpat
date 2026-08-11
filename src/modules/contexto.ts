@@ -240,3 +240,46 @@ export async function locaisDaFilial(orgId: number, locationId: number | null) {
 export function localDoContexto(informado: number | null | undefined, ctx: Contexto) {
   return informado ?? ctx.locationId;
 }
+
+/**
+ * Locais que a pessoa pode escolher num formulário.
+ *
+ * Cruza duas restrições que servem a coisas diferentes e são fáceis de
+ * confundir:
+ *
+ *  - a **abrangência**, que diz o que ela pode alcançar — obrigatória, e
+ *    esquecê-la faz um `select` entregar o nome de unidades de outra filial;
+ *  - a **unidade do cabeçalho**, que diz onde ela está trabalhando agora —
+ *    conveniência, para a lista não vir com a rede inteira quando a pessoa
+ *    alcança muita coisa.
+ *
+ * Sem unidade ativa, devolve tudo o que a abrangência alcança.
+ */
+export async function locaisParaEscolha(
+  orgId: number, escopo: Escopo, unidadeId?: number | null,
+): Promise<{ id: number; name: string }[]> {
+  const todos = await db.select({ id: locations.id, name: locations.name })
+    .from(locations)
+    .where(and(eq(locations.organizationId, orgId), isNull(locations.deletedAt)))
+    .orderBy(asc(locations.name));
+
+  const permitido = escopo.irrestrito ? null : new Set(escopo.locais);
+  const daUnidade = unidadeId != null
+    ? new Set((await locaisDaFilial(orgId, unidadeId)).map((l) => l.id))
+    : null;
+
+  return todos.filter((l) => (!permitido || permitido.has(l.id)) && (!daUnidade || daUnidade.has(l.id)));
+}
+
+/** Departamentos dentro da abrangência — mesma ideia, sem a parte da unidade. */
+export async function departamentosParaEscolha(
+  orgId: number, escopo: Escopo,
+): Promise<{ id: number; name: string }[]> {
+  const todos = await db.select({ id: departments.id, name: departments.name })
+    .from(departments)
+    .where(and(eq(departments.organizationId, orgId), isNull(departments.deletedAt)))
+    .orderBy(asc(departments.name));
+  if (escopo.irrestrito || !escopo.departamentos.length) return todos;
+  const permitido = new Set(escopo.departamentos);
+  return todos.filter((d) => permitido.has(d.id));
+}
