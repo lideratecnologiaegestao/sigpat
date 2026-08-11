@@ -283,3 +283,25 @@ export async function departamentosParaEscolha(
   const permitido = new Set(escopo.departamentos);
   return todos.filter((d) => permitido.has(d.id));
 }
+
+/**
+ * O recorte pela unidade do cabeçalho, pronto para a tela usar.
+ *
+ * Toda lista de coisa que **fica em algum lugar** começa pela unidade ativa: o
+ * item está fisicamente lá, e mostrar o que está a duzentos quilômetros não
+ * ajuda quem precisa dele agora. `?todas=1` amplia para toda a área da pessoa,
+ * e a tela sempre diz em qual dos dois modos está.
+ *
+ * Devolve `unidade: null` quando não há unidade ativa ou quando a pessoa pediu
+ * para ver tudo — nesse caso a abrangência, que é obrigatória, segue sozinha.
+ */
+export async function recorteDaUnidade(
+  s: SessionPayload, escopo: Escopo, todas?: string | null,
+): Promise<{ contexto: Contexto; soDaUnidade: boolean; unidade: number[] | null }> {
+  const contexto = await contextoAtivo(s, escopo);
+  const soDaUnidade = todas !== "1" && contexto.locationId != null;
+  const unidade = soDaUnidade
+    ? (await locaisDaFilial(s.orgId, contexto.locationId!)).map((l) => l.id)
+    : null;
+  return { contexto, soDaUnidade, unidade };
+}

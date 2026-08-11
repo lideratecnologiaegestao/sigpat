@@ -161,18 +161,26 @@ Cookie `sigpat_contexto`, no formato `locId:depId`.
   (veículo, kit, acessório, componente, consumível, imóvel).
 - Quem tem uma única opção de cada não vê seletor — vê o rótulo.
 
-### Onde o contexto também filtra
+### O contexto também filtra as listas
 
-A regra geral continua valendo — contexto preenche, abrangência restringe —, com uma exceção
-deliberada: nas telas de **operação de balcão** a lista começa pela unidade ativa, porque o item
-sai fisicamente dali. São elas: empréstimo, devolução, saída de veículo, nova sessão de inventário
-e o modal de busca de bem.
+**Toda lista de coisa que fica em algum lugar começa pela unidade ativa.** Bens móveis, frota,
+imóveis, almoxarifado, acessórios, componentes, empréstimo, devolução, saída de veículo,
+inventário e o modal de busca de bem.
 
-O filtro **nunca é silencioso**: `FiltroDeUnidade` diz o que está sendo mostrado e oferece "Ver
-toda a minha área" (`?todas=1`). Filtrar sem avisar troca uma confusão — "por que aparece bem de
-outra unidade?" — por outra pior: "cadê o bem que eu sei que existe?".
+Foi por tentativa e erro que a regra chegou aqui: primeiro só a busca, depois as telas de balcão,
+depois o estoque. A separação entre "operação" e "consulta" que eu havia desenhado não
+correspondia a nada que quem usa reconheça — quem abre o almoxarifado quer ver a prateleira que
+tem na frente. Uma regra só, aplicada em todo lugar, é mais fácil de explicar e de lembrar.
 
-Telas de cadastro e consulta (bens, pessoas, frota) **não** filtram por contexto.
+Use `recorteDaUnidade(s, escopo, sp.todas)`: devolve o contexto, se o filtro está ativo e os ids
+da subárvore. E `FiltroDeUnidade` na tela — o filtro **nunca é silencioso**, porque esconder sem
+avisar troca uma confusão ("por que aparece bem de outra unidade?") por outra pior ("cadê o bem
+que eu sei que existe?").
+
+Duas exceções, ambas por natureza do dado: **pessoas** pertencem a um departamento e não a um
+endereço; **licenças** são da organização inteira.
+
+O contexto nunca **amplia** — a abrangência continua sendo o teto.
 
 ## Multi-organização
 

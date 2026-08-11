@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { and, eq, isNull, desc, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { realEstate } from "@/db/schema";
 import { requireUserComEscopo } from "@/lib/auth";
 import { escopoDe_ } from "@/modules/escopo";
+import { recorteDaUnidade } from "@/modules/contexto";
+import { FiltroDeUnidade } from "@/components/filtro-unidade";
 import { opcoesDe, rotulosDe } from "@/modules/tipos";
 import { getOrgSettings } from "@/modules/org-settings";
 import { Badge, Button, Card } from "@/components/ui";
@@ -13,8 +15,8 @@ import { Building2, Plus } from "lucide-react";
 import { formatBRL, formatValor } from "@/lib/utils";
 
 
-export default async function ImoveisPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
-  const { page: pageParam } = await searchParams;
+export default async function ImoveisPage({ searchParams }: { searchParams: Promise<{ page?: string; todas?: string }> }) {
+  const { page: pageParam, todas } = await searchParams;
   const { s, escopo: abrangencia } = await requireUserComEscopo();
   // rótulos e cores das listas do cadastro de tipos
   const [KIND, OCC] = await Promise.all([
@@ -25,8 +27,11 @@ export default async function ImoveisPage({ searchParams }: { searchParams: Prom
   const settings = await getOrgSettings(s.orgId);
   // o recorte do grupo entra aqui: quem só responde por uma filial
   // não vê o que é das outras
+  // A lista começa pela unidade do cabeçalho; "ver toda a minha área" amplia.
+  const { contexto, soDaUnidade, unidade } = await recorteDaUnidade(s, abrangencia, todas);
   const escopo = and(eq(realEstate.organizationId, s.orgId), isNull(realEstate.deletedAt),
-    escopoDe_.realEstate(abrangencia));
+    escopoDe_.realEstate(abrangencia),
+    unidade?.length ? inArray(realEstate.locationId, unidade) : undefined);
 
   const [rows, [{ total }]] = await Promise.all([
     db.select({
@@ -48,6 +53,8 @@ export default async function ImoveisPage({ searchParams }: { searchParams: Prom
         </div>
         <Button asChild className="ml-auto"><Link href="/imoveis/novo"><Plus size={16} /> Novo imóvel</Link></Button>
       </div>
+
+      <FiltroDeUnidade unidade={contexto.localNome} ativo={soDaUnidade} caminho="/imoveis" />
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
@@ -85,7 +92,7 @@ export default async function ImoveisPage({ searchParams }: { searchParams: Prom
           </table>
         </div>
       </Card>
-      <Paginacao base="/imoveis" page={page} total={total} />
+      <Paginacao base="/imoveis" page={page} total={total} extra={{ todas: todas }} />
     </div>
   );
 }

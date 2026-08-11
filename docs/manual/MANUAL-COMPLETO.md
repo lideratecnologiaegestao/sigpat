@@ -48,9 +48,11 @@ No alto de toda tela aparece a **filial** e o **departamento** em que você est�
 
 Cadastrou um bem sem informar a filial? Ele entra na filial ativa. O mesmo vale para o departamento. Se você preencher esses campos à mão, o que você escreveu prevalece — desde que esteja dentro da sua área de atuação.
 
-Nas telas de **operação de balcão** — empréstimo, devolução, saída de veículo, inventário — a lista já começa pelo que está na unidade ativa, porque é dali que o item sai fisicamente. A tela avisa que está filtrando e oferece **Ver toda a minha área** num clique.
+**As listas seguem a unidade do cabeçalho.** Bens móveis, frota, imóveis, almoxarifado, acessórios, componentes, empréstimos, devolução, saída de veículo e inventário mostram o que está na unidade ativa — é lá que a coisa está fisicamente.
 
-> **Atenção —** Nas telas de **cadastro e consulta** — bens móveis, pessoas, frota — trocar a filial no cabeçalho **não esconde** nada: você continua vendo tudo o que a sua área alcança. Quem decide o que você enxerga é a abrangência do seu grupo; o cabeçalho diz onde você está.
+> **Nota —** O filtro nunca é silencioso: cada tela mostra uma faixa dizendo **em qual unidade está procurando**, com o link **Ver toda a minha área** ao lado. Um clique, e você vê tudo o que o seu grupo alcança.
+
+Pessoas não seguem a unidade: elas pertencem a um departamento, não a um endereço. E o cabeçalho nunca amplia o que você vê — quem decide isso é a abrangência do seu grupo.
 
 ## O painel
 

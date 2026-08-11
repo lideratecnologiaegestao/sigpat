@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { and, eq, isNull, desc, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { components, categories, locations } from "@/db/schema";
 import { requireUserComEscopo } from "@/lib/auth";
 import { escopoDe_ } from "@/modules/escopo";
+import { recorteDaUnidade } from "@/modules/contexto";
+import { FiltroDeUnidade } from "@/components/filtro-unidade";
 import { getOrgSettings } from "@/modules/org-settings";
 import { consumableFormOptions } from "@/modules/lookups";
 import { Alert, Badge, Button, Card } from "@/components/ui";
@@ -15,15 +17,18 @@ import { Cpu, AlertTriangle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function ComponentesPage({ searchParams }: { searchParams: Promise<{ page?: string; ok?: string; erro?: string }> }) {
-  const { page: pageParam, ok, erro } = await searchParams;
+export default async function ComponentesPage({ searchParams }: { searchParams: Promise<{ page?: string; todas?: string; ok?: string; erro?: string }> }) {
+  const { page: pageParam, ok, erro, todas } = await searchParams;
   const { s, escopo: abrangencia } = await requireUserComEscopo();
   const page = pageFrom(pageParam);
   const settings = await getOrgSettings(s.orgId);
   // o recorte do grupo entra aqui: quem só responde por uma filial
   // não vê o que é das outras
+  // Estoque fica numa prateleira: a lista começa pela unidade do cabeçalho.
+  const { contexto, soDaUnidade, unidade } = await recorteDaUnidade(s, abrangencia, todas);
   const escopo = and(eq(components.organizationId, s.orgId), isNull(components.deletedAt),
-    escopoDe_.components(abrangencia));
+    escopoDe_.components(abrangencia),
+    unidade?.length ? inArray(components.locationId, unidade) : undefined);
 
   const [rows, [{ total }], opcoes] = await Promise.all([
     db.select({
@@ -56,6 +61,8 @@ export default async function ComponentesPage({ searchParams }: { searchParams: 
           {total} componente(s). Peças que se <b>acoplam a um bem</b> consumindo quantidade — memória, HD, placa.
         </p>
       </div>
+
+      <FiltroDeUnidade unidade={contexto.localNome} ativo={soDaUnidade} caminho="/componentes" />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-3 lg:col-span-2">
@@ -100,7 +107,7 @@ export default async function ComponentesPage({ searchParams }: { searchParams: 
               </table>
             </div>
           </Card>
-          <Paginacao base="/componentes" page={page} total={total} />
+          <Paginacao base="/componentes" page={page} total={total} extra={{ todas }} />
         </div>
 
         <Card className="p-4">

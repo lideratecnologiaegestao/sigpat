@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { and, eq, isNull, desc, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, statusLabels, locations, categories } from "@/db/schema";
 import { formatDateTime } from "@/lib/utils";
 import { requireUserComEscopo } from "@/lib/auth";
 import { escopoDe_ } from "@/modules/escopo";
+import { recorteDaUnidade } from "@/modules/contexto";
+import { FiltroDeUnidade } from "@/components/filtro-unidade";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Paginacao } from "@/components/pagination";
@@ -15,14 +17,17 @@ import { contarSemTombamento } from "@/modules/assets";
 import { bulkAssetsAction } from "./actions";
 import { Package, Plus, Upload, Layers, Hash } from "lucide-react";
 
-export default async function AtivosPage({ searchParams }: { searchParams: Promise<{ page?: string; erro?: string; ok?: string; importados?: string }> }) {
-  const { page: pageParam, erro, ok, importados } = await searchParams;
+export default async function AtivosPage({ searchParams }: { searchParams: Promise<{ page?: string; erro?: string; ok?: string; importados?: string; todas?: string }> }) {
+  const { page: pageParam, erro, ok, importados, todas } = await searchParams;
   const { s, escopo: abrangencia } = await requireUserComEscopo();
   const page = pageFrom(pageParam);
   // o recorte do grupo entra aqui: quem só responde por uma filial
   // não vê o que é das outras
+  // A lista começa pela unidade do cabeçalho; "ver toda a minha área" amplia.
+  const { contexto, soDaUnidade, unidade } = await recorteDaUnidade(s, abrangencia, todas);
   const escopo = and(eq(assets.organizationId, s.orgId), isNull(assets.deletedAt),
-    escopoDe_.assets(abrangencia));
+    escopoDe_.assets(abrangencia),
+    unidade?.length ? inArray(assets.locationId, unidade) : undefined);
 
   const [rows, [{ total }]] = await Promise.all([
     db.select({
@@ -93,6 +98,8 @@ export default async function AtivosPage({ searchParams }: { searchParams: Promi
           </BulkBar>
         )}
 
+      <FiltroDeUnidade unidade={contexto.localNome} ativo={soDaUnidade} caminho="/ativos" />
+
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -151,7 +158,7 @@ export default async function AtivosPage({ searchParams }: { searchParams: Promi
       </Card>
       </form>
 
-      <Paginacao base="/ativos" page={page} total={total} />
+      <Paginacao base="/ativos" page={page} total={total} extra={{ todas: todas }} />
       <p className="text-xs text-muted-foreground">
         Marque as linhas para agir em lote. &ldquo;Desativar&rdquo; faz soft-delete: o ativo sai desta lista,
         vai para <b>Desativados</b> e a ação é gravada na <b>Auditoria</b>. Nada é apagado.

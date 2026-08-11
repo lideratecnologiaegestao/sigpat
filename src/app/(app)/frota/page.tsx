@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { and, eq, isNull, desc, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { vehicles, users } from "@/db/schema";
 import { requireUserComEscopo } from "@/lib/auth";
 import { escopoDe_ } from "@/modules/escopo";
+import { recorteDaUnidade } from "@/modules/contexto";
+import { FiltroDeUnidade } from "@/components/filtro-unidade";
 import { Alert, Badge, Button, Card, StatCard } from "@/components/ui";
 import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
@@ -15,14 +17,17 @@ import { Car, Plus, AlertTriangle, LogOut, LogIn, Users, Wrench } from "lucide-r
 
 export default async function FrotaPage({
   searchParams,
-}: { searchParams: Promise<{ page?: string; ok?: string; erro?: string }> }) {
+}: { searchParams: Promise<{ page?: string; ok?: string; erro?: string; todas?: string }> }) {
   const sp = await searchParams;
   const { s, escopo: abrangencia } = await requireUserComEscopo();
   const page = pageFrom(sp.page);
   // o recorte do grupo entra aqui: quem só responde por uma filial
   // não vê o que é das outras
+  // A lista começa pela unidade do cabeçalho; "ver toda a minha área" amplia.
+  const { contexto, soDaUnidade, unidade } = await recorteDaUnidade(s, abrangencia, sp.todas);
   const escopo = and(eq(vehicles.organizationId, s.orgId), isNull(vehicles.deletedAt),
-    escopoDe_.vehicles(abrangencia));
+    escopoDe_.vehicles(abrangencia),
+    unidade?.length ? inArray(vehicles.locationId, unidade) : undefined);
 
   const [rows, [{ total }], resumo, abertas, trocas] = await Promise.all([
     db.select({
@@ -76,6 +81,8 @@ export default async function FrotaPage({
         <StatCard label="Em manutenção" value={resumo.manutencao} hint="Fora de operação" />
         <StatCard label="Trocas vencidas" value={vencidas.length} hint={`${trocas.length} pendência(s) no total`} />
       </div>
+
+      <FiltroDeUnidade unidade={contexto.localNome} ativo={soDaUnidade} caminho="/frota" />
 
       {abertas.length > 0 && (
         <Card className="overflow-hidden">
@@ -177,7 +184,7 @@ export default async function FrotaPage({
           </table>
         </div>
       </Card>
-      <Paginacao base="/frota" page={page} total={total} />
+      <Paginacao base="/frota" page={page} total={total} extra={{ todas: sp.todas }} />
 
       {resumo.semTag > 0 && (
         <p className="text-xs text-muted-foreground">
