@@ -3,6 +3,7 @@ import {
   Wrench, Inbox, ScanLine, QrCode, ArrowLeftRight, FileBarChart, ScrollText, Trash2, Settings, Bell,
   Headphones, Cpu, Upload, HandCoins, CalendarDays, Landmark, CarFront, Undo2, BookOpen,
 } from "lucide-react";
+import { podeAbrir } from "@/lib/rotas";
 
 /** `className` entra no tipo porque o menu tinge o ícone do item ativo. */
 export type NavItem = {
@@ -25,6 +26,9 @@ export type NavGroup = {
 
 /** Módulos opcionais ligados nas preferências da organização. */
 export type NavFlags = { contabil?: boolean };
+
+/** O que a pessoa pode: conjunto `recurso:ação`, ou irrestrita. */
+export type Acesso = { permissoes?: string[]; irrestrito?: boolean };
 
 /**
  * Nomes que a organização escolheu para os menus.
@@ -141,14 +145,26 @@ export const NAV_GROUPS: NavGroup[] = [
  * Nome em branco volta ao padrão: é o que permite desfazer uma personalização
  * apagando o campo, sem precisar lembrar o texto original.
  */
-export function gruposVisiveis(flags: NavFlags = {}, rotulos: RotulosMenu = {}): NavGroup[] {
+export function gruposVisiveis(
+  flags: NavFlags = {}, rotulos: RotulosMenu = {}, acesso?: Acesso,
+): NavGroup[] {
+  const permitidas = new Set(acesso?.permissoes ?? []);
+  const irrestrito = acesso?.irrestrito ?? acesso === undefined; // sem informação, não esconde nada
+
   return NAV_GROUPS
     .filter((g) => !g.requer || flags[g.requer])
     .map((g) => ({
       ...g,
       titulo: rotulos.grupos?.[g.chave]?.trim() || g.titulo,
-      itens: g.itens.map((it) => ({ ...it, label: rotulos.itens?.[it.href]?.trim() || it.label })),
-    }));
+      itens: g.itens
+        // O menu mostra só o que a pessoa abre de fato. A mesma regra guarda a
+        // rota — esconder sem guardar seria enfeite, e guardar sem esconder
+        // seria deixá-la clicar para levar um "sem permissão".
+        .filter((it) => podeAbrir(it.href, permitidas, irrestrito))
+        .map((it) => ({ ...it, label: rotulos.itens?.[it.href]?.trim() || it.label })),
+    }))
+    // Seção que ficou sem nenhum item não tem por que ocupar espaço.
+    .filter((g) => g.itens.length > 0);
 }
 
 /** Lista achatada — usada pelo menu do celular, que mostra tudo em grade. */

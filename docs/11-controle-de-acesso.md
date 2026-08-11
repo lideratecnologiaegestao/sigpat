@@ -115,6 +115,37 @@ alvo (`condicaoManutencao`, `condicaoReserva`, `condicaoAuditoria`).
 Na auditoria, as tabelas de administração (papéis, tipos, contas contábeis, organizações) só
 aparecem para quem é irrestrito — não há registro de área para recortar.
 
+### Menu e guarda de rota
+
+`src/lib/rotas.ts` é a fonte única: rota → permissão exigida. Dois consumidores leem dela e
+**precisam concordar**:
+
+| Consumidor | Onde | O que faz |
+|---|---|---|
+| Menu | `gruposVisiveis(flags, rotulos, acesso)` | esconde item que a pessoa não abriria; seção vazia some |
+| Guarda | `(app)/layout.tsx` | recusa a tela quando alguém chega pelo endereço |
+
+Esconder sem guardar é enfeite — bastaria digitar o caminho. Guardar sem esconder é grosseria — a
+pessoa clica e leva um "sem permissão". Por isso as duas leem do mesmo mapa, e há teste provando
+que contam a mesma história.
+
+- O prefixo **mais específico** ganha: `/config` pede `org:manage`, mas `/config/usuarios` pede
+  `user:view`.
+- `recurso:manage` vale por qualquer ação daquele recurso, como no `can()`.
+- `ROTAS_LIVRES` — painel, manual, notificações, alertas e segurança da própria conta — não exige
+  nada. Negar o manual a quem está aprendendo o sistema seria absurdo.
+- Um teste confere **contra o disco** que toda rota do mapa existe: um prefixo com erro de
+  digitação não guardaria tela nenhuma, e a falha seria silenciosa.
+
+A guarda mora no layout, e não nas quase cem telas, porque regra repetida noventa vezes é regra
+esquecida na nonagésima. **Limite honesto:** o layout impede a exibição, mas o componente da
+página pode ter executado as consultas dele antes de o resultado ser descartado — nada chega ao
+navegador. O que protege de verdade contra estrago são as conferências nas **ações**, que gravam,
+e essas continuam cada uma com o seu `assertCan` / `autorizar`.
+
+As ações sem conferência são as da própria pessoa — sair do sistema, marcar notificação como lida,
+montar o próprio painel, ligar o próprio segundo fator. Não há o que autorizar aí.
+
 ## Camada 3 — contexto de trabalho
 
 Cookie `sigpat_contexto`, no formato `locId:depId`.

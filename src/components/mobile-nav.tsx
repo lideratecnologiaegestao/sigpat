@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Home, Package, ScanLine, ClipboardList, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { gruposVisiveis, type NavFlags, type RotulosMenu } from "./nav-items";
+import { gruposVisiveis, type NavFlags, type RotulosMenu, type Acesso } from "./nav-items";
+import { podeAbrir } from "@/lib/rotas";
 
 const PRIMARY = [
   { href: "/dashboard", label: "Início", icon: Home },
@@ -13,11 +14,19 @@ const PRIMARY = [
   { href: "/inventario", label: "Inventário", icon: ClipboardList },
 ];
 
-export function MobileNav({ flags, rotulos }: { flags?: NavFlags; rotulos?: RotulosMenu }) {
+export function MobileNav(
+  { flags, rotulos, acesso }: { flags?: NavFlags; rotulos?: RotulosMenu; acesso?: Acesso },
+) {
   const path = usePathname();
-  const grupos = gruposVisiveis(flags, rotulos);
+  const grupos = gruposVisiveis(flags, rotulos, acesso);
   const [open, setOpen] = useState(false);
   const isActive = (href: string) => path === href || path.startsWith(href + "/");
+
+  // A barra de baixo segue a mesma regra do menu: atalho para tela que a pessoa
+  // não abre é convite para levar um "sem permissão".
+  const atalhosPermitidos = PRIMARY.filter(
+    (it) => podeAbrir(it.href, acesso?.permissoes ?? [], acesso?.irrestrito ?? acesso === undefined),
+  );
 
   return (
     <>
@@ -62,7 +71,7 @@ export function MobileNav({ flags, rotulos }: { flags?: NavFlags; rotulos?: Rotu
       )}
 
       <nav className="fixed inset-x-0 bottom-0 z-40 flex h-[4.5rem] items-stretch border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Navegação principal">
-        {PRIMARY.map((it) => {
+        {atalhosPermitidos.map((it) => {
           const Icon = it.icon;
           const active = isActive(it.href);
           if (it.center) {

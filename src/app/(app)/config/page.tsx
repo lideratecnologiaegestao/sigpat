@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { loadPermissions } from "@/lib/rbac";
+import { podeAbrir } from "@/lib/rotas";
 import { RESOURCES } from "@/config/registry";
 import { resourceCounts } from "@/config/crud";
 import { Card } from "@/components/ui";
@@ -15,8 +17,9 @@ const ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
 export default async function ConfigPage() {
   const s = await requireUser();
   const counts = await resourceCounts(s.orgId);
+  const permissoes = s.isSuperAdmin ? [] : [...(await loadPermissions(s.userId))];
 
-  const cards = [
+  const todos = [
     ...Object.values(RESOURCES).map((r) => ({ href: `/config/${r.key}`, label: r.label, count: counts[r.key], Icon: ICONS[r.key] ?? Tags })),
     { href: "/config/organizacoes", label: "Organizações", count: undefined, Icon: Building2 },
     { href: "/config/usuarios", label: "Usuários", count: undefined, Icon: Users },
@@ -33,6 +36,10 @@ export default async function ConfigPage() {
     { href: "/config/termos", label: "Termos de responsabilidade", count: undefined, Icon: FileSignature },
     { href: "/config/sso", label: "SSO & Diretórios", count: undefined, Icon: Fingerprint },
   ];
+
+  // O índice segue a mesma regra do menu: cartão que leva a uma tela recusada é
+  // convite frustrado.
+  const cards = todos.filter((c) => podeAbrir(c.href, permissoes, s.isSuperAdmin));
 
   return (
     <div className="flex flex-col gap-4">

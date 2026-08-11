@@ -1,0 +1,104 @@
+/**
+ * Que permissão cada tela exige.
+ *
+ * Fonte única, usada por dois consumidores que **precisam concordar**:
+ *
+ *  - o **menu**, que só mostra o que a pessoa pode abrir;
+ *  - a **guarda**, que recusa a tela quando alguém chega por endereço direto.
+ *
+ * Esconder sem guardar é enfeite: bastaria digitar o caminho. Guardar sem
+ * esconder é grosseria: a pessoa clica e leva um "sem permissão". Por isso os
+ * dois leem daqui.
+ *
+ * Não há `server-only`: o menu é componente de cliente e também precisa da
+ * lista. São dados públicos — a permissão exigida não é segredo; o segredo é
+ * quem a tem.
+ */
+
+/** Rota → permissão exigida. O prefixo mais específico ganha. */
+export const PERMISSAO_DA_ROTA: Record<string, string> = {
+  "/ativos": "asset:view",
+  "/frota": "vehicle:view",
+  "/imoveis": "real_estate:view",
+  "/licencas": "license:view",
+  "/kits": "kit:view",
+
+  "/almoxarifado": "asset:view",
+  "/acessorios": "asset:view",
+  "/componentes": "asset:view",
+
+  "/agenda": "asset:view",
+  "/emprestimos": "asset:checkout",
+  "/inventario": "asset:audit",
+  "/movimentacoes": "movement:view",
+  "/manutencao": "asset:view",
+  "/solicitacoes": "asset:view",
+  "/terminal": "asset:checkout",
+  "/scan": "asset:view",
+
+  "/pessoas": "person:view",
+
+  "/contabil": "contabil:view",
+
+  "/relatorios": "report:view",
+  "/auditoria": "audit:view",
+
+  "/importar": "asset:create",
+  "/lixeira": "asset:restore",
+  "/rfid": "tag:view",
+
+  // Administração: cada tela pede o recurso que ela administra.
+  "/config": "org:manage",
+  "/config/usuarios": "user:view",
+  "/config/papeis": "role:view",
+  "/config/organizacoes": "org:manage",
+  "/config/locais": "location:view",
+  "/config/departamentos": "department:view",
+  "/config/categorias": "category:view",
+  "/config/fabricantes": "manufacturer:view",
+  "/config/fornecedores": "supplier:view",
+  "/config/status": "status:view",
+  "/config/modelos": "asset_model:view",
+  "/config/depreciacoes": "asset_model:view",
+  "/config/campos": "org:manage",
+  "/config/webhooks": "webhook:view",
+};
+
+/**
+ * Telas que qualquer pessoa autenticada abre. Painel e manual não pedem nada —
+ * o painel já mostra só os cartões que o acesso alcança, e negar o manual a
+ * quem está aprendendo o sistema seria absurdo. A segurança da própria conta
+ * também é de cada um.
+ */
+export const ROTAS_LIVRES = [
+  "/dashboard", "/manual", "/notificacoes", "/alertas", "/config/seguranca", "/perfil",
+];
+
+/** A permissão exigida por um caminho, ou `null` quando a tela é livre. */
+export function permissaoDaRota(caminho: string): string | null {
+  if (ROTAS_LIVRES.some((r) => caminho === r || caminho.startsWith(`${r}/`))) return null;
+
+  // O mais específico ganha: /config/usuarios não deve herdar a regra de /config.
+  let melhor: { prefixo: string; permissao: string } | null = null;
+  for (const [prefixo, permissao] of Object.entries(PERMISSAO_DA_ROTA)) {
+    if (caminho !== prefixo && !caminho.startsWith(`${prefixo}/`)) continue;
+    if (!melhor || prefixo.length > melhor.prefixo.length) melhor = { prefixo, permissao };
+  }
+  return melhor?.permissao ?? null;
+}
+
+/**
+ * A pessoa pode abrir esta rota?
+ *
+ * `permissoes` é o conjunto `recurso:ação` que ela tem. `recurso:manage` vale
+ * por qualquer ação daquele recurso — é a mesma regra do `can()`, repetida aqui
+ * porque o menu roda no cliente e não tem banco à mão.
+ */
+export function podeAbrir(caminho: string, permissoes: Set<string> | string[], irrestrito = false): boolean {
+  if (irrestrito) return true;
+  const exigida = permissaoDaRota(caminho);
+  if (!exigida) return true;
+  const tem = permissoes instanceof Set ? permissoes : new Set(permissoes);
+  const [recurso] = exigida.split(":");
+  return tem.has(exigida) || tem.has(`${recurso}:manage`);
+}

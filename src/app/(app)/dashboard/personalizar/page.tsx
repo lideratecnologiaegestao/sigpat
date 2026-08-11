@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { painelDe, cartoesPermitidos, CARTAO_POR_CHAVE } from "@/modules/painel";
 import { getOrgSettings } from "@/modules/org-settings";
 import { gruposVisiveis } from "@/components/nav-items";
+import { loadPermissions } from "@/lib/rbac";
 import { Button, Card } from "@/components/ui";
 import {
   incluirCartaoAction, removerCartaoAction, moverCartaoAction,
@@ -20,7 +21,12 @@ export default async function PersonalizarPage({ searchParams }: { searchParams:
 
   const noPainel = painel.cartoes;
   const fora = permitidos.filter((c) => !noPainel.includes(c.chave));
-  const telas = gruposVisiveis({ contabil: settings.contabilAtivo }, settings.menuRotulos);
+  // Atalho só para tela que a pessoa abre — a lista é a mesma do menu.
+  const permissoes = s.isSuperAdmin ? [] : [...(await loadPermissions(s.userId))];
+  const telas = gruposVisiveis(
+    { contabil: settings.contabilAtivo }, settings.menuRotulos,
+    { permissoes, irrestrito: s.isSuperAdmin },
+  );
 
   return (
     <div className="flex max-w-4xl flex-col gap-5">

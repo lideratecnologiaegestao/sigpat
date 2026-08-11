@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/db";
@@ -15,6 +16,9 @@ import { contextoAtivo } from "@/modules/contexto";
 import { SeletorContexto } from "@/components/seletor-contexto";
 import { trocarContextoAction } from "./contexto-actions";
 import { logoutAction } from "./actions";
+import { loadPermissions } from "@/lib/rbac";
+import { permissaoDaRota, podeAbrir } from "@/lib/rotas";
+import { SemPermissao } from "@/components/sem-permissao";
 import { LogOut, Bell } from "lucide-react";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -43,9 +47,25 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const orgName = org?.name ?? "—";
   const flags = { contabil: settings.contabilAtivo };
   const rotulos = settings.menuRotulos;
+
+  /*
+   * Permissões da pessoa, lidas uma vez por requisição e usadas para duas
+   * coisas que precisam concordar: montar o menu e guardar a rota.
+   *
+   * A guarda mora aqui, e não em cada uma das quase cem telas, porque uma
+   * regra repetida noventa vezes é uma regra esquecida na nonagésima. As
+   * gravações continuam conferindo por conta própria nas ações — é lá que o
+   * estrago aconteceria.
+   */
+  const permissoes = s.isSuperAdmin ? new Set<string>() : await loadPermissions(s.userId);
+  const rota = (await headers()).get("x-sigpat-rota") ?? "/dashboard";
+  const liberado = podeAbrir(rota, permissoes, s.isSuperAdmin);
+  const exigida = permissaoDaRota(rota);
+
+  const acesso = { permissoes: [...permissoes], irrestrito: s.isSuperAdmin };
   return (
     <div className="flex min-h-screen">
-      <Sidebar orgName={orgName} flags={flags} rotulos={rotulos} />
+      <Sidebar orgName={orgName} flags={flags} rotulos={rotulos} acesso={acesso} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center gap-3 border-b bg-card px-4">
           <Link href="/dashboard" className="md:hidden" aria-label="SIGPAT — ir para o início">
@@ -72,9 +92,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             </form>
           </div>
         </header>
-        <main className="min-w-0 flex-1 p-4 pb-24 sm:p-5 md:pb-5">{children}</main>
+        <main className="min-w-0 flex-1 p-4 pb-24 sm:p-5 md:pb-5">
+          {liberado ? children : <SemPermissao permissao={exigida ?? "—"} />}
+        </main>
       </div>
-      <MobileNav flags={flags} rotulos={rotulos} />
+      <MobileNav flags={flags} rotulos={rotulos} acesso={acesso} />
     </div>
   );
 }

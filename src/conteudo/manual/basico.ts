@@ -131,7 +131,18 @@ export const PRIMEIROS_PASSOS: Capitulo = {
         {
           t: "p",
           texto:
-            "O menu mostra apenas o que você pode usar: seções de módulos desligados (a Contabilidade, por exemplo) simplesmente não aparecem.",
+            "O menu mostra apenas o que você pode usar. Some dali o que o seu grupo não alcança e o que pertence a módulo desligado — e a seção que fica sem nenhum item também some.",
+        },
+        {
+          t: "nota",
+          tom: "info",
+          texto:
+            "Esconder não é só arrumação: digitar o endereço de uma tela que não é do seu acesso leva à mensagem **Esta tela não é do seu acesso**, com o nome da permissão que falta. Leve esse nome a quem administra — é uma marcação na tela de grupos.",
+        },
+        {
+          t: "p",
+          texto:
+            "Painel, manual, notificações, alertas e a segurança da sua conta são de todos, sem exigir permissão.",
         },
       ],
     },

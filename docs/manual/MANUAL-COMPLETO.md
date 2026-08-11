@@ -72,7 +72,11 @@ Para deixá-lo do seu jeito, clique em **Personalizar**, no alto à direita:
 
 No computador o menu fica à esquerda, dividido em seções que abrem e fecham (Patrimônio, Estoque, Operação, Pessoas, Contabilidade, Relatórios, Administração, Ajuda). O sistema lembra quais você deixou abertas. No celular o menu vira uma grade de atalhos.
 
-O menu mostra apenas o que você pode usar: seções de módulos desligados (a Contabilidade, por exemplo) simplesmente não aparecem.
+O menu mostra apenas o que você pode usar. Some dali o que o seu grupo não alcança e o que pertence a módulo desligado — e a seção que fica sem nenhum item também some.
+
+> **Nota —** Esconder não é só arrumação: digitar o endereço de uma tela que não é do seu acesso leva à mensagem **Esta tela não é do seu acesso**, com o nome da permissão que falta. Leve esse nome a quem administra — é uma marcação na tela de grupos.
+
+Painel, manual, notificações, alertas e a segurança da sua conta são de todos, sem exigir permissão.
 
 ## Como as listas funcionam
 

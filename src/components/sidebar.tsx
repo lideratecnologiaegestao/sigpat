@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Building2, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { gruposVisiveis, type NavFlags, type NavGroup, type RotulosMenu } from "./nav-items";
+import { gruposVisiveis, type NavFlags, type NavGroup, type RotulosMenu, type Acesso } from "./nav-items";
 import { LogoSigpat, CreditoLidera } from "./marca";
 
 const CHAVE = "sigpat-menu-aberto";
@@ -29,10 +29,12 @@ function grupoDaRota(grupos: NavGroup[], path: string) {
 }
 
 export function Sidebar(
-  { orgName, flags, rotulos }: { orgName: string; flags?: NavFlags; rotulos?: RotulosMenu },
+  { orgName, flags, rotulos, acesso }: {
+    orgName: string; flags?: NavFlags; rotulos?: RotulosMenu; acesso?: Acesso;
+  },
 ) {
   const path = usePathname();
-  const grupos = gruposVisiveis(flags, rotulos);
+  const grupos = gruposVisiveis(flags, rotulos, acesso);
   const ativo = grupoDaRota(grupos, path);
 
   /*
