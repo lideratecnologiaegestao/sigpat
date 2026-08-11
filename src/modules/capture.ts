@@ -8,6 +8,21 @@ import { saveUpload } from "@/lib/uploads";
 /** Quanto tempo o QR Code continua valendo. */
 export const VALIDADE_MIN = 15;
 
+/**
+ * Pastas que uma sessão de captura pode gravar.
+ *
+ * A lista existe para o token não virar autorização de gravar em qualquer
+ * lugar do disco. Módulo novo precisa entrar aqui — a frota ficou de fora
+ * quando foi construída, e o resultado foi um "Destino inválido." sem
+ * explicação para quem tentava fotografar o veículo na saída.
+ */
+export const PASTAS_DE_CAPTURA = ["loans", "inventory", "kits", "frota", "manutencao", "imoveis"] as const;
+
+// `[0-9]` em vez de `\d`: dentro de um template literal a contrabarra some, e
+// a expressão passaria a exigir a letra "d" — foi o que aconteceu na primeira
+// tentativa, e o teste pegou.
+export const DESTINO_VALIDO = new RegExp(`^(${PASTAS_DE_CAPTURA.join("|")})/[0-9]+$`);
+
 export type ItemCaptura = { ordem: number; rotulo: string };
 export type FotoCaptura = { ordem: number; rotulo: string; path: string };
 

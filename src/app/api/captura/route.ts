@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import QRCode from "qrcode";
 import { getSession } from "@/lib/session";
-import { abrirCaptura, VALIDADE_MIN } from "@/modules/capture";
+import { abrirCaptura, VALIDADE_MIN, DESTINO_VALIDO } from "@/modules/capture";
 
 /**
  * Abre uma sessão de captura e devolve o QR Code já pronto (SVG embutido).
@@ -15,9 +15,14 @@ export async function POST(req: NextRequest) {
   try { body = await req.json(); } catch { /* vazio */ }
 
   const destino = String(body.destino ?? "").trim();
-  // aceita apenas pastas conhecidas, para o token não virar upload em qualquer lugar
-  if (!/^(loans|inventory|kits)\/\d+$/.test(destino)) {
-    return NextResponse.json({ error: "Destino inválido." }, { status: 400 });
+  if (!DESTINO_VALIDO.test(destino)) {
+    // A mensagem diz o que houve **e** o que fazer: "Destino inválido." mandava
+    // quem estava com o celular na mão adivinhar o que fazer com isso.
+    console.error(`[captura] destino recusado: ${destino}`);
+    return NextResponse.json({
+      error: "Esta tela ainda não está preparada para receber foto pelo celular."
+        + " Avise quem cuida do sistema; enquanto isso, use a câmera do computador ou envie o arquivo.",
+    }, { status: 400 });
   }
   const rotulo = body.rotulo ? String(body.rotulo).slice(0, 200) : null;
 

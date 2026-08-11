@@ -21,6 +21,7 @@
 | Não vejo os bens de outra filial. | A abrangência do seu grupo não alcança aquela filial. Ver o capítulo de acessos. |
 | Preciso de um tipo de pessoa que não existe. | Cadastre em Configurações › Listas do sistema, domínio Tipo de pessoa. |
 | A câmera não abre para escanear. | O leitor exige HTTPS. Em endereço sem certificado o navegador bloqueia a câmera. |
+| O QR de "fotografar pelo celular" não funciona. | O celular precisa alcançar o mesmo endereço do computador. Em localhost não funciona: publique o sistema num endereço da rede ou num domínio. |
 | Quero o histórico de quem mexeu em um registro. | Abra a ficha do registro e veja a trilha de auditoria, ou use Relatórios › Auditoria. |
 | Como levo os dados da planilha antiga? | Administração › Importar. Teste com poucas linhas antes de subir tudo. |
 | Perdi o celular da verificação em duas etapas. | Entre com um dos códigos de recuperação que você guardou. Depois, desligue e ligue a verificação de novo no aparelho novo. |
