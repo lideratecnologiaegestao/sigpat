@@ -31,7 +31,25 @@ export function LoteForm({
 }) {
   const [numeracao, setNumeracao] = useState<"auto" | "depois" | "manual">("auto");
   const [qtd, setQtd] = useState(Math.max(1, qtdInicial));
+  const [prefixo, setPrefixo] = useState("");
+  const [inicio, setInicio] = useState("");
+  const [digitos, setDigitos] = useState("4");
   const dv = (v: number | null | undefined) => (v != null ? String(v) : "");
+
+  // Quem imprimiu as etiquetas pensa em faixa — "da 1 à 100" —, não em
+  // quantidade. Preencher o fim ajusta a quantidade, e a prévia mostra
+  // exatamente que números vão sair, antes de gravar mil linhas.
+  const nInicio = Math.trunc(Number(inicio));
+  const nDigitos = Math.max(1, Math.min(8, Math.trunc(Number(digitos)) || 4));
+  const temFaixa = numeracao === "manual" && Number.isFinite(nInicio) && nInicio > 0;
+  const etiqueta = (n: number) =>
+    `${(prefixo.trim().replace(/[^A-Za-z0-9_]/g, "").toUpperCase()) || "SIGPAT"}-${String(n).padStart(nDigitos, "0")}`;
+
+  const aoMudarFim = (valor: string) => {
+    const fim = Math.trunc(Number(valor));
+    if (!temFaixa || !Number.isFinite(fim) || fim < nInicio) return;
+    setQtd(Math.max(1, Math.min(2000, fim - nInicio + 1)));
+  };
 
   return (
     <>
@@ -117,16 +135,33 @@ export function LoteForm({
         ))}
 
         {numeracao === "manual" && (
-          <div className="grid grid-cols-3 gap-2 border-t pt-3">
-            <Field label="Prefixo" htmlFor="prefixo">
-              <Input id="prefixo" name="prefixo" placeholder="CAD" />
-            </Field>
-            <Field label="Começar em" htmlFor="inicio" hint="Em branco continua a série.">
-              <Input id="inicio" name="inicio" type="number" min="1" />
-            </Field>
-            <Field label="Dígitos" htmlFor="digitos">
-              <Input id="digitos" name="digitos" type="number" min="1" max="8" defaultValue="4" />
-            </Field>
+          <div className="flex flex-col gap-2 border-t pt-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Field label="Prefixo" htmlFor="prefixo">
+                <Input id="prefixo" name="prefixo" placeholder="CAD"
+                  value={prefixo} onChange={(e) => setPrefixo(e.target.value)} />
+              </Field>
+              <Field label="Começar em" htmlFor="inicio" hint="Em branco continua a série.">
+                <Input id="inicio" name="inicio" type="number" min="1"
+                  value={inicio} onChange={(e) => setInicio(e.target.value)} />
+              </Field>
+              <Field label="Terminar em" htmlFor="fim" hint="Ajusta a quantidade.">
+                <Input id="fim" type="number" min="1" disabled={!temFaixa}
+                  onChange={(e) => aoMudarFim(e.target.value)} />
+              </Field>
+              <Field label="Dígitos" htmlFor="digitos">
+                <Input id="digitos" name="digitos" type="number" min="1" max="8"
+                  value={digitos} onChange={(e) => setDigitos(e.target.value)} />
+              </Field>
+            </div>
+            {temFaixa && (
+              <p className="text-xs text-muted-foreground">
+                Vai criar <b className="font-mono text-foreground">{etiqueta(nInicio)}</b> até{" "}
+                <b className="font-mono text-foreground">{etiqueta(nInicio + qtd - 1)}</b>{" "}
+                <span className="tabular-nums">({qtd} unidade{qtd > 1 ? "s" : ""})</span>.
+                Confira se a faixa não invade uma série já usada — o sistema recusa etiqueta repetida.
+              </p>
+            )}
           </div>
         )}
 

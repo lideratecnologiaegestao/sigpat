@@ -171,6 +171,12 @@ Em **Patrimônio › Bens móveis**, clique em **Novo**. Só dois campos são ob
 - **Bens móveis › Lote** — cadastra vários itens iguais de uma vez (dez cadeiras, vinte carteiras), gerando as etiquetas em sequência.
 - **Administração › Importar** — sobe uma planilha (CSV ou XLSX), mostra a correspondência entre as colunas da planilha e os campos do sistema, exibe uma prévia e só grava depois da sua conferência.
 
+No lote, o **local** e o **departamento** escolhidos valem para todas as unidades criadas — não é preciso ajustar uma a uma depois.
+
+Quem já imprimiu as etiquetas pensa em **faixa**, não em quantidade. Marcando **Usar um prefixo próprio**, preencha *Começar em* e *Terminar em*: a quantidade se ajusta sozinha e uma prévia mostra exatamente que números vão sair — por exemplo, `CAD-0001` até `CAD-0100`, 100 unidades — antes de gravar.
+
+> **Atenção —** Se a faixa pedida invadir uma série já usada, o cadastro é recusado dizendo quantos números estão ocupados e qual é o primeiro deles. Tombo nunca é reaproveitado, nem de bem desativado.
+
 > **Atenção —** Antes de importar em massa, importe cinco linhas e confira o resultado. Corrigir a planilha é muito mais barato do que corrigir mil registros.
 
 ## Etiquetas, QR e código de barras
@@ -201,7 +207,16 @@ A etiqueta individual serve para repor uma que descolou. Para numerar um acervo 
 - Série, valor e observações ficam em **Mais detalhes** — em campo quase nunca são preenchidos.
 - **Salvar e ir para o próximo** grava e devolve o foco para a leitura, sem sair da tela. Categoria e modelo continuam escolhidos: numa sala inteira de cadeiras, repetir a escolha a cada item seria trabalho inventado.
 
-> **Nota —** Local e departamento não são perguntados: vêm da **unidade do cabeçalho**, que é onde a pessoa está. Escolha a unidade antes de começar.
+Duas escolhas se fazem **uma vez** e valem para a sessão inteira — sem elas, cada item exigiria repetir a mesma informação, que é o jeito mais garantido de errar depois do quinquagésimo bem:
+
+| Escolha | O que faz |
+|---|---|
+| Onde os bens entram | Filial e departamento. Tudo o que for cadastrado na sessão entra ali. Em branco, cai na unidade do cabeçalho. |
+| Faixa de tombamento | O bloco de etiquetas já impresso — prefixo, de, até. O número seguinte entra sozinho a cada bem, e você não digita tombo nenhum. |
+
+> **Nota —** A faixa pula os números já usados e avisa quantos ainda restam no bloco. Quando acaba, diz para imprimir a próxima faixa em vez de repetir um tombo. Bem desativado continua ocupando o número dele.
+
+> **Nota —** A filial, o departamento e a faixa ficam guardados no aparelho: fechando e voltando, o trabalho continua na mesma sala e no mesmo bloco. Você só escolhe outra filial se quiser mudar — nunca é possível cadastrar para fora da sua área de atuação.
 
 > **Atenção —** Depósito e salão costumam não ter sinal. Sem rede, os cadastros ficam guardados no próprio aparelho e um aviso mostra quantos esperam envio — ao voltar a conexão, clique em **Enviar agora**. Não feche o navegador antes disso.
 

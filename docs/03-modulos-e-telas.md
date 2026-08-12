@@ -32,7 +32,8 @@ esconde as seções de módulos desligados.
 | `/ativos/[id]` | Ficha: dados, guarda atual, histórico, manutenção, componentes, anexos, auditoria |
 | `/ativos/[id]/etiqueta` | Folha de impressão com QR Code e código de barras |
 | `/ativos/etiquetas` | Folha A4 com dezenas de etiquetas por vez, por faixa de tombo — para etiquetar um acervo inteiro |
-| `/ativos/campo` | Cadastro pelo celular, de pé: lê a etiqueta colada, fotografa e segue; fila offline no aparelho |
+| `/ativos/campo` | Cadastro pelo celular, de pé: filial, departamento e faixa de tombamento escolhidos uma vez; lê a etiqueta colada, fotografa e segue; fila offline no aparelho |
+| `GET /api/tombos/faixa` | Próximo número livre de um bloco de tombamento (`prefixo`, `de`, `ate`, `digitos`) |
 | `/ativos/lote` | Cadastro de vários itens iguais, com etiquetas em sequência |
 | `/ativos/importar` | Importação dedicada de bens |
 | `/frota` · `/frota/novo` · `/frota/[id]/editar` | Veículos |

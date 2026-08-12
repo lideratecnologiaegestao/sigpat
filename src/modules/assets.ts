@@ -165,7 +165,25 @@ export async function criarEmLote(ctx: AuditContext, data: LoteInput) {
 
     if (data.numeracao === "manual") {
       prefixo = (data.prefixo || PREFIXO_PADRAO).trim().replace(/[^A-Za-z0-9_]/g, "").toUpperCase() || PREFIXO_PADRAO;
-      proximo = data.inicio && data.inicio > 0 ? Math.trunc(data.inicio) : (await ultimoNumero(tx, ctx.orgId!, prefixo)) + 1;
+      const explicito = data.inicio && data.inicio > 0;
+      proximo = explicito ? Math.trunc(data.inicio!) : (await ultimoNumero(tx, ctx.orgId!, prefixo)) + 1;
+
+      // Faixa escolhida na mão pode cair em cima de uma série já usada. O banco
+      // barraria com "duplicate key", que não diz nada a quem está cadastrando;
+      // aqui a recusa aponta o número e quantos mais estão ocupados.
+      if (explicito) {
+        const numero = sql<number>`nullif(regexp_replace(${assets.assetTag}, '^.*?([0-9]+)$', '\\1'), ${assets.assetTag})::bigint`;
+        const ocupados = await tx.select({ tag: assets.assetTag }).from(assets).where(and(
+          eq(assets.organizationId, ctx.orgId!),
+          sql`${assets.assetTag} like ${`${prefixo}-%`}`,
+          sql`${numero} between ${proximo} and ${proximo + qtd - 1}`,
+        )).orderBy(asc(assets.assetTag));
+        if (ocupados.length) {
+          throw new Error(
+            `A faixa ${formatarTag(prefixo, proximo, digitos)} a ${formatarTag(prefixo, proximo + qtd - 1, digitos)} já tem ${ocupados.length} número(s) em uso — o primeiro é ${ocupados[0].tag}. Escolha outro início.`,
+          );
+        }
+      }
     } else if (data.numeracao === "auto") {
       proximo = (await ultimoNumero(tx, ctx.orgId!, prefixo)) + 1;
     }
@@ -205,6 +223,73 @@ export async function criarEmLote(ctx: AuditContext, data: LoteInput) {
       ultima: linhas[linhas.length - 1]?.assetTag ?? null,
     };
   });
+}
+
+/**
+ * Uma faixa reservada de tombamento — "de CS-000001 a CS-000100".
+ *
+ * É como se etiqueta um acervo de verdade: imprime-se o bloco da sala, cola-se,
+ * e o cadastro em campo vai consumindo os números daquele bloco. Sem a faixa,
+ * cada pessoa teria de lembrar em que número parou.
+ */
+export type Faixa = { prefixo: string; inicio: number; fim: number; digitos: number };
+
+/** Teto de uma faixa. Acima disso não é mais um bloco de sala, é o acervo inteiro. */
+export const MAX_FAIXA = 20000;
+
+export type LeituraDeFaixa = { ok: true; faixa: Faixa } | { ok: false; erro: string };
+
+/** Lê e sanea uma faixa vinda de formulário ou de URL. */
+export function lerFaixa(bruto: {
+  prefixo?: string | null; inicio?: string | number | null;
+  fim?: string | number | null; digitos?: string | number | null;
+}): LeituraDeFaixa {
+  const inteiro = (v: string | number | null | undefined) => {
+    const n = Math.trunc(Number(v));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const prefixo = (String(bruto.prefixo ?? "").trim().replace(/[^A-Za-z0-9_]/g, "").toUpperCase()) || PREFIXO_PADRAO;
+  const inicio = inteiro(bruto.inicio);
+  const fim = inteiro(bruto.fim);
+  const digitos = Math.max(1, Math.min(8, inteiro(bruto.digitos) ?? 4));
+
+  if (!inicio || !fim) return { ok: false, erro: "Informe o início e o fim da faixa." };
+  if (fim < inicio) return { ok: false, erro: "O fim da faixa não pode ser menor que o início." };
+  if (fim - inicio + 1 > MAX_FAIXA) {
+    return { ok: false, erro: `Faixa grande demais — no máximo ${MAX_FAIXA} números por vez.` };
+  }
+  return { ok: true, faixa: { prefixo, inicio, fim, digitos } };
+}
+
+/**
+ * Quanto da faixa já foi usado e qual é o próximo número livre.
+ *
+ * Bem desativado continua ocupando o número: reaproveitar tombo de baixa
+ * embaralha o histórico e é exatamente o que a numeração existe para evitar.
+ * Por isso a conta olha o acervo inteiro, não só o ativo.
+ */
+export async function situacaoDaFaixa(
+  orgId: number,
+  f: Faixa,
+): Promise<{ total: number; usados: number; livres: number; proximo: string | null }> {
+  const numero = sql<number>`nullif(regexp_replace(${assets.assetTag}, '^.*?([0-9]+)$', '\\1'), ${assets.assetTag})::bigint`;
+  const linhas = await db
+    .select({ n: numero })
+    .from(assets)
+    .where(and(
+      eq(assets.organizationId, orgId),
+      sql`${assets.assetTag} like ${`${f.prefixo}-%`}`,
+      sql`${numero} between ${f.inicio} and ${f.fim}`,
+    ));
+
+  const usados = new Set(linhas.map((l) => Number(l.n)));
+  const total = f.fim - f.inicio + 1;
+
+  let proximo: string | null = null;
+  for (let n = f.inicio; n <= f.fim; n++) {
+    if (!usados.has(n)) { proximo = formatarTag(f.prefixo, n, f.digitos); break; }
+  }
+  return { total, usados: usados.size, livres: total - usados.size, proximo };
 }
 
 /**

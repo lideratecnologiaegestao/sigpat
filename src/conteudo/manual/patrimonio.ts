@@ -49,6 +49,22 @@ export const BENS_MOVEIS: Capitulo = {
           ],
         },
         {
+          t: "p",
+          texto:
+            "No lote, o **local** e o **departamento** escolhidos valem para todas as unidades criadas — não é preciso ajustar uma a uma depois.",
+        },
+        {
+          t: "p",
+          texto:
+            "Quem já imprimiu as etiquetas pensa em **faixa**, não em quantidade. Marcando **Usar um prefixo próprio**, preencha *Começar em* e *Terminar em*: a quantidade se ajusta sozinha e uma prévia mostra exatamente que números vão sair — por exemplo, `CAD-0001` até `CAD-0100`, 100 unidades — antes de gravar.",
+        },
+        {
+          t: "nota",
+          tom: "atencao",
+          texto:
+            "Se a faixa pedida invadir uma série já usada, o cadastro é recusado dizendo quantos números estão ocupados e qual é o primeiro deles. Tombo nunca é reaproveitado, nem de bem desativado.",
+        },
+        {
           t: "nota",
           tom: "atencao",
           texto:
@@ -123,10 +139,29 @@ export const BENS_MOVEIS: Capitulo = {
           ],
         },
         {
+          t: "p",
+          texto:
+            "Duas escolhas se fazem **uma vez** e valem para a sessão inteira — sem elas, cada item exigiria repetir a mesma informação, que é o jeito mais garantido de errar depois do quinquagésimo bem:",
+        },
+        {
+          t: "tabela",
+          colunas: ["Escolha", "O que faz"],
+          linhas: [
+            ["Onde os bens entram", "Filial e departamento. Tudo o que for cadastrado na sessão entra ali. Em branco, cai na unidade do cabeçalho."],
+            ["Faixa de tombamento", "O bloco de etiquetas já impresso — prefixo, de, até. O número seguinte entra sozinho a cada bem, e você não digita tombo nenhum."],
+          ],
+        },
+        {
           t: "nota",
           tom: "info",
           texto:
-            "Local e departamento não são perguntados: vêm da **unidade do cabeçalho**, que é onde a pessoa está. Escolha a unidade antes de começar.",
+            "A faixa pula os números já usados e avisa quantos ainda restam no bloco. Quando acaba, diz para imprimir a próxima faixa em vez de repetir um tombo. Bem desativado continua ocupando o número dele.",
+        },
+        {
+          t: "nota",
+          tom: "info",
+          texto:
+            "A filial, o departamento e a faixa ficam guardados no aparelho: fechando e voltando, o trabalho continua na mesma sala e no mesmo bloco. Você só escolhe outra filial se quiser mudar — nunca é possível cadastrar para fora da sua área de atuação.",
         },
         {
           t: "nota",

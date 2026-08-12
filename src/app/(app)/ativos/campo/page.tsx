@@ -45,8 +45,8 @@ export default async function CampoPage() {
 
       {!contexto.locationId && (
         <Card className="border-amber-600/40 bg-amber-500/10 p-3 text-sm">
-          Escolha a <b>unidade</b> no alto da tela antes de começar. É ela que diz onde os bens
-          cadastrados vão entrar — sem isso, eles ficam sem lugar.
+          Nenhuma unidade escolhida no cabeçalho. Escolha a <b>filial</b> logo abaixo antes de
+          começar — é ela que diz onde os bens vão entrar; sem isso, eles ficam sem lugar.
         </Card>
       )}
 
@@ -55,8 +55,13 @@ export default async function CampoPage() {
         modelos={modelos}
         sugestoes={sugestoes}
         statusPadrao={status.find((x) => x.padrao)?.id ?? status[0]?.id ?? null}
+        // já vêm recortados pela abrangência: ninguém escolhe destino fora da sua área
+        locais={opcoes.locations}
+        departamentos={opcoes.departments}
         unidade={contexto.localNome}
         departamento={contexto.departamentoNome}
+        localPadraoId={contexto.locationId}
+        departamentoPadraoId={contexto.departmentId}
       />
     </div>
   );

@@ -11,9 +11,9 @@ descrito e fotografado.
 
 | Etapa | Tela | O que acontece |
 |-------|------|----------------|
-| 1. Numerar | `/ativos/lote` | Gera o bloco de tombos da faixa que vai ser percorrida |
+| 1. Numerar | `/ativos/lote` | Gera o bloco de tombos da faixa que vai ser percorrida — *começar em* + *terminar em*, com prévia da faixa |
 | 2. Imprimir | `/ativos/etiquetas` | Folha A4 com dezenas de etiquetas por vez, na ordem do tombo, por faixa/local/categoria |
-| 3. Colar e cadastrar | `/ativos/campo` | No local: lê a etiqueta já colada, descreve, fotografa, salva e vai para o próximo |
+| 3. Colar e cadastrar | `/ativos/campo` | No local: escolhe filial, departamento e faixa uma vez; lê a etiqueta, descreve, fotografa, salva e vai para o próximo |
 
 Decisões que sustentam o ritmo:
 
@@ -21,8 +21,14 @@ Decisões que sustentam o ritmo:
   entre papel e sistema — a etiqueta é a chave que o cadastro procura, não o resultado dele.
 - **Blocos de algumas centenas.** Acima de 500 etiquetas por impressão o navegador engasga; a
   tela avisa. O bloco também casa com o quanto uma dupla cola numa tarde.
-- **Local e departamento vêm do cabeçalho**, não do formulário: quem está em campo já está no
-  lugar, e digitar isso mil vezes é erro garantido.
+- **O que é constante escolhe-se uma vez.** Filial, departamento e faixa de tombamento valem para
+  a sessão inteira (`situacaoDaFaixa` devolve o próximo número livre a cada gravação, então em
+  campo não se digita tombo nenhum). Repetir isso a cada item é o jeito mais garantido de errar
+  depois do quinquagésimo bem. O destino escolhido passa pelo `autorizarCriacao`: ninguém cadastra
+  para fora da sua área de atuação.
+- **Número nunca é reaproveitado**, nem de bem desativado — reusar tombo de baixa embaralha o
+  histórico, que é o que a numeração existe para evitar. Faixa que invade série usada é recusada
+  apontando o primeiro número ocupado.
 - **Fila offline no aparelho.** Depósito e salão costumam não ter sinal; perder duas horas de
   cadastro por causa disso é inaceitável. Os cadastros ficam no `localStorage` até o servidor
   confirmar.

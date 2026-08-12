@@ -1,14 +1,17 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Camera, CameraOff, Check, Loader2, ScanLine, Trash2, WifiOff, Wifi, RotateCcw,
+  Camera, CameraOff, Check, Hash, Loader2, MapPin, ScanLine, Trash2, WifiOff, Wifi, RotateCcw,
 } from "lucide-react";
 import { Badge, Button, Card } from "@/components/ui";
 import { cadastrarEmCampoAction, type ResultadoCampo } from "./actions";
 
 type Opcao = { id: number; name: string };
 type Modelo = { id: number; name: string; categoryId: number | null };
+
+/** O bloco de tombamento que a sessão está consumindo. */
+type Faixa = { prefixo: string; de: string; ate: string; digitos: string };
 
 /** Um cadastro à espera de rede. Fica no aparelho até o servidor confirmar. */
 type NaFila = {
@@ -20,6 +23,9 @@ type NaFila = {
   modelId: string;
   valor: string;
   obs: string;
+  /** Congelados no momento do cadastro: o destino pode mudar antes do envio. */
+  locationId: string;
+  departmentId: string;
   /** A foto vai em base64 porque `File` não sobrevive ao localStorage. */
   foto: string | null;
   erro?: string;
@@ -33,6 +39,8 @@ const extrairTombo = (bruto: string) => {
   catch { return v; }
 };
 
+const FAIXA_VAZIA: Faixa = { prefixo: "", de: "", ate: "", digitos: "4" };
+
 /**
  * Cadastro de bens em campo.
  *
@@ -41,19 +49,29 @@ const extrairTombo = (bruto: string) => {
  * sozinho para a leitura depois de salvar, porque em campo ninguém quer
  * procurar onde clicar entre um bem e outro.
  *
+ * Duas escolhas se fazem uma vez e valem para a sessão inteira: **onde** os
+ * bens entram (filial e departamento) e **de qual bloco** os números saem. Sem
+ * elas, cada item exigiria repetir a mesma informação — o jeito mais garantido
+ * de errar depois do quinquagésimo.
+ *
  * A fila offline não é enfeite: depósito e salão de igreja costumam não ter
  * sinal, e perder duas horas de cadastro por causa disso é inaceitável.
  */
 export function CampoForm({
-  categorias, modelos, sugestoes, statusPadrao, unidade, departamento,
+  categorias, modelos, sugestoes, statusPadrao, locais, departamentos,
+  unidade, departamento, localPadraoId, departamentoPadraoId,
 }: {
   categorias: Opcao[];
   modelos: Modelo[];
   /** Nomes que a entidade já usa — evita cinco grafias do mesmo bem. */
   sugestoes: string[];
   statusPadrao: number | null;
+  locais: Opcao[];
+  departamentos: Opcao[];
   unidade: string | null;
   departamento: string | null;
+  localPadraoId: number | null;
+  departamentoPadraoId: number | null;
 }) {
   const [tombo, setTombo] = useState("");
   const [nome, setNome] = useState("");
@@ -63,6 +81,14 @@ export function CampoForm({
   const [valor, setValor] = useState("");
   const [obs, setObs] = useState("");
   const [foto, setFoto] = useState<string | null>(null);
+
+  // destino da sessão — escolhido uma vez, vale para tudo que for cadastrado
+  const [locationId, setLocationId] = useState(localPadraoId ? String(localPadraoId) : "");
+  const [departmentId, setDepartmentId] = useState(departamentoPadraoId ? String(departamentoPadraoId) : "");
+
+  // bloco de numeração da sessão
+  const [faixa, setFaixa] = useState<Faixa>(FAIXA_VAZIA);
+  const [faixaSit, setFaixaSit] = useState<{ livres: number; total: number; proximo: string | null; erro?: string } | null>(null);
 
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -75,12 +101,21 @@ export function CampoForm({
   const campoTombo = useRef<HTMLInputElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const CHAVE = "sigpat-campo-fila";
+  const CHAVE_SESSAO = "sigpat-campo-sessao";
 
-  // ------------------------------------------------------------------ fila
+  // ---------------------------------------------------- fila e sessão salvas
   useEffect(() => {
     try {
       const salvo = localStorage.getItem(CHAVE);
       if (salvo) setFila(JSON.parse(salvo) as NaFila[]);
+      const sessao = localStorage.getItem(CHAVE_SESSAO);
+      if (sessao) {
+        const s = JSON.parse(sessao) as { locationId?: string; departmentId?: string; faixa?: Faixa };
+        // o trabalho continua de onde parou: a mesma sala, o mesmo bloco
+        if (s.locationId) setLocationId(s.locationId);
+        if (s.departmentId) setDepartmentId(s.departmentId);
+        if (s.faixa) setFaixa(s.faixa);
+      }
     } catch { /* aparelho sem armazenamento: segue sem fila */ }
     setOnline(navigator.onLine);
     const on = () => setOnline(true);
@@ -94,8 +129,38 @@ export function CampoForm({
     try { localStorage.setItem(CHAVE, JSON.stringify(fila)); } catch { /* sem persistência */ }
   }, [fila]);
 
-  const limpar = () => {
-    setTombo(""); setNome(""); setSerie(""); setValor(""); setObs(""); setFoto(null);
+  useEffect(() => {
+    try { localStorage.setItem(CHAVE_SESSAO, JSON.stringify({ locationId, departmentId, faixa })); }
+    catch { /* sem persistência */ }
+  }, [locationId, departmentId, faixa]);
+
+  // ------------------------------------------------------------------ faixa
+  const conferirFaixa = useCallback(async (f: Faixa, preencher: boolean) => {
+    if (!f.de || !f.ate) { setFaixaSit(null); return; }
+    try {
+      const q = new URLSearchParams({ prefixo: f.prefixo, de: f.de, ate: f.ate, digitos: f.digitos });
+      const r = await fetch(`/api/tombos/faixa?${q}`);
+      const dados = await r.json();
+      if (!r.ok) { setFaixaSit({ livres: 0, total: 0, proximo: null, erro: dados.erro ?? "Faixa inválida." }); return; }
+      setFaixaSit(dados);
+      if (preencher && dados.proximo) setTombo(dados.proximo);
+    } catch {
+      // sem rede não dá para saber o que já foi usado; a digitação continua valendo
+      setFaixaSit(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (faixa.de && faixa.ate) void conferirFaixa(faixa, !tombo);
+    // só quando o bloco muda — a cada bem o próximo número já vem da própria ação
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [faixa.prefixo, faixa.de, faixa.ate, faixa.digitos]);
+
+  const limpar = (proximoTombo?: string | null) => {
+    // dentro de um bloco, o número seguinte já entra sozinho: é o que permite
+    // cadastrar cem bens sem digitar tombo nenhum
+    setTombo(proximoTombo ?? "");
+    setNome(""); setSerie(""); setValor(""); setObs(""); setFoto(null);
     // categoria e modelo continuam: numa sala inteira de cadeiras, repetir a
     // escolha a cada item seria trabalho inventado
     campoTombo.current?.focus();
@@ -110,7 +175,15 @@ export function CampoForm({
     fd.set("modelId", item.modelId);
     fd.set("valor", item.valor);
     fd.set("obs", item.obs);
+    fd.set("locationId", item.locationId);
+    fd.set("departmentId", item.departmentId);
     if (statusPadrao) fd.set("statusId", String(statusPadrao));
+    if (faixa.de && faixa.ate) {
+      fd.set("faixaPrefixo", faixa.prefixo);
+      fd.set("faixaDe", faixa.de);
+      fd.set("faixaAte", faixa.ate);
+      fd.set("faixaDigitos", faixa.digitos);
+    }
     if (item.foto) {
       const [cabecalho, dados] = item.foto.split(",");
       const tipo = cabecalho.match(/data:(.*?);/)?.[1] ?? "image/jpeg";
@@ -120,31 +193,44 @@ export function CampoForm({
     return fd;
   }
 
+  /** Sem rede, avança o bloco na mão — o servidor confere de novo no envio. */
+  function proximoLocal(usado: string): string | null {
+    if (!faixa.de || !faixa.ate) return null;
+    const n = Number(usado.replace(/^.*?([0-9]+)$/, "$1"));
+    const fim = Number(faixa.ate);
+    if (!Number.isFinite(n) || n + 1 > fim) return null;
+    const prefixo = faixa.prefixo || usado.replace(/-?[0-9]+$/, "");
+    return `${prefixo}-${String(n + 1).padStart(Number(faixa.digitos) || 4, "0")}`;
+  }
+
   async function salvar() {
-    const item = { tombo: tombo.trim(), nome: nome.trim(), serie, categoryId, modelId, valor, obs, foto };
+    const item = {
+      tombo: tombo.trim(), nome: nome.trim(), serie, categoryId, modelId, valor, obs, foto,
+      locationId, departmentId,
+    };
     if (!item.tombo) { setErro("Leia ou digite o número da etiqueta."); return; }
     if (!item.nome) { setErro("Diga o que é o bem."); return; }
 
     setErro(null);
 
-    if (!online) {
+    const guardar = () => {
       setFila((f) => [...f, { ...item, chave: `${item.tombo}-${Date.now()}` }]);
       setFeitos((d) => [{ tombo: item.tombo, nome: item.nome }, ...d].slice(0, 30));
-      limpar();
-      return;
-    }
+      limpar(proximoLocal(item.tombo));
+    };
+
+    if (!online) { guardar(); return; }
 
     setSalvando(true);
     try {
       const r: ResultadoCampo = await cadastrarEmCampoAction(montarFormData(item));
       if (r.erro) { setErro(r.erro); return; }
       setFeitos((d) => [{ tombo: item.tombo, nome: item.nome, id: r.id }, ...d].slice(0, 30));
-      limpar();
+      if (r.restantes != null) setFaixaSit((s) => (s ? { ...s, livres: r.restantes!, proximo: r.proximo ?? null } : s));
+      limpar(r.proximo);
     } catch {
       // caiu no meio do envio: guarda para depois em vez de perder
-      setFila((f) => [...f, { ...item, chave: `${item.tombo}-${Date.now()}` }]);
-      setFeitos((d) => [{ tombo: item.tombo, nome: item.nome }, ...d].slice(0, 30));
-      limpar();
+      guardar();
     } finally {
       setSalvando(false);
     }
@@ -164,6 +250,7 @@ export function CampoForm({
     }
     setFila(restantes);
     setSalvando(false);
+    if (faixa.de && faixa.ate) void conferirFaixa(faixa, false);
   }
 
   // --------------------------------------------------------------- câmera
@@ -206,9 +293,13 @@ export function CampoForm({
   }
 
   const campo = "h-11 w-full rounded-md border bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const campoMenor = "h-10 w-full rounded-md border bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
   const modelosDaCategoria = categoryId
     ? modelos.filter((m) => String(m.categoryId ?? "") === categoryId)
     : modelos;
+
+  const nomeDoLocal = locais.find((l) => String(l.id) === locationId)?.name ?? unidade;
+  const nomeDoDepto = departamentos.find((d) => String(d.id) === departmentId)?.name ?? departamento;
 
   return (
     <div className="flex flex-col gap-4">
@@ -216,10 +307,6 @@ export function CampoForm({
         {online ? <Wifi size={15} className="text-emerald-600" /> : <WifiOff size={15} className="text-amber-600" />}
         <span>
           {online ? "Conectado" : "Sem rede — os cadastros ficam guardados no aparelho"}
-        </span>
-        <span className="ml-auto text-xs text-muted-foreground">
-          Entra em <b className="text-foreground">{unidade ?? "sem unidade"}</b>
-          {departamento && <> · {departamento}</>}
         </span>
       </div>
 
@@ -244,6 +331,90 @@ export function CampoForm({
           </div>
         </Card>
       )}
+
+      <Card className="flex flex-col gap-3 p-4">
+        <div className="flex items-center gap-2 text-sm font-bold">
+          <MapPin size={15} /> Onde os bens entram
+        </div>
+        <p className="-mt-1 text-xs text-muted-foreground">
+          Escolha uma vez: tudo o que for cadastrado nesta sessão entra aqui.
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="font-bold">Filial / local</span>
+            <select value={locationId} onChange={(e) => setLocationId(e.target.value)} className={campoMenor}>
+              <option value="">{unidade ? `Unidade do cabeçalho (${unidade})` : "— sem local —"}</option>
+              {locais.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="font-bold">Departamento</span>
+            <select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={campoMenor}>
+              <option value="">{departamento ? `Do cabeçalho (${departamento})` : "— nenhum —"}</option>
+              {departamentos.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Entra em <b className="text-foreground">{nomeDoLocal ?? "sem local"}</b>
+          {nomeDoDepto && <> · {nomeDoDepto}</>}
+        </p>
+      </Card>
+
+      <Card className="flex flex-col gap-3 p-4">
+        <div className="flex items-center gap-2 text-sm font-bold">
+          <Hash size={15} /> Faixa de tombamento <span className="font-normal text-muted-foreground">(opcional)</span>
+        </div>
+        <p className="-mt-1 text-xs text-muted-foreground">
+          Trabalhando com um bloco de etiquetas já impresso, informe a faixa: o número seguinte
+          entra sozinho a cada bem, e você não digita tombo nenhum.
+        </p>
+        <div className="grid grid-cols-4 gap-2">
+          <label className="col-span-2 flex flex-col gap-1 text-xs sm:col-span-1">
+            <span className="font-bold">Prefixo</span>
+            <input value={faixa.prefixo} onChange={(e) => setFaixa({ ...faixa, prefixo: e.target.value })}
+              placeholder="CS" className={`${campoMenor} font-mono`} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="font-bold">De</span>
+            <input value={faixa.de} onChange={(e) => setFaixa({ ...faixa, de: e.target.value })}
+              inputMode="numeric" placeholder="1" className={campoMenor} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="font-bold">Até</span>
+            <input value={faixa.ate} onChange={(e) => setFaixa({ ...faixa, ate: e.target.value })}
+              inputMode="numeric" placeholder="100" className={campoMenor} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="font-bold">Dígitos</span>
+            <input value={faixa.digitos} onChange={(e) => setFaixa({ ...faixa, digitos: e.target.value })}
+              inputMode="numeric" className={campoMenor} />
+          </label>
+        </div>
+        {faixaSit?.erro && <p className="text-xs font-medium text-destructive">{faixaSit.erro}</p>}
+        {faixaSit && !faixaSit.erro && (
+          <p className="flex flex-wrap items-center gap-2 text-xs">
+            {faixaSit.proximo ? (
+              <>
+                <Badge color="#16a34a">próximo: {faixaSit.proximo}</Badge>
+                <span className="text-muted-foreground tabular-nums">
+                  {faixaSit.livres} de {faixaSit.total} ainda livres neste bloco
+                </span>
+              </>
+            ) : (
+              <span className="font-medium text-amber-700 dark:text-amber-400">
+                Este bloco acabou — todos os {faixaSit.total} números já foram usados. Imprima a próxima faixa.
+              </span>
+            )}
+          </p>
+        )}
+        {faixa.de && faixa.ate && (
+          <button type="button" onClick={() => { setFaixa(FAIXA_VAZIA); setFaixaSit(null); }}
+            className="w-fit text-xs font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground">
+            Sair do bloco e digitar os tombos na mão
+          </button>
+        )}
+      </Card>
 
       <Card className="flex flex-col gap-3 p-4">
         <label className="flex flex-col gap-1 text-sm">

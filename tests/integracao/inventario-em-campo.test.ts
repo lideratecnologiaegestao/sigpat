@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, roleScopes } from "@/db/schema";
-import { createAsset, nomesUsados, tomboEmUso } from "@/modules/assets";
+import {
+  createAsset, criarEmLote, lerFaixa, nomesUsados, situacaoDaFaixa, tomboEmUso, MAX_FAIXA,
+} from "@/modules/assets";
 import { bensParaEtiquetas, formatoValido, FORMATOS, MAXIMO } from "@/modules/etiquetas";
 import { escopoDe, ESCOPO_TOTAL } from "@/modules/escopo";
 import { criarCenario, criarUsuarioComPapel, type Cenario } from "../fabrica";
@@ -171,5 +173,121 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("cadastro em campo", () => {
       await createAsset(c3.ctx, { assetTag: null, name: n, locationId: c3.locais.salaA.id, statusId: c3.status.disponivel.id });
     }
     expect((await nomesUsados(c3.org.id, 2)).length).toBe(2);
+  });
+});
+
+/**
+ * A faixa é o que permite cadastrar cem bens sem digitar tombo nenhum: imprime-se
+ * o bloco da sala, cola-se, e o cadastro vai consumindo os números dali.
+ */
+describe("leitura da faixa de tombamento", () => {
+  it("aceita uma faixa bem formada e sanea o prefixo", () => {
+    const r = lerFaixa({ prefixo: " cs-igreja! ", inicio: "1", fim: "100", digitos: "6" });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.faixa).toEqual({ prefixo: "CSIGREJA", inicio: 1, fim: 100, digitos: 6 });
+  });
+
+  it("cai no prefixo padrão e em 4 dígitos quando não vem nada", () => {
+    const r = lerFaixa({ inicio: 5, fim: 5 });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.faixa).toEqual({ prefixo: "SIGPAT", inicio: 5, fim: 5, digitos: 4 });
+  });
+
+  it("recusa faixa invertida, incompleta ou grande demais, dizendo por quê", () => {
+    expect(lerFaixa({ inicio: 100, fim: 1 })).toMatchObject({ ok: false });
+    expect(lerFaixa({ inicio: 1 })).toMatchObject({ ok: false });
+    expect(lerFaixa({ inicio: "abc", fim: "xyz" })).toMatchObject({ ok: false });
+    const grande = lerFaixa({ inicio: 1, fim: MAX_FAIXA + 1 });
+    expect(grande.ok).toBe(false);
+    if (!grande.ok) expect(grande.erro).toContain(String(MAX_FAIXA));
+  });
+});
+
+describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("faixa de tombamento no acervo", () => {
+  let c: Cenario;
+
+  beforeAll(async () => {
+    c = await criarCenario("Igreja da Faixa");
+    for (const tag of ["FX-0001", "FX-0002", "FX-0005"]) {
+      await createAsset(c.ctx, {
+        assetTag: tag, name: `Bem ${tag}`, locationId: c.locais.salaA.id, statusId: c.status.disponivel.id,
+      });
+    }
+  });
+
+  const faixa = (inicio: number, fim: number) => ({ prefixo: "FX", inicio, fim, digitos: 4 });
+
+  it("aponta o primeiro número livre do bloco", async () => {
+    const s = await situacaoDaFaixa(c.org.id, faixa(1, 10));
+    expect(s.proximo).toBe("FX-0003");
+    expect(s.total).toBe(10);
+    expect(s.usados).toBe(3);
+    expect(s.livres).toBe(7);
+  });
+
+  it("pula os buracos: FX-0005 usado não bloqueia FX-0004", async () => {
+    expect((await situacaoDaFaixa(c.org.id, faixa(4, 6))).proximo).toBe("FX-0004");
+    expect((await situacaoDaFaixa(c.org.id, faixa(5, 6))).proximo).toBe("FX-0006");
+  });
+
+  it("avisa quando o bloco acabou, em vez de devolver um número já usado", async () => {
+    const s = await situacaoDaFaixa(c.org.id, faixa(1, 2));
+    expect(s.proximo).toBeNull();
+    expect(s.livres).toBe(0);
+  });
+
+  it("bem desativado continua ocupando o número", async () => {
+    const id = await createAsset(c.ctx, {
+      assetTag: "FX-0003", name: "Vai sair de linha", locationId: c.locais.salaA.id, statusId: c.status.disponivel.id,
+    });
+    await db.update(assets).set({ deletedAt: new Date() }).where(eq(assets.id, id));
+    // reaproveitar tombo de baixa embaralha o histórico — é o que a numeração evita
+    expect((await situacaoDaFaixa(c.org.id, faixa(1, 10))).proximo).toBe("FX-0004");
+  });
+
+  it("não enxerga o acervo de outra entidade", async () => {
+    const outra = await criarCenario("Igreja Vizinha");
+    expect((await situacaoDaFaixa(outra.org.id, faixa(1, 10))).proximo).toBe("FX-0001");
+  });
+});
+
+describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("lote com faixa escolhida na mão", () => {
+  let c: Cenario;
+
+  beforeAll(async () => {
+    c = await criarCenario("Igreja do Lote");
+  });
+
+  it("cria a faixa pedida, do início ao fim", async () => {
+    const r = await criarEmLote(c.ctx, {
+      name: "Cadeira plástica", quantidade: 5, numeracao: "manual",
+      prefixo: "LT", inicio: 10, digitos: 4,
+      locationId: c.locais.salaA.id, departmentId: c.deptos.louvor.id,
+      statusId: c.status.disponivel.id,
+    });
+    expect(r).toMatchObject({ criados: 5, primeira: "LT-0010", ultima: "LT-0014" });
+  });
+
+  it("o lote inteiro entra no local e no departamento escolhidos", async () => {
+    const linhas = await db.select({ local: assets.locationId, depto: assets.departmentId })
+      .from(assets).where(and(eq(assets.organizationId, c.org.id), eq(assets.name, "Cadeira plástica")));
+    expect(linhas.length).toBe(5);
+    expect(linhas.every((l) => l.local === c.locais.salaA.id)).toBe(true);
+    expect(linhas.every((l) => l.depto === c.deptos.louvor.id)).toBe(true);
+  });
+
+  it("recusa faixa que invade série já usada, apontando o número ocupado", async () => {
+    await expect(criarEmLote(c.ctx, {
+      name: "Cadeira nova", quantidade: 3, numeracao: "manual",
+      prefixo: "LT", inicio: 12, digitos: 4, locationId: c.locais.salaA.id,
+    })).rejects.toThrow(/LT-0012/);
+  });
+
+  it("sem início explícito, continua a série em vez de recusar", async () => {
+    const r = await criarEmLote(c.ctx, {
+      name: "Cadeira seguinte", quantidade: 2, numeracao: "manual",
+      prefixo: "LT", digitos: 4, locationId: c.locais.salaA.id,
+    });
+    expect(r).toMatchObject({ primeira: "LT-0015", ultima: "LT-0016" });
   });
 });

@@ -4,7 +4,7 @@ import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { autorizarCriacao } from "@/lib/guarda";
 import { contextoAtivo } from "@/modules/contexto";
-import { createAsset, tomboEmUso } from "@/modules/assets";
+import { createAsset, lerFaixa, situacaoDaFaixa, tomboEmUso } from "@/modules/assets";
 import { saveUpload } from "@/lib/uploads";
 
 export type ResultadoCampo = {
@@ -14,14 +14,25 @@ export type ResultadoCampo = {
   erro?: string;
   /** Preenchido quando o tombo já pertence a outro bem. */
   jaExiste?: { id: number; nome: string };
+  /**
+   * Quando a pessoa está trabalhando numa faixa reservada, o próximo número
+   * livre dela — assim a tela já vem preenchida para o bem seguinte, sem uma
+   * ida extra ao servidor entre um item e outro.
+   */
+  proximo?: string | null;
+  restantes?: number;
 };
 
 /**
  * Cadastro de um bem direto do campo.
  *
  * O fluxo é o da etiqueta já colada: lê-se o tombo impresso, descreve-se o que
- * está na frente, fotografa e segue para o próximo. Local e departamento não
- * são perguntados — vêm da unidade do cabeçalho, que é onde a pessoa está.
+ * está na frente, fotografa e segue para o próximo.
+ *
+ * O destino — filial e departamento — é escolhido uma vez, no alto da tela, e
+ * vale para tudo que for cadastrado na sessão. Quando não se escolhe nada, cai
+ * na unidade do cabeçalho, que é onde a pessoa está. Em ambos os casos passa
+ * pelo porteiro: ninguém cadastra para fora da sua área de atuação.
  */
 export async function cadastrarEmCampoAction(formData: FormData): Promise<ResultadoCampo> {
   const s = await requireUser();
@@ -32,6 +43,11 @@ export async function cadastrarEmCampoAction(formData: FormData): Promise<Result
   if (!tombo) return { erro: "Leia ou digite o número da etiqueta." };
   if (!nome) return { erro: "Diga o que é o bem." };
 
+  const num = (v: FormDataEntryValue | null) => {
+    const n = Number(v);
+    return v == null || v === "" || Number.isNaN(n) ? null : n;
+  };
+
   // Etiqueta repetida é o erro mais provável em campo — duas pessoas na mesma
   // sala, blocos de numeração trocados. Melhor recusar dizendo qual é o bem.
   const existente = await tomboEmUso(s.orgId, tombo);
@@ -41,15 +57,10 @@ export async function cadastrarEmCampoAction(formData: FormData): Promise<Result
 
   const ctxTrabalho = await contextoAtivo(s);
   const destino = {
-    locationId: ctxTrabalho.locationId,
-    departmentId: ctxTrabalho.departmentId,
+    locationId: num(formData.get("locationId")) ?? ctxTrabalho.locationId,
+    departmentId: num(formData.get("departmentId")) ?? ctxTrabalho.departmentId,
   };
   await autorizarCriacao("asset:create", destino);
-
-  const num = (v: FormDataEntryValue | null) => {
-    const n = Number(v);
-    return v == null || v === "" || Number.isNaN(n) ? null : n;
-  };
 
   // A foto vem como arquivo do próprio formulário: em campo, a câmera do
   // celular grava direto, sem passar por upload separado.
@@ -60,8 +71,9 @@ export async function cadastrarEmCampoAction(formData: FormData): Promise<Result
   }
 
   const ctx = await auditContextFrom(s);
+  let id: number;
   try {
-    const id = await createAsset(ctx, {
+    id = await createAsset(ctx, {
       assetTag: tombo,
       name: nome,
       serial: String(formData.get("serie") ?? "").trim() || null,
@@ -73,9 +85,21 @@ export async function cadastrarEmCampoAction(formData: FormData): Promise<Result
       imageUrl: fotoPath,
       ...destino,
     });
-    revalidatePath("/ativos");
-    return { ok: true, id, tombo };
   } catch (e) {
     return { erro: (e as Error).message };
   }
+  revalidatePath("/ativos");
+
+  // Já devolve o próximo número do bloco, se houver bloco. O bem foi criado;
+  // faixa mal informada não pode transformar um cadastro bem-sucedido em erro.
+  const leitura = lerFaixa({
+    prefixo: formData.get("faixaPrefixo") as string | null,
+    inicio: formData.get("faixaDe") as string | null,
+    fim: formData.get("faixaAte") as string | null,
+    digitos: formData.get("faixaDigitos") as string | null,
+  });
+  if (!leitura.ok) return { ok: true, id, tombo };
+
+  const sit = await situacaoDaFaixa(s.orgId, leitura.faixa);
+  return { ok: true, id, tombo, proximo: sit.proximo, restantes: sit.livres };
 }
