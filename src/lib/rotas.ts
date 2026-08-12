@@ -18,6 +18,8 @@
 /** Rota → permissão exigida. O prefixo mais específico ganha. */
 export const PERMISSAO_DA_ROTA: Record<string, string> = {
   "/ativos": "asset:view",
+  // cadastrar é outra conversa: quem só consulta o acervo não abre o campo
+  "/ativos/campo": "asset:create",
   "/frota": "vehicle:view",
   "/imoveis": "real_estate:view",
   "/licencas": "license:view",

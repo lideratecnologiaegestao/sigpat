@@ -102,3 +102,45 @@ html[data-theme="dark"] .marca-em-superficie.marca-quadrada { padding: 0.25rem; 
   tr, .quebra-evitar { break-inside: avoid; }
   a { text-decoration: none; color: inherit; }
 }
+
+/*
+ * Folha de etiquetas.
+ *
+ * As medidas vêm em milímetro porque o destino é papel adesivo picotado: a
+ * etiqueta precisa cair dentro do picote, e pixel não tem relação fixa com
+ * milímetro na impressora. `break-inside: avoid` mantém a etiqueta inteira numa
+ * página só — cortada ao meio, ela não serve para nada.
+ */
+.folha-etiquetas {
+  display: grid;
+  gap: 2mm;
+}
+
+.etiqueta {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  overflow: hidden;
+  padding: 1.5mm 2mm;
+  border: 1px dashed hsl(var(--border));
+  border-radius: 1mm;
+  background: #fff;
+  color: #000;
+  break-inside: avoid;
+}
+
+.etiqueta-qr { flex: none; }
+.etiqueta-qr svg { display: block; width: 100%; height: 100%; }
+.etiqueta-texto { min-width: 0; flex: 1; line-height: 1.15; }
+.etiqueta-org { font-size: 5pt; text-transform: uppercase; letter-spacing: 0.02em; opacity: 0.75;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.etiqueta-tombo { font-family: ui-monospace, "Courier New", monospace; font-size: 10pt; font-weight: 700; letter-spacing: 0.02em; }
+.etiqueta-nome { font-size: 6pt; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+@media print {
+  @page { size: A4 portrait; margin: 8mm; }
+
+  /* No papel o picote já separa: a borda tracejada só atrapalharia o corte. */
+  .etiqueta { border: none; border-radius: 0; }
+  .folha-etiquetas { gap: 0; }
+}

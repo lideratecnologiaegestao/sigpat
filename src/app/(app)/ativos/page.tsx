@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { assets, statusLabels, locations, categories } from "@/db/schema";
 import { formatDateTime } from "@/lib/utils";
 import { requireUserComEscopo } from "@/lib/auth";
+import { can } from "@/lib/rbac";
 import { escopoDe_ } from "@/modules/escopo";
 import { recorteDaUnidade } from "@/modules/contexto";
 import { FiltroDeUnidade } from "@/components/filtro-unidade";
@@ -15,7 +16,7 @@ import { BulkBar } from "@/components/bulk-select";
 import { assetFormOptions } from "@/modules/lookups";
 import { contarSemTombamento } from "@/modules/assets";
 import { bulkAssetsAction } from "./actions";
-import { Package, Plus, Upload, Layers, Hash } from "lucide-react";
+import { Package, Plus, Upload, Layers, Hash , Tags, Smartphone } from "lucide-react";
 
 export default async function AtivosPage({ searchParams }: { searchParams: Promise<{ page?: string; erro?: string; ok?: string; importados?: string; todas?: string }> }) {
   const { page: pageParam, erro, ok, importados, todas } = await searchParams;
@@ -49,6 +50,8 @@ export default async function AtivosPage({ searchParams }: { searchParams: Promi
   // opções das ações em lote
   const opcoes = await assetFormOptions(s.orgId, abrangencia);
   const semTombamento = await contarSemTombamento(s.orgId);
+  // quem só consulta não precisa ver botão que termina em "sem permissão"
+  const podeCriar = await can(s, "asset:create");
 
   return (
     <div className="flex flex-col gap-4">
@@ -68,10 +71,12 @@ export default async function AtivosPage({ searchParams }: { searchParams: Promi
           <h1 className="text-xl font-bold">Ativos</h1>
           <p className="text-sm text-muted-foreground">{total} ativo(s) em uso/cadastro.</p>
         </div>
-        <div className="ml-auto flex gap-2">
-          <Button asChild variant="outline"><Link href="/ativos/lote"><Layers size={16} /> Cadastrar em lote</Link></Button>
-          <Button asChild variant="outline"><Link href="/ativos/importar"><Upload size={16} /> Importar</Link></Button>
-          <Button asChild><Link href="/ativos/novo"><Plus size={16} /> Novo ativo</Link></Button>
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
+          {podeCriar && <Button asChild variant="outline"><Link href="/ativos/lote"><Layers size={16} /> Cadastrar em lote</Link></Button>}
+          <Button asChild variant="outline"><Link href="/ativos/etiquetas"><Tags size={16} /> Etiquetas</Link></Button>
+          {podeCriar && <Button asChild variant="outline"><Link href="/ativos/campo"><Smartphone size={16} /> Cadastro em campo</Link></Button>}
+          {podeCriar && <Button asChild variant="outline"><Link href="/ativos/importar"><Upload size={16} /> Importar</Link></Button>}
+          {podeCriar && <Button asChild><Link href="/ativos/novo"><Plus size={16} /> Novo ativo</Link></Button>}
         </div>
       </div>
 

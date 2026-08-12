@@ -1,5 +1,38 @@
 # 06 — Inventário em Tempo Real & Relatórios
 
+## Parte 0 — Primeiro inventário (implantação)
+
+A sessão de inventário da Parte 1 **confere** um acervo que já está cadastrado. O primeiro
+levantamento é outro problema: não há o que conferir, há o que criar. Numa entidade com três mil
+bens, o gargalo não é o sistema — é a quantidade de vezes que alguém precisa voltar à mesma sala.
+
+O desenho é a **passada única**: em cada sala se entra uma vez, e sai de lá o bem numerado,
+descrito e fotografado.
+
+| Etapa | Tela | O que acontece |
+|-------|------|----------------|
+| 1. Numerar | `/ativos/lote` | Gera o bloco de tombos da faixa que vai ser percorrida |
+| 2. Imprimir | `/ativos/etiquetas` | Folha A4 com dezenas de etiquetas por vez, na ordem do tombo, por faixa/local/categoria |
+| 3. Colar e cadastrar | `/ativos/campo` | No local: lê a etiqueta já colada, descreve, fotografa, salva e vai para o próximo |
+
+Decisões que sustentam o ritmo:
+
+- **A etiqueta vem antes do cadastro.** Colar primeiro e descrever depois elimina a ida e volta
+  entre papel e sistema — a etiqueta é a chave que o cadastro procura, não o resultado dele.
+- **Blocos de algumas centenas.** Acima de 500 etiquetas por impressão o navegador engasga; a
+  tela avisa. O bloco também casa com o quanto uma dupla cola numa tarde.
+- **Local e departamento vêm do cabeçalho**, não do formulário: quem está em campo já está no
+  lugar, e digitar isso mil vezes é erro garantido.
+- **Fila offline no aparelho.** Depósito e salão costumam não ter sinal; perder duas horas de
+  cadastro por causa disso é inaceitável. Os cadastros ficam no `localStorage` até o servidor
+  confirmar.
+- **Sugestão pelos nomes já usados** (`nomesUsados`), com séries numeradas colapsadas, para o
+  mesmo bem não entrar com cinco grafias diferentes.
+- **Tombo repetido é recusado dizendo qual bem já o usa** — o erro mais provável quando duas
+  pessoas cadastram na mesma sala.
+
+Concluída a implantação, o acervo passa a ser conferido pelas sessões da Parte 1.
+
 ## Parte 1 — Inventário em Tempo Real
 
 ### Conceito

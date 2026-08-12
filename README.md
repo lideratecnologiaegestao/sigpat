@@ -20,6 +20,15 @@
 | **Relatórios** | Catálogo pronto + construtor, exportação CSV/XLSX/PDF, central de alertas |
 | **Administração** | Usuários, grupos com abrangência por filial/departamento/categoria, listas cadastráveis, **nomes de menu no vocabulário da entidade**, identidade visual, backups, rotinas, importação de planilhas |
 
+### Implantação de um acervo grande — a passada única
+
+Inventariar milhares de bens quebra não pela quantidade, mas pelo número de vezes que alguém
+precisa voltar à mesma sala. O caminho é entrar uma vez: **numerar em lote**, **imprimir a folha
+A4 de etiquetas** por faixa de tombo (dezenas por folha, na ordem em que as salas serão
+percorridas) e **cadastrar em campo pelo celular** — lê a etiqueta já colada, descreve, fotografa,
+salva e vai para o próximo, sem sair da tela. Local e departamento vêm da unidade do cabeçalho, e
+os cadastros feitos sem sinal ficam guardados no aparelho até dar para enviar.
+
 ### Frota — controle completo de uso
 
 Saída e retorno em um só registro (hodômetro antes e depois, origem, destino, motivo, passageiros, nível do tanque, avarias), **avaliação do condutor** a cada viagem, abastecimentos com consumo real em km/l, pneus por posição, seguro, peças e óleo com próxima troca por data ou quilometragem, multas com indicação de condutor, documentos e **custo total por quilômetro rodado**. O veículo é um bem patrimonial: tem etiqueta, entra na conta contábil, deprecia e é corrigido pela FIPE.

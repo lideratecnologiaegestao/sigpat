@@ -21,6 +21,8 @@ export type AssetInput = {
   departmentId?: number | null;
   purchaseCost?: number | null;
   notes?: string | null;
+  /** Foto do bem, gravada no cadastro em campo. */
+  imageUrl?: string | null;
   custom?: Record<string, unknown> | null;
   // Contabilidade — só chegam preenchidos quando o módulo está habilitado.
   contaContabilId?: number | null;
@@ -97,6 +99,7 @@ export async function createAsset(ctx: AuditContext, data: AssetInput) {
         departmentId: data.departmentId ?? null,
         purchaseCost: data.purchaseCost != null ? String(data.purchaseCost) : null,
         notes: data.notes || null,
+        imageUrl: data.imageUrl || null,
         custom: data.custom ?? {},
         ...camposContabeis(data),
         createdBy: ctx.userId ?? null,
@@ -202,6 +205,63 @@ export async function criarEmLote(ctx: AuditContext, data: LoteInput) {
       ultima: linhas[linhas.length - 1]?.assetTag ?? null,
     };
   });
+}
+
+/**
+ * O bem que já usa esse tombo, se houver.
+ *
+ * Etiqueta repetida é o erro mais provável do cadastro em campo — duas pessoas
+ * na mesma sala, blocos de numeração trocados. Devolver **qual** é o bem
+ * permite recusar dizendo o que aconteceu, em vez de um "erro ao salvar".
+ * Bem excluído não conta: o tombo volta a ficar livre.
+ */
+export async function tomboEmUso(orgId: number, tombo: string): Promise<{ id: number; nome: string } | null> {
+  const t = tombo.trim();
+  if (!t) return null;
+  const [existente] = await db.select({ id: assets.id, nome: assets.name })
+    .from(assets)
+    .where(and(eq(assets.organizationId, orgId), isNull(assets.deletedAt), eq(assets.assetTag, t)));
+  return existente ?? null;
+}
+
+/**
+ * Os nomes que a entidade já usa, dos mais repetidos para os menos.
+ *
+ * Serve de sugestão ao cadastro em campo. Catálogo de modelos quase nunca
+ * existe numa entidade que está inventariando pela primeira vez — o que existe
+ * é o acervo já digitado, e nele "Cadeira estofada" aparece trezentas vezes.
+ * Puxar dali evita que o mesmo bem entre com cinco grafias diferentes.
+ */
+export async function nomesUsados(orgId: number, limite = 200): Promise<string[]> {
+  const linhas = await db
+    .select({ nome: assets.name, n: sql<number>`count(*)::int` })
+    .from(assets)
+    .where(and(eq(assets.organizationId, orgId), isNull(assets.deletedAt)))
+    .groupBy(assets.name)
+    .orderBy(sql`count(*) desc`, asc(assets.name))
+    .limit(limite * 4);
+
+  // Acervo numerado — "Cadeira estofada 1", "Cadeira estofada 2" — encheria a
+  // sugestão de variações da mesma coisa. Só colapsa o número quando existe
+  // mesmo uma série: "Projetor Epson 3000", sozinho, continua inteiro.
+  const raiz = (nome: string) => nome.replace(/\s+\d{1,3}$/, "");
+  const serie = new Map<string, number>();
+  for (const l of linhas) {
+    const r = raiz(l.nome);
+    if (r !== l.nome) serie.set(r, (serie.get(r) ?? 0) + 1);
+  }
+
+  const vistos = new Set<string>();
+  const nomes: string[] = [];
+  for (const l of linhas) {
+    const r = raiz(l.nome);
+    const sugestao = (serie.get(r) ?? 0) > 1 ? r : l.nome;
+    if (vistos.has(sugestao)) continue;
+    vistos.add(sugestao);
+    nomes.push(sugestao);
+    if (nomes.length >= limite) break;
+  }
+  return nomes;
 }
 
 /** Quantos bens ainda estão sem número de tombamento. */

@@ -31,6 +31,8 @@ esconde as seções de módulos desligados.
 | `/ativos/novo` · `/ativos/[id]/editar` | Cadastro e edição — herdam filial e departamento do contexto |
 | `/ativos/[id]` | Ficha: dados, guarda atual, histórico, manutenção, componentes, anexos, auditoria |
 | `/ativos/[id]/etiqueta` | Folha de impressão com QR Code e código de barras |
+| `/ativos/etiquetas` | Folha A4 com dezenas de etiquetas por vez, por faixa de tombo — para etiquetar um acervo inteiro |
+| `/ativos/campo` | Cadastro pelo celular, de pé: lê a etiqueta colada, fotografa e segue; fila offline no aparelho |
 | `/ativos/lote` | Cadastro de vários itens iguais, com etiquetas em sequência |
 | `/ativos/importar` | Importação dedicada de bens |
 | `/frota` · `/frota/novo` · `/frota/[id]/editar` | Veículos |

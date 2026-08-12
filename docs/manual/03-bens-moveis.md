@@ -1,10 +1,12 @@
 # 3. Bens móveis
 
-> Cadastro, etiquetas, cadastro em lote, importação e a ficha do bem.
+> Cadastro, etiquetas, folha de etiquetas, cadastro em campo, lote, importação e a ficha do bem.
 
 - [Cadastrar um bem](#cadastrar)
 - [Cadastro em lote e importação](#lote)
 - [Etiquetas, QR e código de barras](#etiquetas)
+- [Folha de etiquetas para inventariar o acervo](#folha-etiquetas)
+- [Cadastro em campo, pelo celular](#campo)
 - [A ficha do bem](#ficha)
 - [Escolher um bem nas telas de operação](#escolher-bem)
 - [Desativar e restaurar](#desativar)
@@ -47,6 +49,38 @@ Em **Patrimônio › Bens móveis**, clique em **Novo**. Só dois campos são ob
 A ficha de cada bem tem **Etiqueta**: uma folha pronta para impressão com QR Code e código de barras. Lida pelo celular em **Operação › Escanear**, ela abre a ficha do bem na hora.
 
 O uso do leitor de câmera exige que o sistema esteja publicado em HTTPS — os navegadores só liberam a câmera em conexão segura.
+
+<a id="folha-etiquetas"></a>
+
+## Folha de etiquetas para inventariar o acervo
+
+A etiqueta individual serve para repor uma que descolou. Para numerar um acervo inteiro ela é inviável — três mil bens seriam três mil impressões. Em **Bens móveis › Etiquetas** saem dezenas por folha A4, na ordem do tombo, prontas para destacar e colar numa passada só.
+
+- Escolha a **faixa de tombo** (do... até...), o **local**, a **categoria** e o **formato da folha**, e clique em **Montar folha**.
+- Formatos disponíveis: 24, 33 e 40 por folha (etiquetas adesivas comuns) e 10 por folha para bens grandes.
+- Cada etiqueta traz o nome da entidade, o número de tombamento e o nome do bem, com o QR apontando para a consulta pública da ficha.
+
+> **Atenção —** Imprima em blocos de algumas centenas. Acima de 500 etiquetas o navegador engasga e a folha sai torta — o sistema avisa quando o filtro passa disso.
+
+> **Nota —** Papel comum descola em área úmida. Para cozinha, banheiro e área externa, use etiqueta de vinil.
+
+<a id="campo"></a>
+
+## Cadastro em campo, pelo celular
+
+**Bens móveis › Cadastro em campo** é a tela de quem está de pé, no meio do salão, com o celular numa mão. Ela existe para a passada única: a etiqueta já está colada, e agora se descreve o que está na frente.
+
+- **Ler** abre a câmera e lê o QR da etiqueta já colada — ou digite o número, se preferir.
+- **O que é** sugere os nomes que a entidade já usa, para o mesmo bem não entrar com cinco grafias diferentes.
+- **Tirar foto** usa a câmera do aparelho; a imagem entra junto com o cadastro.
+- Série, valor e observações ficam em **Mais detalhes** — em campo quase nunca são preenchidos.
+- **Salvar e ir para o próximo** grava e devolve o foco para a leitura, sem sair da tela. Categoria e modelo continuam escolhidos: numa sala inteira de cadeiras, repetir a escolha a cada item seria trabalho inventado.
+
+> **Nota —** Local e departamento não são perguntados: vêm da **unidade do cabeçalho**, que é onde a pessoa está. Escolha a unidade antes de começar.
+
+> **Atenção —** Depósito e salão costumam não ter sinal. Sem rede, os cadastros ficam guardados no próprio aparelho e um aviso mostra quantos esperam envio — ao voltar a conexão, clique em **Enviar agora**. Não feche o navegador antes disso.
+
+> **Nota —** Etiqueta repetida é recusada dizendo **qual** bem já usa aquele número — é o erro mais provável quando duas pessoas cadastram na mesma sala.
 
 <a id="ficha"></a>
 

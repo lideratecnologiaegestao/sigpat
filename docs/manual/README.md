@@ -12,7 +12,7 @@ Este manual também está **dentro do sistema**, no menu **Ajuda › Manual do s
 
 | 2 | [Estrutura da organização](02-estrutura.md) | Filiais em níveis, departamentos, locais, categorias e o catálogo padrão. |
 
-| 3 | [Bens móveis](03-bens-moveis.md) | Cadastro, etiquetas, cadastro em lote, importação e a ficha do bem. |
+| 3 | [Bens móveis](03-bens-moveis.md) | Cadastro, etiquetas, folha de etiquetas, cadastro em campo, lote, importação e a ficha do bem. |
 
 | 4 | [Frota](04-frota.md) | Veículos, saída e retorno, avaliação do condutor, abastecimento, pneus, seguro, peças e multas. |
 
