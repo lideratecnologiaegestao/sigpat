@@ -4,9 +4,9 @@ import { getOrgSettings } from "@/modules/org-settings";
 import { dadosDaEntidade } from "@/modules/contabil";
 import { NATUREZAS, REGIMES } from "@/db/planos-de-contas";
 import { Button, Card } from "@/components/ui";
-import { Field, Select } from "@/components/form";
+import { Field, Input, Select } from "@/components/form";
 import { savePreferencesAction } from "./actions";
-import { ChevronLeft, Eye, Calculator, Mail, Landmark, TrendingUp } from "lucide-react";
+import { ChevronLeft, Eye, Calculator, Hash, Mail, Landmark, TrendingUp } from "lucide-react";
 
 export default async function PreferenciasPage({ searchParams }: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const s = await requireUser();
@@ -45,6 +45,39 @@ export default async function PreferenciasPage({ searchParams }: { searchParams:
               </span>
             </span>
           </label>
+
+          <div className="border-t pt-4">
+            <span className="flex items-center gap-1.5 font-medium"><Hash size={15} /> Numeração dos bens</span>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Como o sistema monta o número de tombamento quando ele é gerado automaticamente —
+              no cadastro, no lote e na folha de etiquetas.
+            </p>
+            <label className="mt-3 flex items-start gap-3">
+              <input type="checkbox" name="tombamentoUsaPrefixo" defaultChecked={settings.tombamentoUsaPrefixo} className="mt-1 h-4 w-4" />
+              <span>
+                <span className="font-medium">Usar prefixo antes do número</span>
+                <span className="mt-0.5 block text-sm text-muted-foreground">
+                  Marcado, a etiqueta sai como <code className="font-mono">{settings.tombamentoPrefixo}-{"0".repeat(settings.tombamentoDigitos - 1)}1</code>.
+                  Desmarcado, sai só o número: <code className="font-mono">{"0".repeat(settings.tombamentoDigitos - 1)}1</code> —
+                  é como muita entidade tomba, e o campo de prefixo passa a poder ficar vazio nas demais telas.
+                </span>
+              </span>
+            </label>
+            <div className="mt-3 grid gap-3 pl-7 sm:grid-cols-2">
+              <Field label="Prefixo" htmlFor="tombamentoPrefixo" hint="Letras, números e _ — sai em maiúsculas.">
+                <Input id="tombamentoPrefixo" name="tombamentoPrefixo" defaultValue={settings.tombamentoPrefixo}
+                  maxLength={16} className="font-mono" />
+              </Field>
+              <Field label="Dígitos do número" htmlFor="tombamentoDigitos" hint="Quantas casas, com zeros à esquerda.">
+                <Input id="tombamentoDigitos" name="tombamentoDigitos" type="number" min="1" max="8"
+                  defaultValue={settings.tombamentoDigitos} />
+              </Field>
+            </div>
+            <p className="mt-2 pl-7 text-xs text-muted-foreground">
+              Mudar isto vale para os <b>próximos</b> números. As etiquetas já emitidas continuam
+              como estão — tombo não se reescreve, é o que liga a plaqueta na parede ao registro.
+            </p>
+          </div>
 
           <div className="border-t pt-4">
             <label className="flex items-start gap-3">

@@ -79,8 +79,10 @@ export async function gerarTombamentosAction(formData: FormData) {
   try {
     res = await gerarTombamentosPendentes(
       ctx,
-      String(formData.get("prefixo") ?? "").trim() || null,
-      Number(formData.get("digitos") ?? 4),
+      // em branco é "sem prefixo", não "use o padrão" — o formulário sempre
+      // chega preenchido com o que a entidade configurou
+      String(formData.get("prefixo") ?? ""),
+      num(formData.get("digitos")),
     );
   } catch (e) {
     erro = (e as Error).message;

@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, movements, checkoutAcceptances } from "@/db/schema";
+import { assets, movements, checkoutAcceptances, organizations } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
 
 type AssignType = "user" | "location" | "department" | "asset" | "person";
@@ -52,7 +52,41 @@ function camposContabeis(data: AssetInput) {
 export const PREFIXO_PADRAO = "SIGPAT";
 
 /**
- * Maior número já usado com um prefixo, lendo o sufixo numérico das etiquetas.
+ * Sanea um prefixo digitado. **String vazia é resposta legítima**: muita
+ * entidade tomba só com número — a plaqueta diz `000123` e ponto. Por isso
+ * aqui não há queda para um padrão; quem quiser um decide fora.
+ */
+export const normalizarPrefixo = (bruto?: string | null): string =>
+  String(bruto ?? "").trim().replace(/[^A-Za-z0-9_]/g, "").toUpperCase();
+
+export const formatarTag = (prefixo: string, n: number, digitos = 4) =>
+  prefixo ? `${prefixo}-${String(n).padStart(digitos, "0")}` : String(n).padStart(digitos, "0");
+
+/**
+ * Condição que isola as etiquetas de uma série.
+ *
+ * Com prefixo, é o `PRE-%`. Sem prefixo, a série são as etiquetas **só de
+ * dígitos** — sem isso, `000123` e `CAD-000123` cairiam no mesmo balaio e a
+ * numeração automática pularia números por causa de uma série alheia.
+ */
+const daSerie = (prefixo: string) =>
+  prefixo
+    ? sql`${assets.assetTag} like ${`${prefixo}-%`}`
+    : sql`${assets.assetTag} ~ '^[0-9]+$'`;
+
+/**
+ * O sufixo numérico da etiqueta, como número — nulo quando não há sufixo.
+ *
+ * `substring(… from …)` já devolve nulo sem casamento. A forma anterior
+ * comparava o resultado do `regexp_replace` com a etiqueta inteira, o que
+ * funcionava com prefixo e **anulava** justamente as etiquetas só de dígitos:
+ * em `000123` o número extraído é igual à etiqueta, e a série sem prefixo
+ * ficava invisível para a numeração automática.
+ */
+const numeroDaTag = sql<number>`substring(${assets.assetTag} from '[0-9]+$')::bigint`;
+
+/**
+ * Maior número já usado numa série, lendo o sufixo numérico das etiquetas.
  * Contar linhas não serve: bens desativados continuam ocupando o número, e a
  * contagem repetiria uma etiqueta já existente.
  */
@@ -62,20 +96,39 @@ async function ultimoNumero(
   prefixo: string,
 ): Promise<number> {
   const [r] = await tx
-    .select({
-      max: sql<number>`coalesce(max(nullif(regexp_replace(${assets.assetTag}, '^.*?(\\d+)$', '\\1'), ${assets.assetTag})::bigint), 0)`,
-    })
+    .select({ max: sql<number>`coalesce(max(${numeroDaTag}), 0)` })
     .from(assets)
-    .where(and(eq(assets.organizationId, orgId), sql`${assets.assetTag} like ${prefixo + "-%"}`));
+    .where(and(eq(assets.organizationId, orgId), daSerie(prefixo)));
   return Number(r?.max ?? 0);
 }
 
-export const formatarTag = (prefixo: string, n: number, digitos = 4) =>
-  `${prefixo}-${String(n).padStart(digitos, "0")}`;
+/**
+ * Como a organização numera: prefixo (vazio = nenhum) e quantos dígitos.
+ *
+ * Lido de dentro da transação porque a numeração automática depende dele e não
+ * pode enxergar um valor diferente do que a gravação vai usar.
+ */
+async function numeracaoDaOrg(
+  tx: Parameters<Parameters<typeof withAudit>[1]>[0],
+  orgId: number,
+): Promise<{ prefixo: string; digitos: number }> {
+  const [o] = await tx.select({ settings: organizations.settings })
+    .from(organizations).where(eq(organizations.id, orgId));
+  const st = (o?.settings as Record<string, unknown>) ?? {};
+  // sem nada configurado, mantém o comportamento antigo — quem já numerou com
+  // SIGPAT-0001 não pode ver a série trocar debaixo do pé
+  const usa = st.tombamentoUsaPrefixo !== false;
+  const digitos = Number(st.tombamentoDigitos);
+  return {
+    prefixo: usa ? (normalizarPrefixo(st.tombamentoPrefixo as string) || PREFIXO_PADRAO) : "",
+    digitos: Number.isFinite(digitos) && digitos >= 1 && digitos <= 8 ? digitos : 4,
+  };
+}
 
 /** Gera a próxima etiqueta livre para a organização. */
 async function nextTag(tx: Parameters<Parameters<typeof withAudit>[1]>[0], orgId: number) {
-  return formatarTag(PREFIXO_PADRAO, (await ultimoNumero(tx, orgId, PREFIXO_PADRAO)) + 1);
+  const { prefixo, digitos } = await numeracaoDaOrg(tx, orgId);
+  return formatarTag(prefixo, (await ultimoNumero(tx, orgId, prefixo)) + 1, digitos);
 }
 
 export async function createAsset(ctx: AuditContext, data: AssetInput) {
@@ -157,14 +210,17 @@ export type LoteInput = AssetInput & {
  */
 export async function criarEmLote(ctx: AuditContext, data: LoteInput) {
   const qtd = Math.max(1, Math.min(2000, Math.trunc(data.quantidade || 1)));
-  const digitos = Math.max(1, Math.min(8, data.digitos ?? 4));
 
   return withAudit(ctx, async (tx) => {
+    const daOrg = await numeracaoDaOrg(tx, ctx.orgId!);
+    const digitos = Math.max(1, Math.min(8, data.digitos ?? daOrg.digitos));
     let proximo = 0;
-    let prefixo = PREFIXO_PADRAO;
+    let prefixo = daOrg.prefixo;
 
     if (data.numeracao === "manual") {
-      prefixo = (data.prefixo || PREFIXO_PADRAO).trim().replace(/[^A-Za-z0-9_]/g, "").toUpperCase() || PREFIXO_PADRAO;
+      // prefixo em branco no formulário é escolha, não omissão: a entidade que
+      // tomba só com número digita nada aqui e é isso que deve valer
+      prefixo = normalizarPrefixo(data.prefixo);
       const explicito = data.inicio && data.inicio > 0;
       proximo = explicito ? Math.trunc(data.inicio!) : (await ultimoNumero(tx, ctx.orgId!, prefixo)) + 1;
 
@@ -172,11 +228,10 @@ export async function criarEmLote(ctx: AuditContext, data: LoteInput) {
       // barraria com "duplicate key", que não diz nada a quem está cadastrando;
       // aqui a recusa aponta o número e quantos mais estão ocupados.
       if (explicito) {
-        const numero = sql<number>`nullif(regexp_replace(${assets.assetTag}, '^.*?([0-9]+)$', '\\1'), ${assets.assetTag})::bigint`;
         const ocupados = await tx.select({ tag: assets.assetTag }).from(assets).where(and(
           eq(assets.organizationId, ctx.orgId!),
-          sql`${assets.assetTag} like ${`${prefixo}-%`}`,
-          sql`${numero} between ${proximo} and ${proximo + qtd - 1}`,
+          daSerie(prefixo),
+          sql`${numeroDaTag} between ${proximo} and ${proximo + qtd - 1}`,
         )).orderBy(asc(assets.assetTag));
         if (ocupados.length) {
           throw new Error(
@@ -239,7 +294,13 @@ export const MAX_FAIXA = 20000;
 
 export type LeituraDeFaixa = { ok: true; faixa: Faixa } | { ok: false; erro: string };
 
-/** Lê e sanea uma faixa vinda de formulário ou de URL. */
+/**
+ * Lê e sanea uma faixa vinda de formulário ou de URL.
+ *
+ * Prefixo em branco é faixa **sem prefixo** — `000001` a `000100` —, não um
+ * campo esquecido. Quem quiser sugerir o prefixo da entidade preenche o campo
+ * antes de chegar aqui.
+ */
 export function lerFaixa(bruto: {
   prefixo?: string | null; inicio?: string | number | null;
   fim?: string | number | null; digitos?: string | number | null;
@@ -248,7 +309,7 @@ export function lerFaixa(bruto: {
     const n = Math.trunc(Number(v));
     return Number.isFinite(n) && n > 0 ? n : null;
   };
-  const prefixo = (String(bruto.prefixo ?? "").trim().replace(/[^A-Za-z0-9_]/g, "").toUpperCase()) || PREFIXO_PADRAO;
+  const prefixo = normalizarPrefixo(bruto.prefixo);
   const inicio = inteiro(bruto.inicio);
   const fim = inteiro(bruto.fim);
   const digitos = Math.max(1, Math.min(8, inteiro(bruto.digitos) ?? 4));
@@ -272,14 +333,13 @@ export async function situacaoDaFaixa(
   orgId: number,
   f: Faixa,
 ): Promise<{ total: number; usados: number; livres: number; proximo: string | null }> {
-  const numero = sql<number>`nullif(regexp_replace(${assets.assetTag}, '^.*?([0-9]+)$', '\\1'), ${assets.assetTag})::bigint`;
   const linhas = await db
-    .select({ n: numero })
+    .select({ n: numeroDaTag })
     .from(assets)
     .where(and(
       eq(assets.organizationId, orgId),
-      sql`${assets.assetTag} like ${`${f.prefixo}-%`}`,
-      sql`${numero} between ${f.inicio} and ${f.fim}`,
+      daSerie(f.prefixo),
+      sql`${numeroDaTag} between ${f.inicio} and ${f.fim}`,
     ));
 
   const usados = new Set(linhas.map((l) => Number(l.n)));
@@ -305,14 +365,13 @@ export async function tombosLivresDaFaixa(
   f: Faixa,
   limite = 500,
 ): Promise<string[]> {
-  const numero = sql<number>`nullif(regexp_replace(${assets.assetTag}, '^.*?([0-9]+)$', '\\1'), ${assets.assetTag})::bigint`;
   const linhas = await db
-    .select({ n: numero })
+    .select({ n: numeroDaTag })
     .from(assets)
     .where(and(
       eq(assets.organizationId, orgId),
-      sql`${assets.assetTag} like ${`${f.prefixo}-%`}`,
-      sql`${numero} between ${f.inicio} and ${f.fim}`,
+      daSerie(f.prefixo),
+      sql`${numeroDaTag} between ${f.inicio} and ${f.fim}`,
     ));
 
   const usados = new Set(linhas.map((l) => Number(l.n)));
@@ -391,8 +450,9 @@ export async function contarSemTombamento(orgId: number) {
  * Rotina de tombamento: numera de uma vez todos os bens que entraram sem etiqueta.
  * Segue a ordem de cadastro, para o lote sair com números contíguos.
  */
-export async function gerarTombamentosPendentes(ctx: AuditContext, prefixoDesejado?: string | null, digitos = 4) {
-  const prefixo = (prefixoDesejado || PREFIXO_PADRAO).trim().replace(/[^A-Za-z0-9_]/g, "").toUpperCase() || PREFIXO_PADRAO;
+export async function gerarTombamentosPendentes(ctx: AuditContext, prefixoDesejado?: string | null, digitos?: number | null) {
+  // o formulário sempre manda o campo; em branco significa "sem prefixo"
+  const prefixo = normalizarPrefixo(prefixoDesejado);
 
   return withAudit(ctx, async (tx) => {
     const pendentes = await tx.select({ id: assets.id }).from(assets)
@@ -400,16 +460,17 @@ export async function gerarTombamentosPendentes(ctx: AuditContext, prefixoDeseja
       .orderBy(asc(assets.id));
     if (!pendentes.length) return { numerados: 0, primeira: null as string | null, ultima: null as string | null };
 
+    const dig = Math.max(1, Math.min(8, digitos ?? (await numeracaoDaOrg(tx, ctx.orgId!)).digitos));
     let n = (await ultimoNumero(tx, ctx.orgId!, prefixo)) + 1;
-    const primeira = formatarTag(prefixo, n, digitos);
+    const primeira = formatarTag(prefixo, n, dig);
 
     for (const p of pendentes) {
       await tx.update(assets)
-        .set({ assetTag: formatarTag(prefixo, n, digitos), updatedAt: new Date(), updatedBy: ctx.userId ?? null })
+        .set({ assetTag: formatarTag(prefixo, n, dig), updatedAt: new Date(), updatedBy: ctx.userId ?? null })
         .where(eq(assets.id, p.id));
       n++;
     }
-    return { numerados: pendentes.length, primeira, ultima: formatarTag(prefixo, n - 1, digitos) };
+    return { numerados: pendentes.length, primeira, ultima: formatarTag(prefixo, n - 1, dig) };
   });
 }
 

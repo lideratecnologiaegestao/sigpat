@@ -42,7 +42,9 @@ Em **Patrimônio › Bens móveis**, clique em **Novo**. Só dois campos são ob
 
 No lote, o **local** e o **departamento** escolhidos valem para todas as unidades criadas — não é preciso ajustar uma a uma depois.
 
-Quem já imprimiu as etiquetas pensa em **faixa**, não em quantidade. Marcando **Usar um prefixo próprio**, preencha *Começar em* e *Terminar em*: a quantidade se ajusta sozinha e uma prévia mostra exatamente que números vão sair — por exemplo, `CAD-0001` até `CAD-0100`, 100 unidades — antes de gravar.
+Quem já imprimiu as etiquetas pensa em **faixa**, não em quantidade. Marcando **Escolher a faixa**, preencha *Começar em* e *Terminar em*: a quantidade se ajusta sozinha e uma prévia mostra exatamente que números vão sair — por exemplo, `CAD-0001` até `CAD-0100`, 100 unidades — antes de gravar.
+
+> **Nota —** O campo **Prefixo** pode ficar vazio: aí a etiqueta sai só com o número (`0001`). O padrão da entidade já vem preenchido — quem define qual é, e se existe, é **Configurações › Preferências › Numeração dos bens**.
 
 > **Atenção —** Se a faixa pedida invadir uma série já usada, o cadastro é recusado dizendo quantos números estão ocupados e qual é o primeiro deles. Tombo nunca é reaproveitado, nem de bem desativado.
 
@@ -67,7 +69,7 @@ A tela tem duas abas, para as duas situações reais:
 | Aba | Quando usar |
 |---|---|
 | De bens cadastrados | Os bens já existem no sistema. Escolha a faixa de tombo, o local, a categoria e o formato. Serve para reetiquetar e para repor plaqueta que descolou. |
-| Bloco em branco | Os bens ainda **não** existem. Você informa prefixo, de, até e dígitos, e sai uma folha só com a numeração — para colar em campo e cadastrar o bem ali mesmo. Números já em uso são pulados. |
+| Bloco em branco | Os bens ainda **não** existem. Você informa prefixo (ou nenhum), de, até e dígitos, e sai uma folha só com a numeração — para colar em campo e cadastrar o bem ali mesmo. Números já em uso são pulados. |
 
 - Formatos disponíveis: 24, 33 e 40 por folha (etiquetas adesivas comuns) e 10 por folha para bens grandes.
 - Cada etiqueta traz o nome da entidade, o número de tombamento e — quando o bem já existe — o nome dele, com o QR apontando para a consulta pública da ficha.

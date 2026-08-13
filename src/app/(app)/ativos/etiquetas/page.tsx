@@ -7,6 +7,7 @@ import { requireUserComEscopo } from "@/lib/auth";
 import { recorteDaUnidade } from "@/modules/contexto";
 import { FORMATOS, MAXIMO, bensParaEtiquetas, formatoValido } from "@/modules/etiquetas";
 import { lerFaixa, tombosLivresDaFaixa } from "@/modules/assets";
+import { getOrgSettings, prefixoDaOrg } from "@/modules/org-settings";
 import { assetFormOptions } from "@/modules/lookups";
 import { qrSvg } from "@/lib/labels";
 import { Card } from "@/components/ui";
@@ -43,7 +44,7 @@ export default async function EtiquetasPage({ searchParams }: { searchParams: Pr
     : null;
   const erroDaFaixa = leitura && !leitura.ok ? leitura.erro : null;
 
-  const [resultado, [org], opcoes] = await Promise.all([
+  const [resultado, [org], opcoes, settings] = await Promise.all([
     !montar
       ? Promise.resolve({ etiquetas: [] as { id: string | number; tag: string; nome: string | null }[], excedeu: false })
       : emBranco
@@ -62,8 +63,10 @@ export default async function EtiquetasPage({ searchParams }: { searchParams: Pr
         }, unidade),
     db.select({ nome: organizations.name }).from(organizations).where(eq(organizations.id, s.orgId)),
     assetFormOptions(s.orgId, abrangencia),
+    getOrgSettings(s.orgId),
   ]);
   const { etiquetas, excedeu } = resultado;
+  const prefixoDaCasa = prefixoDaOrg(settings);
 
   const base = process.env.APP_URL ?? "http://localhost:3000";
   // O QR leva à consulta pública do bem: quem escaneia na parede vê a ficha
@@ -118,7 +121,8 @@ export default async function EtiquetasPage({ searchParams }: { searchParams: Pr
             <input type="hidden" name="modo" value="branco" />
             <label className="flex flex-col gap-1 text-xs">
               <span className="font-bold">Prefixo</span>
-              <input name="prefixo" defaultValue={sp.prefixo ?? ""} placeholder="CS" className={`${campo} font-mono`} />
+              {/* vazio imprime só o número, para quem tomba sem prefixo */}
+              <input name="prefixo" defaultValue={sp.prefixo ?? prefixoDaCasa} placeholder="—" className={`${campo} font-mono`} />
             </label>
             <label className="flex flex-col gap-1 text-xs">
               <span className="font-bold">De</span>
@@ -130,7 +134,7 @@ export default async function EtiquetasPage({ searchParams }: { searchParams: Pr
             </label>
             <label className="flex flex-col gap-1 text-xs">
               <span className="font-bold">Dígitos</span>
-              <input name="bdigitos" defaultValue={sp.bdigitos ?? "6"} inputMode="numeric" className={campo} />
+              <input name="bdigitos" defaultValue={sp.bdigitos ?? String(settings.tombamentoDigitos)} inputMode="numeric" className={campo} />
             </label>
             <label className="flex flex-col gap-1 text-xs">
               <span className="font-bold">Formato</span>

@@ -23,17 +23,21 @@ type Modelo = {
  */
 export function LoteForm({
   opcoes, modelo, qtdInicial = 1, mostrarValores = true,
+  prefixoDaCasa = "", digitosDaCasa = 4,
 }: {
   opcoes: Opcoes;
   modelo?: Modelo;
   qtdInicial?: number;
   mostrarValores?: boolean;
+  /** O prefixo configurado pela entidade — vazio quando ela tomba só com número. */
+  prefixoDaCasa?: string;
+  digitosDaCasa?: number;
 }) {
   const [numeracao, setNumeracao] = useState<"auto" | "depois" | "manual">("auto");
   const [qtd, setQtd] = useState(Math.max(1, qtdInicial));
-  const [prefixo, setPrefixo] = useState("");
+  const [prefixo, setPrefixo] = useState(prefixoDaCasa);
   const [inicio, setInicio] = useState("");
-  const [digitos, setDigitos] = useState("4");
+  const [digitos, setDigitos] = useState(String(digitosDaCasa));
   const dv = (v: number | null | undefined) => (v != null ? String(v) : "");
 
   // Quem imprimiu as etiquetas pensa em faixa — "da 1 à 100" —, não em
@@ -42,8 +46,12 @@ export function LoteForm({
   const nInicio = Math.trunc(Number(inicio));
   const nDigitos = Math.max(1, Math.min(8, Math.trunc(Number(digitos)) || 4));
   const temFaixa = numeracao === "manual" && Number.isFinite(nInicio) && nInicio > 0;
-  const etiqueta = (n: number) =>
-    `${(prefixo.trim().replace(/[^A-Za-z0-9_]/g, "").toUpperCase()) || "SIGPAT"}-${String(n).padStart(nDigitos, "0")}`;
+  const etiqueta = (n: number) => {
+    // prefixo em branco é escolha, não omissão: a etiqueta sai só com o número
+    const p = prefixo.trim().replace(/[^A-Za-z0-9_]/g, "").toUpperCase();
+    const numero = String(n).padStart(nDigitos, "0");
+    return p ? `${p}-${numero}` : numero;
+  };
 
   const aoMudarFim = (valor: string) => {
     const fim = Math.trunc(Number(valor));
@@ -120,8 +128,8 @@ export function LoteForm({
         <span className="text-sm font-medium">Número de tombamento</span>
 
         {([
-          ["auto", "Gerar agora, em sequência", "Cada unidade já sai numerada."],
-          ["manual", "Usar um prefixo próprio", "Ex.: CAD-0001, CAD-0002…"],
+          ["auto", "Gerar agora, em sequência", "Cada unidade já sai numerada, no padrão da entidade."],
+          ["manual", "Escolher a faixa", "Prefixo próprio ou nenhum, e de que número começar."],
           ["depois", "Numerar depois", "Os bens entram sem número; você roda a rotina quando quiser."],
         ] as const).map(([valor, titulo, ajuda]) => (
           <label key={valor} className="flex items-start gap-3 text-sm">
@@ -137,8 +145,8 @@ export function LoteForm({
         {numeracao === "manual" && (
           <div className="flex flex-col gap-2 border-t pt-3">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Field label="Prefixo" htmlFor="prefixo">
-                <Input id="prefixo" name="prefixo" placeholder="CAD"
+              <Field label="Prefixo" htmlFor="prefixo" hint="Vazio = só o número.">
+                <Input id="prefixo" name="prefixo" placeholder="—"
                   value={prefixo} onChange={(e) => setPrefixo(e.target.value)} />
               </Field>
               <Field label="Começar em" htmlFor="inicio" hint="Em branco continua a série.">

@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { updateOrgSettings, getOrgSettings } from "@/modules/org-settings";
+import { normalizarPrefixo, PREFIXO_PADRAO } from "@/modules/assets";
 import { instalarPlanoDeContas, vincularCategoriasPadrao } from "@/modules/contabil";
 import { withAudit } from "@/db/context";
 import { organizations } from "@/db/schema";
@@ -22,6 +23,13 @@ export async function savePreferencesAction(formData: FormData) {
   const natureza = String(formData.get("naturezaJuridica") ?? "outra");
   const regime = String(formData.get("regimeTributario") ?? "simples");
 
+  const tombamentoUsaPrefixo = formData.get("tombamentoUsaPrefixo") != null;
+  // guarda o prefixo mesmo com a opção desligada: quem religar não precisa
+  // lembrar qual era a sigla da casa
+  const tombamentoPrefixo = normalizarPrefixo(formData.get("tombamentoPrefixo") as string) || PREFIXO_PADRAO;
+  const digitos = Math.trunc(Number(formData.get("tombamentoDigitos")));
+  const tombamentoDigitos = Number.isFinite(digitos) && digitos >= 1 && digitos <= 8 ? digitos : 4;
+
   const ctx = await auditContextFrom(s);
   const antes = await getOrgSettings(s.orgId);
   let aviso = "Preferências salvas.";
@@ -38,7 +46,10 @@ export async function savePreferencesAction(formData: FormData) {
     });
   }
 
-  await updateOrgSettings(ctx, { showValues, twoFactorMath, alertsEnabled, alertEmails, contabilAtivo, reavaliacaoAutomatica });
+  await updateOrgSettings(ctx, {
+    showValues, twoFactorMath, alertsEnabled, alertEmails, contabilAtivo, reavaliacaoAutomatica,
+    tombamentoUsaPrefixo, tombamentoPrefixo, tombamentoDigitos,
+  });
 
   // Ao ligar a contabilidade, garante o plano de contas e liga as categorias
   // já cadastradas às contas — sem isso o primeiro fechamento sairia vazio.

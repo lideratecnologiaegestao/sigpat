@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { organizations } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
+import { normalizarPrefixo, PREFIXO_PADRAO } from "./assets";
 
 export type OrgSettings = {
   showValues: boolean;      // exibir valores/custos dos bens
@@ -25,7 +26,20 @@ export type OrgSettings = {
    * grupo. O que não estiver aqui usa o nome padrão.
    */
   menuRotulos: { itens?: Record<string, string>; grupos?: Record<string, string> };
+
+  /**
+   * Como a entidade numera os bens. Muita organização tomba só com número — a
+   * plaqueta diz `000123` e ponto — enquanto outra separa séries por sigla.
+   * Desligar o prefixo é escolha legítima, e o sistema não deve impor a dele.
+   */
+  tombamentoUsaPrefixo: boolean;
+  tombamentoPrefixo: string;
+  tombamentoDigitos: number;
 };
+
+/** O prefixo que vale para a organização — string vazia quando ela não usa. */
+export const prefixoDaOrg = (s: Pick<OrgSettings, "tombamentoUsaPrefixo" | "tombamentoPrefixo">) =>
+  s.tombamentoUsaPrefixo ? s.tombamentoPrefixo : "";
 
 export async function getOrgSettings(orgId: number): Promise<OrgSettings> {
   const [o] = await db.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, orgId));
@@ -40,8 +54,18 @@ export async function getOrgSettings(orgId: number): Promise<OrgSettings> {
     contabilAtivo: st.contabilAtivo === true,            // padrão: desligado
     reavaliacaoAutomatica: st.reavaliacaoAutomatica !== false, // só importa se contabilAtivo
     menuRotulos: (st.menuRotulos as OrgSettings["menuRotulos"]) ?? {},
+    // padrão: com prefixo, como sempre foi — quem já numerou SIGPAT-0001 não
+    // pode ver a série trocar debaixo do pé por causa de uma atualização
+    tombamentoUsaPrefixo: st.tombamentoUsaPrefixo !== false,
+    tombamentoPrefixo: normalizarPrefixo(st.tombamentoPrefixo as string) || PREFIXO_PADRAO,
+    tombamentoDigitos: digitosValidos(st.tombamentoDigitos),
   };
 }
+
+const digitosValidos = (v: unknown) => {
+  const n = Math.trunc(Number(v));
+  return Number.isFinite(n) && n >= 1 && n <= 8 ? n : 4;
+};
 
 export async function updateOrgSettings(ctx: AuditContext, patch: Record<string, unknown>) {
   return withAudit(ctx, async (tx) => {

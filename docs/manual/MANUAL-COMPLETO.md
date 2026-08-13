@@ -173,7 +173,9 @@ Em **Patrimônio › Bens móveis**, clique em **Novo**. Só dois campos são ob
 
 No lote, o **local** e o **departamento** escolhidos valem para todas as unidades criadas — não é preciso ajustar uma a uma depois.
 
-Quem já imprimiu as etiquetas pensa em **faixa**, não em quantidade. Marcando **Usar um prefixo próprio**, preencha *Começar em* e *Terminar em*: a quantidade se ajusta sozinha e uma prévia mostra exatamente que números vão sair — por exemplo, `CAD-0001` até `CAD-0100`, 100 unidades — antes de gravar.
+Quem já imprimiu as etiquetas pensa em **faixa**, não em quantidade. Marcando **Escolher a faixa**, preencha *Começar em* e *Terminar em*: a quantidade se ajusta sozinha e uma prévia mostra exatamente que números vão sair — por exemplo, `CAD-0001` até `CAD-0100`, 100 unidades — antes de gravar.
+
+> **Nota —** O campo **Prefixo** pode ficar vazio: aí a etiqueta sai só com o número (`0001`). O padrão da entidade já vem preenchido — quem define qual é, e se existe, é **Configurações › Preferências › Numeração dos bens**.
 
 > **Atenção —** Se a faixa pedida invadir uma série já usada, o cadastro é recusado dizendo quantos números estão ocupados e qual é o primeiro deles. Tombo nunca é reaproveitado, nem de bem desativado.
 
@@ -194,7 +196,7 @@ A tela tem duas abas, para as duas situações reais:
 | Aba | Quando usar |
 |---|---|
 | De bens cadastrados | Os bens já existem no sistema. Escolha a faixa de tombo, o local, a categoria e o formato. Serve para reetiquetar e para repor plaqueta que descolou. |
-| Bloco em branco | Os bens ainda **não** existem. Você informa prefixo, de, até e dígitos, e sai uma folha só com a numeração — para colar em campo e cadastrar o bem ali mesmo. Números já em uso são pulados. |
+| Bloco em branco | Os bens ainda **não** existem. Você informa prefixo (ou nenhum), de, até e dígitos, e sai uma folha só com a numeração — para colar em campo e cadastrar o bem ali mesmo. Números já em uso são pulados. |
 
 - Formatos disponíveis: 24, 33 e 40 por folha (etiquetas adesivas comuns) e 10 por folha para bens grandes.
 - Cada etiqueta traz o nome da entidade, o número de tombamento e — quando o bem já existe — o nome dele, com o QR apontando para a consulta pública da ficha.
@@ -674,7 +676,19 @@ Serve para preencher: o bem cadastrado herda a filial e o departamento ativos. N
 
 ## Preferências
 
-**Configurações › Preferências** define o comportamento geral: exibir ou esconder valores nas listas, ligar o módulo contábil, formato da etiqueta de patrimônio, prazo padrão de devolução e afins.
+**Configurações › Preferências** define o comportamento geral: exibir ou esconder valores nas listas, confirmação em duas etapas, resumo de pendências por e-mail, módulo contábil e a **numeração dos bens**.
+
+Em **Numeração dos bens** ficam três escolhas, que valem sempre que o sistema gera um tombo sozinho — no cadastro, no lote e na folha de etiquetas:
+
+| Escolha | O que muda |
+|---|---|
+| Usar prefixo antes do número | Marcado, a etiqueta sai `SIGPAT-0001`. **Desmarcado, sai só o número: `0001`** — é como muita entidade tomba, e nada obriga a usar sigla. |
+| Prefixo | A sigla da casa. Fica guardada mesmo com a opção desligada, para quem religar não precisar lembrar qual era. |
+| Dígitos do número | Quantas casas, com zeros à esquerda. Quatro dígitos vão até 9999; acervo maior pede seis. |
+
+> **Atenção —** Mudar a numeração vale para os **próximos** números. As etiquetas já emitidas continuam como estão — tombo não se reescreve, é ele que liga a plaqueta na parede ao registro no sistema.
+
+> **Nota —** As duas séries convivem sem se misturar: `0001` e `CAD-0001` são bens diferentes, e cada faixa só enxerga a sua. Uma entidade que trocou de padrão no meio do caminho não perde a numeração antiga.
 
 ## Identidade visual
 

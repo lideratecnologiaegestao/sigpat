@@ -43,6 +43,11 @@ Decisões que sustentam o ritmo:
 - **Número nunca é reaproveitado**, nem de bem desativado — reusar tombo de baixa embaralha o
   histórico, que é o que a numeração existe para evitar. Faixa que invade série usada é recusada
   apontando o primeiro número ocupado.
+- **O prefixo é opcional.** `Configurações › Preferências › Numeração dos bens` define se existe,
+  qual é e quantos dígitos o número tem. Sem prefixo, a etiqueta é `000123` — como muita entidade
+  tomba. As duas séries convivem: `daSerie("")` isola as etiquetas só de dígitos (`~ '^[0-9]+$'`)
+  para que `000123` e `CAD-000123` nunca caiam no mesmo balaio e a numeração automática não pule
+  números por causa de uma série alheia.
 - **Fila offline no aparelho.** Depósito e salão costumam não ter sinal; perder duas horas de
   cadastro por causa disso é inaceitável. Os cadastros ficam no `localStorage` até o servidor
   confirmar.

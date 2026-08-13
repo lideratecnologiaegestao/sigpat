@@ -48,7 +48,8 @@ const extrairTombo = (bruto: string) => {
   catch { return v; }
 };
 
-const FAIXA_VAZIA: Faixa = { prefixo: "", de: "", ate: "", digitos: "4" };
+const faixaVazia = (prefixo: string, digitos: number): Faixa =>
+  ({ prefixo, de: "", ate: "", digitos: String(digitos) });
 
 /**
  * Cadastro de bens em campo.
@@ -69,6 +70,7 @@ const FAIXA_VAZIA: Faixa = { prefixo: "", de: "", ate: "", digitos: "4" };
 export function CampoForm({
   categorias, modelos, sugestoes, statusPadrao, locais, departamentos,
   unidade, departamento, localPadraoId, departamentoPadraoId,
+  prefixoDaCasa, digitosDaCasa,
 }: {
   categorias: Opcao[];
   modelos: Modelo[];
@@ -81,6 +83,9 @@ export function CampoForm({
   departamento: string | null;
   localPadraoId: number | null;
   departamentoPadraoId: number | null;
+  /** Prefixo configurado pela entidade — vazio quando ela tomba só com número. */
+  prefixoDaCasa: string;
+  digitosDaCasa: number;
 }) {
   const [tombo, setTombo] = useState("");
   const [nome, setNome] = useState("");
@@ -97,7 +102,7 @@ export function CampoForm({
 
   // bloco de numeração da sessão
   const [modo, setModo] = useState<Modo>("colado");
-  const [faixa, setFaixa] = useState<Faixa>(FAIXA_VAZIA);
+  const [faixa, setFaixa] = useState<Faixa>(() => faixaVazia(prefixoDaCasa, digitosDaCasa));
   const [faixaSit, setFaixaSit] = useState<{ livres: number; total: number; proximo: string | null; erro?: string } | null>(null);
 
   const [salvando, setSalvando] = useState(false);
@@ -221,8 +226,9 @@ export function CampoForm({
     const n = Number(usado.replace(/^.*?([0-9]+)$/, "$1"));
     const fim = Number(faixa.ate);
     if (!Number.isFinite(n) || n + 1 > fim) return null;
-    const prefixo = faixa.prefixo || usado.replace(/-?[0-9]+$/, "");
-    return `${prefixo}-${String(n + 1).padStart(Number(faixa.digitos) || 4, "0")}`;
+    const numero = String(n + 1).padStart(Number(faixa.digitos) || 4, "0");
+    // faixa sem prefixo sai só com o número — juntar um traço criaria "-000042"
+    return faixa.prefixo ? `${faixa.prefixo}-${numero}` : numero;
   }
 
   async function salvar() {
@@ -419,8 +425,10 @@ export function CampoForm({
         <div className="grid grid-cols-4 gap-2">
           <label className="col-span-2 flex flex-col gap-1 text-xs sm:col-span-1">
             <span className="font-bold">Prefixo</span>
+            {/* em branco é faixa só de números — o padrão da entidade já vem
+                preenchido, mas ela pode apagar */}
             <input value={faixa.prefixo} onChange={(e) => setFaixa({ ...faixa, prefixo: e.target.value })}
-              placeholder="CS" className={`${campoMenor} font-mono`} />
+              placeholder="—" className={`${campoMenor} font-mono`} />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             <span className="font-bold">De</span>

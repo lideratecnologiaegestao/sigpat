@@ -7,6 +7,7 @@ import { requireUserComEscopo } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { assetFormOptions } from "@/modules/lookups";
 import { nomesUsados } from "@/modules/assets";
+import { getOrgSettings, prefixoDaOrg } from "@/modules/org-settings";
 import { contextoAtivo } from "@/modules/contexto";
 import { Card } from "@/components/ui";
 import { CampoForm } from "./campo-form";
@@ -17,7 +18,7 @@ export default async function CampoPage() {
   const { s, escopo: abrangencia } = await requireUserComEscopo();
   await assertCan(s, "asset:create");
 
-  const [opcoes, contexto, modelos, status, sugestoes] = await Promise.all([
+  const [opcoes, contexto, modelos, status, sugestoes, settings] = await Promise.all([
     assetFormOptions(s.orgId, abrangencia),
     contextoAtivo(s, abrangencia),
     db.select({ id: assetModels.id, name: assetModels.name, categoryId: assetModels.categoryId })
@@ -28,6 +29,7 @@ export default async function CampoPage() {
       .from(statusLabels)
       .where(and(eq(statusLabels.organizationId, s.orgId), isNull(statusLabels.deletedAt))),
     nomesUsados(s.orgId),
+    getOrgSettings(s.orgId),
   ]);
 
   return (
@@ -62,6 +64,8 @@ export default async function CampoPage() {
         departamento={contexto.departamentoNome}
         localPadraoId={contexto.locationId}
         departamentoPadraoId={contexto.departmentId}
+        prefixoDaCasa={prefixoDaOrg(settings)}
+        digitosDaCasa={settings.tombamentoDigitos}
       />
     </div>
   );

@@ -4,8 +4,8 @@ import { db } from "@/db";
 import { assets } from "@/db/schema";
 import { requireUserComEscopo } from "@/lib/auth";
 import { assetFormOptions } from "@/modules/lookups";
-import { contarSemTombamento, PREFIXO_PADRAO } from "@/modules/assets";
-import { getOrgSettings } from "@/modules/org-settings";
+import { contarSemTombamento } from "@/modules/assets";
+import { getOrgSettings, prefixoDaOrg } from "@/modules/org-settings";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Input } from "@/components/form";
 import { LoteForm } from "./lote-form";
@@ -37,6 +37,8 @@ export default async function LotePage({ searchParams }: { searchParams: Promise
     contarSemTombamento(s.orgId),
     getOrgSettings(s.orgId),
   ]);
+  // vazio quando a entidade tomba só com número
+  const prefixoDaCasa = prefixoDaOrg(settings);
 
   return (
     <div className="flex flex-col gap-4">
@@ -74,6 +76,8 @@ export default async function LotePage({ searchParams }: { searchParams: Promise
               modelo={modelo ?? undefined}
               qtdInicial={modelo ? 1 : Number(sp.qtd ?? 1)}
               mostrarValores={settings.showValues}
+              prefixoDaCasa={prefixoDaCasa}
+              digitosDaCasa={settings.tombamentoDigitos}
             />
             <div>
               <Button type="submit"><Layers size={16} /> Cadastrar lote</Button>
@@ -96,11 +100,11 @@ export default async function LotePage({ searchParams }: { searchParams: Promise
                 </p>
                 <form action={gerarTombamentosAction} className="flex flex-col gap-3">
                   <div className="grid grid-cols-2 gap-2">
-                    <Field label="Prefixo" htmlFor="gprefixo">
-                      <Input id="gprefixo" name="prefixo" defaultValue={PREFIXO_PADRAO} placeholder={PREFIXO_PADRAO} />
+                    <Field label="Prefixo" htmlFor="gprefixo" hint={prefixoDaCasa ? undefined : "Sem prefixo, por configuração."}>
+                      <Input id="gprefixo" name="prefixo" defaultValue={prefixoDaCasa} placeholder="—" />
                     </Field>
                     <Field label="Dígitos" htmlFor="gdigitos">
-                      <Input id="gdigitos" name="digitos" type="number" min="1" max="8" defaultValue="4" />
+                      <Input id="gdigitos" name="digitos" type="number" min="1" max="8" defaultValue={settings.tombamentoDigitos} />
                     </Field>
                   </div>
                   <Button type="submit" variant="outline">

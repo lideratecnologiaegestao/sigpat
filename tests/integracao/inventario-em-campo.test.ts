@@ -3,9 +3,10 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, roleScopes } from "@/db/schema";
 import {
-  createAsset, criarEmLote, lerFaixa, nomesUsados, situacaoDaFaixa, tombosLivresDaFaixa,
-  tomboEmUso, MAX_FAIXA,
+  createAsset, criarEmLote, formatarTag, lerFaixa, nomesUsados, normalizarPrefixo,
+  situacaoDaFaixa, tombosLivresDaFaixa, tomboEmUso, MAX_FAIXA,
 } from "@/modules/assets";
+import { updateOrgSettings } from "@/modules/org-settings";
 import { bensParaEtiquetas, formatoValido, FORMATOS, MAXIMO } from "@/modules/etiquetas";
 import { escopoDe, ESCOPO_TOTAL } from "@/modules/escopo";
 import { criarCenario, criarUsuarioComPapel, type Cenario } from "../fabrica";
@@ -188,10 +189,16 @@ describe("leitura da faixa de tombamento", () => {
     if (r.ok) expect(r.faixa).toEqual({ prefixo: "CSIGREJA", inicio: 1, fim: 100, digitos: 6 });
   });
 
-  it("cai no prefixo padrão e em 4 dígitos quando não vem nada", () => {
-    const r = lerFaixa({ inicio: 5, fim: 5 });
+  it("prefixo em branco é faixa sem prefixo, não campo esquecido", () => {
+    const r = lerFaixa({ prefixo: "", inicio: 5, fim: 5 });
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.faixa).toEqual({ prefixo: "SIGPAT", inicio: 5, fim: 5, digitos: 4 });
+    if (r.ok) expect(r.faixa).toEqual({ prefixo: "", inicio: 5, fim: 5, digitos: 4 });
+  });
+
+  it("monta a etiqueta com e sem prefixo", () => {
+    expect(formatarTag("CS", 42, 6)).toBe("CS-000042");
+    // sem prefixo não sobra traço solto na frente do número
+    expect(formatarTag("", 42, 6)).toBe("000042");
   });
 
   it("recusa faixa invertida, incompleta ou grande demais, dizendo por quê", () => {
@@ -308,5 +315,91 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("lote com faixa escolhida na m�
       prefixo: "LT", digitos: 4, locationId: c.locais.salaA.id,
     });
     expect(r).toMatchObject({ primeira: "LT-0015", ultima: "LT-0016" });
+  });
+});
+
+/**
+ * Nem toda entidade usa sigla. Muita tomba só com número — a plaqueta diz
+ * `000123` e ponto —, e o sistema não pode impor o prefixo dele.
+ */
+describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("tombamento sem prefixo", () => {
+  it("o prefixo em branco vale como escolha no lote", async () => {
+    const c = await criarCenario("Igreja Sem Sigla");
+    const r = await criarEmLote(c.ctx, {
+      name: "Cadeira", quantidade: 3, numeracao: "manual",
+      prefixo: "", inicio: 1, digitos: 6, locationId: c.locais.salaA.id,
+    });
+    expect(r).toMatchObject({ criados: 3, primeira: "000001", ultima: "000003" });
+  });
+
+  it("a série sem prefixo não se mistura com a que tem", async () => {
+    const c = await criarCenario("Igreja de Duas Séries");
+    await criarEmLote(c.ctx, {
+      name: "Só número", quantidade: 2, numeracao: "manual",
+      prefixo: "", inicio: 1, digitos: 6, locationId: c.locais.salaA.id,
+    });
+    await criarEmLote(c.ctx, {
+      name: "Com sigla", quantidade: 2, numeracao: "manual",
+      prefixo: "CAD", inicio: 1, digitos: 6, locationId: c.locais.salaA.id,
+    });
+
+    // 000001 e CAD-000001 convivem; cada faixa enxerga só a sua
+    const semPrefixo = await situacaoDaFaixa(c.org.id, { prefixo: "", inicio: 1, fim: 5, digitos: 6 });
+    expect(semPrefixo.usados).toBe(2);
+    expect(semPrefixo.proximo).toBe("000003");
+
+    const comPrefixo = await situacaoDaFaixa(c.org.id, { prefixo: "CAD", inicio: 1, fim: 5, digitos: 6 });
+    expect(comPrefixo.usados).toBe(2);
+    expect(comPrefixo.proximo).toBe("CAD-000003");
+  });
+
+  it("a folha em branco sai só com números quando não há prefixo", async () => {
+    const c = await criarCenario("Igreja da Folha Sem Sigla");
+    await criarEmLote(c.ctx, {
+      name: "Já tombado", quantidade: 1, numeracao: "manual",
+      prefixo: "", inicio: 1, digitos: 4, locationId: c.locais.salaA.id,
+    });
+    expect(await tombosLivresDaFaixa(c.org.id, { prefixo: "", inicio: 1, fim: 4, digitos: 4 }))
+      .toEqual(["0002", "0003", "0004"]);
+  });
+
+  it("a numeração automática segue a configuração da entidade", async () => {
+    const c = await criarCenario("Igreja Configurada");
+    await updateOrgSettings(c.ctx, {
+      tombamentoUsaPrefixo: false, tombamentoPrefixo: "IGN", tombamentoDigitos: 5,
+    });
+    // sem etiqueta informada, o bem é numerado pelo padrão da casa
+    const id = await createAsset(c.ctx, {
+      assetTag: null, name: "Ventilador", locationId: c.locais.salaA.id, statusId: c.status.disponivel.id,
+    });
+    const [bem] = await db.select({ tag: assets.assetTag }).from(assets).where(eq(assets.id, id));
+    expect(bem.tag).toBe("00001");
+
+    // e continua a série, sem voltar para o prefixo guardado
+    const outro = await createAsset(c.ctx, {
+      assetTag: null, name: "Outro", locationId: c.locais.salaA.id, statusId: c.status.disponivel.id,
+    });
+    const [b2] = await db.select({ tag: assets.assetTag }).from(assets).where(eq(assets.id, outro));
+    expect(b2.tag).toBe("00002");
+  });
+
+  it("ligando o prefixo, a entidade volta a numerar com ele", async () => {
+    const c = await criarCenario("Igreja que Voltou");
+    await updateOrgSettings(c.ctx, {
+      tombamentoUsaPrefixo: true, tombamentoPrefixo: "IEC", tombamentoDigitos: 5,
+    });
+    const id = await createAsset(c.ctx, {
+      assetTag: null, name: "Mesa", locationId: c.locais.salaA.id, statusId: c.status.disponivel.id,
+    });
+    const [bem] = await db.select({ tag: assets.assetTag }).from(assets).where(eq(assets.id, id));
+    expect(bem.tag).toBe("IEC-00001");
+  });
+
+  it("sanea o que foi digitado sem inventar um padrão", () => {
+    expect(normalizarPrefixo(" cad-01! ")).toBe("CAD01");
+    expect(normalizarPrefixo("")).toBe("");
+    expect(normalizarPrefixo(null)).toBe("");
+    // só pontuação não vira prefixo nenhum
+    expect(normalizarPrefixo("---")).toBe("");
   });
 });

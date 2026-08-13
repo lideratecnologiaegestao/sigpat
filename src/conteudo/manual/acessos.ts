@@ -228,7 +228,33 @@ export const ADMINISTRACAO: Capitulo = {
         {
           t: "p",
           texto:
-            "**Configurações › Preferências** define o comportamento geral: exibir ou esconder valores nas listas, ligar o módulo contábil, formato da etiqueta de patrimônio, prazo padrão de devolução e afins.",
+            "**Configurações › Preferências** define o comportamento geral: exibir ou esconder valores nas listas, confirmação em duas etapas, resumo de pendências por e-mail, módulo contábil e a **numeração dos bens**.",
+        },
+        {
+          t: "p",
+          texto:
+            "Em **Numeração dos bens** ficam três escolhas, que valem sempre que o sistema gera um tombo sozinho — no cadastro, no lote e na folha de etiquetas:",
+        },
+        {
+          t: "tabela",
+          colunas: ["Escolha", "O que muda"],
+          linhas: [
+            ["Usar prefixo antes do número", "Marcado, a etiqueta sai `SIGPAT-0001`. **Desmarcado, sai só o número: `0001`** — é como muita entidade tomba, e nada obriga a usar sigla."],
+            ["Prefixo", "A sigla da casa. Fica guardada mesmo com a opção desligada, para quem religar não precisar lembrar qual era."],
+            ["Dígitos do número", "Quantas casas, com zeros à esquerda. Quatro dígitos vão até 9999; acervo maior pede seis."],
+          ],
+        },
+        {
+          t: "nota",
+          tom: "atencao",
+          texto:
+            "Mudar a numeração vale para os **próximos** números. As etiquetas já emitidas continuam como estão — tombo não se reescreve, é ele que liga a plaqueta na parede ao registro no sistema.",
+        },
+        {
+          t: "nota",
+          tom: "info",
+          texto:
+            "As duas séries convivem sem se misturar: `0001` e `CAD-0001` são bens diferentes, e cada faixa só enxerga a sua. Uma entidade que trocou de padrão no meio do caminho não perde a numeração antiga.",
         },
       ],
     },
