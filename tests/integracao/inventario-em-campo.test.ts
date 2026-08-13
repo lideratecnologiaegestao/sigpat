@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, roleScopes } from "@/db/schema";
 import {
-  createAsset, criarEmLote, lerFaixa, nomesUsados, situacaoDaFaixa, tomboEmUso, MAX_FAIXA,
+  createAsset, criarEmLote, lerFaixa, nomesUsados, situacaoDaFaixa, tombosLivresDaFaixa,
+  tomboEmUso, MAX_FAIXA,
 } from "@/modules/assets";
 import { bensParaEtiquetas, formatoValido, FORMATOS, MAXIMO } from "@/modules/etiquetas";
 import { escopoDe, ESCOPO_TOTAL } from "@/modules/escopo";
@@ -248,6 +249,24 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("faixa de tombamento no acervo"
   it("não enxerga o acervo de outra entidade", async () => {
     const outra = await criarCenario("Igreja Vizinha");
     expect((await situacaoDaFaixa(outra.org.id, faixa(1, 10))).proximo).toBe("FX-0001");
+  });
+
+  it("a folha em branco traz só os números livres, na ordem", async () => {
+    // cenário próprio: a folha não pode depender de qual teste rodou antes
+    const c5 = await criarCenario("Igreja da Folha em Branco");
+    for (const tag of ["FB-0001", "FB-0002", "FB-0005"]) {
+      await createAsset(c5.ctx, {
+        assetTag: tag, name: `Bem ${tag}`, locationId: c5.locais.salaA.id, statusId: c5.status.disponivel.id,
+      });
+    }
+    const branca = { prefixo: "FB", inicio: 1, fim: 6, digitos: 4 };
+    expect(await tombosLivresDaFaixa(c5.org.id, branca)).toEqual(["FB-0003", "FB-0004", "FB-0006"]);
+
+    // teto de impressão: bloco maior sai cortado no limite pedido
+    expect((await tombosLivresDaFaixa(c5.org.id, { ...branca, fim: 999 }, 5)).length).toBe(5);
+
+    // faixa toda usada não gera folha nenhuma
+    expect(await tombosLivresDaFaixa(c5.org.id, { ...branca, fim: 2 })).toEqual([]);
   });
 });
 

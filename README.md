@@ -23,12 +23,12 @@
 ### Implantação de um acervo grande — a passada única
 
 Inventariar milhares de bens quebra não pela quantidade, mas pelo número de vezes que alguém
-precisa voltar à mesma sala. O caminho é entrar uma vez: **numerar em lote**, **imprimir a folha
-A4 de etiquetas** por faixa de tombo (dezenas por folha, na ordem em que as salas serão
-percorridas) e **cadastrar em campo pelo celular** — lê a etiqueta já colada, descreve, fotografa,
-salva e vai para o próximo, sem sair da tela. Filial, departamento e faixa de tombamento escolhem-se
-**uma vez** e valem para a sessão inteira: dentro de um bloco, o número seguinte entra sozinho e não
-se digita tombo nenhum. Os cadastros feitos sem sinal ficam guardados no aparelho até dar para enviar.
+precisa voltar à mesma sala. O caminho é entrar uma vez: **imprimir uma folha A4 com um bloco de
+etiquetas em branco** (números ainda livres, dezenas por folha) e **cadastrar em campo pelo
+celular** — a tela diz qual etiqueta colar, você descreve, fotografa e segue para o próximo, sem
+sair da tela e sem digitar tombo nenhum. Filial, departamento e faixa escolhem-se **uma vez** e
+valem para a sessão inteira. Para acervo já etiquetado, o mesmo cadastro em campo tem o modo de
+**ler o QR** da plaqueta. Os cadastros feitos sem sinal ficam guardados no aparelho até dar para enviar.
 
 ### Frota — controle completo de uso
 

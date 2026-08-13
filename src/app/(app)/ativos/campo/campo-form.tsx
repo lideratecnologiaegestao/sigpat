@@ -13,6 +13,15 @@ type Modelo = { id: number; name: string; categoryId: number | null };
 /** O bloco de tombamento que a sessão está consumindo. */
 type Faixa = { prefixo: string; de: string; ate: string; digitos: string };
 
+/**
+ * Os dois jeitos de percorrer uma sala — e eles não se misturam.
+ *
+ * `colado`: as etiquetas já estão nos bens, então o tombo se lê.
+ * `colando`: você está numerando agora, com um bloco impresso na mão. Aqui não
+ * há o que ler: a etiqueta que vai no bem é a que o sistema acabou de dizer.
+ */
+type Modo = "colado" | "colando";
+
 /** Um cadastro à espera de rede. Fica no aparelho até o servidor confirmar. */
 type NaFila = {
   chave: string;
@@ -87,6 +96,7 @@ export function CampoForm({
   const [departmentId, setDepartmentId] = useState(departamentoPadraoId ? String(departamentoPadraoId) : "");
 
   // bloco de numeração da sessão
+  const [modo, setModo] = useState<Modo>("colado");
   const [faixa, setFaixa] = useState<Faixa>(FAIXA_VAZIA);
   const [faixaSit, setFaixaSit] = useState<{ livres: number; total: number; proximo: string | null; erro?: string } | null>(null);
 
@@ -99,6 +109,7 @@ export function CampoForm({
   const [semCamera, setSemCamera] = useState(false);
 
   const campoTombo = useRef<HTMLInputElement>(null);
+  const campoNome = useRef<HTMLInputElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const CHAVE = "sigpat-campo-fila";
   const CHAVE_SESSAO = "sigpat-campo-sessao";
@@ -110,11 +121,12 @@ export function CampoForm({
       if (salvo) setFila(JSON.parse(salvo) as NaFila[]);
       const sessao = localStorage.getItem(CHAVE_SESSAO);
       if (sessao) {
-        const s = JSON.parse(sessao) as { locationId?: string; departmentId?: string; faixa?: Faixa };
+        const s = JSON.parse(sessao) as { locationId?: string; departmentId?: string; faixa?: Faixa; modo?: Modo };
         // o trabalho continua de onde parou: a mesma sala, o mesmo bloco
         if (s.locationId) setLocationId(s.locationId);
         if (s.departmentId) setDepartmentId(s.departmentId);
         if (s.faixa) setFaixa(s.faixa);
+        if (s.modo) setModo(s.modo);
       }
     } catch { /* aparelho sem armazenamento: segue sem fila */ }
     setOnline(navigator.onLine);
@@ -130,9 +142,9 @@ export function CampoForm({
   }, [fila]);
 
   useEffect(() => {
-    try { localStorage.setItem(CHAVE_SESSAO, JSON.stringify({ locationId, departmentId, faixa })); }
+    try { localStorage.setItem(CHAVE_SESSAO, JSON.stringify({ locationId, departmentId, faixa, modo })); }
     catch { /* sem persistência */ }
-  }, [locationId, departmentId, faixa]);
+  }, [locationId, departmentId, faixa, modo]);
 
   // ------------------------------------------------------------------ faixa
   const conferirFaixa = useCallback(async (f: Faixa, preencher: boolean) => {
@@ -151,10 +163,16 @@ export function CampoForm({
   }, []);
 
   useEffect(() => {
-    if (faixa.de && faixa.ate) void conferirFaixa(faixa, !tombo);
+    if (modo !== "colando") return;
+    // numerando agora, o tombo é sempre o do bloco: não há etiqueta para ler
+    if (faixa.de && faixa.ate) void conferirFaixa(faixa, true);
+    else { setFaixaSit(null); setTombo(""); }
     // só quando o bloco muda — a cada bem o próximo número já vem da própria ação
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [faixa.prefixo, faixa.de, faixa.ate, faixa.digitos]);
+  }, [modo, faixa.prefixo, faixa.de, faixa.ate, faixa.digitos]);
+
+  /** A sessão está consumindo um bloco de numeração? */
+  const noBloco = modo === "colando" && Boolean(faixa.de && faixa.ate);
 
   const limpar = (proximoTombo?: string | null) => {
     // dentro de um bloco, o número seguinte já entra sozinho: é o que permite
@@ -163,7 +181,11 @@ export function CampoForm({
     setNome(""); setSerie(""); setValor(""); setObs(""); setFoto(null);
     // categoria e modelo continuam: numa sala inteira de cadeiras, repetir a
     // escolha a cada item seria trabalho inventado
-    campoTombo.current?.focus();
+
+    // o foco volta para o primeiro campo que a pessoa realmente preenche —
+    // numerando agora, o tombo já veio pronto e parar nele seria um clique a mais
+    if (modo === "colando") campoNome.current?.focus();
+    else campoTombo.current?.focus();
   };
 
   function montarFormData(item: Omit<NaFila, "chave" | "erro">): FormData {
@@ -178,7 +200,7 @@ export function CampoForm({
     fd.set("locationId", item.locationId);
     fd.set("departmentId", item.departmentId);
     if (statusPadrao) fd.set("statusId", String(statusPadrao));
-    if (faixa.de && faixa.ate) {
+    if (noBloco) {
       fd.set("faixaPrefixo", faixa.prefixo);
       fd.set("faixaDe", faixa.de);
       fd.set("faixaAte", faixa.ate);
@@ -195,7 +217,7 @@ export function CampoForm({
 
   /** Sem rede, avança o bloco na mão — o servidor confere de novo no envio. */
   function proximoLocal(usado: string): string | null {
-    if (!faixa.de || !faixa.ate) return null;
+    if (!noBloco) return null;
     const n = Number(usado.replace(/^.*?([0-9]+)$/, "$1"));
     const fim = Number(faixa.ate);
     if (!Number.isFinite(n) || n + 1 > fim) return null;
@@ -208,7 +230,12 @@ export function CampoForm({
       tombo: tombo.trim(), nome: nome.trim(), serie, categoryId, modelId, valor, obs, foto,
       locationId, departmentId,
     };
-    if (!item.tombo) { setErro("Leia ou digite o número da etiqueta."); return; }
+    if (!item.tombo) {
+      setErro(modo === "colando"
+        ? "Informe a faixa do bloco de etiquetas que você está colando."
+        : "Leia ou digite o número da etiqueta.");
+      return;
+    }
     if (!item.nome) { setErro("Diga o que é o bem."); return; }
 
     setErro(null);
@@ -250,7 +277,7 @@ export function CampoForm({
     }
     setFila(restantes);
     setSalvando(false);
-    if (faixa.de && faixa.ate) void conferirFaixa(faixa, false);
+    if (noBloco) void conferirFaixa(faixa, false);
   }
 
   // --------------------------------------------------------------- câmera
@@ -363,11 +390,31 @@ export function CampoForm({
 
       <Card className="flex flex-col gap-3 p-4">
         <div className="flex items-center gap-2 text-sm font-bold">
-          <Hash size={15} /> Faixa de tombamento <span className="font-normal text-muted-foreground">(opcional)</span>
+          <Hash size={15} /> Como você está trabalhando
         </div>
-        <p className="-mt-1 text-xs text-muted-foreground">
-          Trabalhando com um bloco de etiquetas já impresso, informe a faixa: o número seguinte
-          entra sozinho a cada bem, e você não digita tombo nenhum.
+        <div className="grid gap-2 sm:grid-cols-2">
+          {([
+            ["colado", "As etiquetas já estão coladas", "Você lê ou digita o tombo de cada bem."],
+            ["colando", "Estou colando agora", "Com um bloco de etiquetas na mão. O sistema diz qual colar."],
+          ] as const).map(([valor, titulo, ajuda]) => (
+            <label key={valor}
+              className={`flex cursor-pointer items-start gap-2 rounded-md border p-3 text-sm ${modo === valor ? "border-primary bg-primary/5" : "hover:bg-muted/50"}`}>
+              <input type="radio" name="modo" value={valor} checked={modo === valor}
+                onChange={() => { setModo(valor); setErro(null); if (valor === "colado") setTombo(""); }}
+                className="mt-0.5 h-4 w-4" />
+              <span>
+                <span className="font-bold">{titulo}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{ajuda}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+
+        {modo === "colando" && (
+        <>
+        <p className="text-xs text-muted-foreground">
+          Informe a faixa do bloco impresso. O número seguinte entra sozinho a cada bem —
+          você não digita nem lê tombo nenhum.
         </p>
         <div className="grid grid-cols-4 gap-2">
           <label className="col-span-2 flex flex-col gap-1 text-xs sm:col-span-1">
@@ -392,57 +439,68 @@ export function CampoForm({
           </label>
         </div>
         {faixaSit?.erro && <p className="text-xs font-medium text-destructive">{faixaSit.erro}</p>}
-        {faixaSit && !faixaSit.erro && (
-          <p className="flex flex-wrap items-center gap-2 text-xs">
-            {faixaSit.proximo ? (
-              <>
-                <Badge color="#16a34a">próximo: {faixaSit.proximo}</Badge>
-                <span className="text-muted-foreground tabular-nums">
-                  {faixaSit.livres} de {faixaSit.total} ainda livres neste bloco
-                </span>
-              </>
-            ) : (
-              <span className="font-medium text-amber-700 dark:text-amber-400">
-                Este bloco acabou — todos os {faixaSit.total} números já foram usados. Imprima a próxima faixa.
-              </span>
-            )}
+        {faixaSit && !faixaSit.erro && !faixaSit.proximo && (
+          <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+            Este bloco acabou — todos os {faixaSit.total} números já foram usados. Imprima a próxima faixa.
           </p>
         )}
-        {faixa.de && faixa.ate && (
-          <button type="button" onClick={() => { setFaixa(FAIXA_VAZIA); setFaixaSit(null); }}
-            className="w-fit text-xs font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground">
-            Sair do bloco e digitar os tombos na mão
-          </button>
+        </>
         )}
       </Card>
 
       <Card className="flex flex-col gap-3 p-4">
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-bold">Etiqueta (tombo)</span>
-          <div className="flex gap-2">
-            <input ref={campoTombo} value={tombo} autoFocus inputMode="text"
-              onChange={(e) => { setTombo(e.target.value); setErro(null); }}
-              placeholder="CS-000123" className={`${campo} font-mono`} />
-            <button type="button" onClick={lerEtiqueta} disabled={lendo}
-              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm font-semibold hover:bg-muted">
-              {lendo ? <Loader2 size={16} className="animate-spin" /> : <ScanLine size={16} />} Ler
-            </button>
+        {modo === "colando" ? (
+          /* Numerando agora não há o que ler: a etiqueta que vai no bem é esta,
+             e mostrá-la em tamanho de leitura evita colar a plaqueta errada. */
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-bold">Cole esta etiqueta no bem</span>
+            {noBloco && tombo ? (
+              <>
+                <div className="rounded-md border-2 border-primary bg-primary/5 px-3 py-3 text-center font-mono text-2xl font-bold tracking-wider">
+                  {tombo}
+                </div>
+                {faixaSit && (
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {faixaSit.livres} de {faixaSit.total} ainda livres neste bloco
+                  </span>
+                )}
+              </>
+            ) : (
+              <div className="rounded-md border border-dashed px-3 py-3 text-center text-sm text-muted-foreground">
+                Informe a faixa do bloco acima para começar.
+              </div>
+            )}
           </div>
-        </label>
+        ) : (
+          <>
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="font-bold">Etiqueta (tombo)</span>
+              <div className="flex gap-2">
+                <input ref={campoTombo} value={tombo} autoFocus inputMode="text"
+                  onChange={(e) => { setTombo(e.target.value); setErro(null); }}
+                  placeholder="CS-000123" className={`${campo} font-mono`} />
+                <button type="button" onClick={lerEtiqueta} disabled={lendo}
+                  className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm font-semibold hover:bg-muted">
+                  {lendo ? <Loader2 size={16} className="animate-spin" /> : <ScanLine size={16} />} Ler
+                </button>
+              </div>
+            </label>
 
-        {lendo && (
-          <video ref={video} playsInline muted className="w-full rounded-md border bg-black" style={{ maxHeight: 220 }} />
-        )}
-        {semCamera && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <CameraOff size={13} /> Sem câmera disponível — digite o número da etiqueta.
-          </p>
+            {lendo && (
+              <video ref={video} playsInline muted className="w-full rounded-md border bg-black" style={{ maxHeight: 220 }} />
+            )}
+            {semCamera && (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <CameraOff size={13} /> Sem câmera disponível — digite o número da etiqueta.
+              </p>
+            )}
+          </>
         )}
 
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-bold">O que é</span>
-          <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Cadeira estofada"
-            className={campo} list="modelos-conhecidos" />
+          <input ref={campoNome} value={nome} onChange={(e) => setNome(e.target.value)}
+            placeholder="Cadeira estofada" className={campo} list="modelos-conhecidos" />
           <datalist id="modelos-conhecidos">
             {sugestoes.map((n) => <option key={n} value={n} />)}
           </datalist>

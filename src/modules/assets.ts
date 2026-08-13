@@ -293,6 +293,37 @@ export async function situacaoDaFaixa(
 }
 
 /**
+ * Os números ainda livres de uma faixa, em ordem.
+ *
+ * É o que permite imprimir um bloco de etiquetas **antes** dos bens existirem —
+ * o caso de quem vai numerar em campo, colando a plaqueta e descrevendo o bem
+ * na mesma passada. Números já usados são pulados: a folha não pode trazer uma
+ * etiqueta que já está na parede.
+ */
+export async function tombosLivresDaFaixa(
+  orgId: number,
+  f: Faixa,
+  limite = 500,
+): Promise<string[]> {
+  const numero = sql<number>`nullif(regexp_replace(${assets.assetTag}, '^.*?([0-9]+)$', '\\1'), ${assets.assetTag})::bigint`;
+  const linhas = await db
+    .select({ n: numero })
+    .from(assets)
+    .where(and(
+      eq(assets.organizationId, orgId),
+      sql`${assets.assetTag} like ${`${f.prefixo}-%`}`,
+      sql`${numero} between ${f.inicio} and ${f.fim}`,
+    ));
+
+  const usados = new Set(linhas.map((l) => Number(l.n)));
+  const livres: string[] = [];
+  for (let n = f.inicio; n <= f.fim && livres.length < limite; n++) {
+    if (!usados.has(n)) livres.push(formatarTag(f.prefixo, n, f.digitos));
+  }
+  return livres;
+}
+
+/**
  * O bem que já usa esse tombo, se houver.
  *
  * Etiqueta repetida é o erro mais provável do cadastro em campo — duas pessoas

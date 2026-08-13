@@ -11,9 +11,23 @@ descrito e fotografado.
 
 | Etapa | Tela | O que acontece |
 |-------|------|----------------|
-| 1. Numerar | `/ativos/lote` | Gera o bloco de tombos da faixa que vai ser percorrida — *começar em* + *terminar em*, com prévia da faixa |
-| 2. Imprimir | `/ativos/etiquetas` | Folha A4 com dezenas de etiquetas por vez, na ordem do tombo, por faixa/local/categoria |
-| 3. Colar e cadastrar | `/ativos/campo` | No local: escolhe filial, departamento e faixa uma vez; lê a etiqueta, descreve, fotografa, salva e vai para o próximo |
+| 1. Imprimir o bloco | `/ativos/etiquetas?modo=branco` | Folha A4 com uma faixa de números **ainda não usados** — os bens não existem; quem os cria é a etapa 2 |
+| 2. Colar e cadastrar | `/ativos/campo`, modo *Estou colando agora* | Escolhe filial, departamento e faixa uma vez; o sistema diz qual etiqueta colar, você descreve, fotografa e segue |
+
+A ordem importa: **a etiqueta não é o resultado do cadastro, é a chave dele.** Imprimir um bloco
+em branco e deixar o campo criar os bens evita tanto a ida e volta entre papel e sistema quanto
+os registros-fantasma que sobrariam se o lote pré-criasse cem "bens" que ninguém preencheu.
+
+Os dois modos do cadastro em campo não se misturam, porque são situações opostas:
+
+| Modo | Quando | Como o tombo chega |
+|------|--------|--------------------|
+| *As etiquetas já estão coladas* | Acervo etiquetado em campanha anterior, reposição de plaqueta | Lido pela câmera (`BarcodeDetector`) ou digitado |
+| *Estou colando agora* | Primeiro inventário, bloco impresso na mão | Vem da faixa; a tela mostra qual colar e não há o que ler |
+
+Alternativa quando os bens já estão cadastrados e só falta etiquetá-los (importação de planilha,
+por exemplo): numerar com `/ativos/lote` — *começar em* + *terminar em*, com prévia da faixa — e
+imprimir por `/ativos/etiquetas` no modo normal, de bens cadastrados.
 
 Decisões que sustentam o ritmo:
 

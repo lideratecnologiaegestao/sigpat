@@ -62,9 +62,15 @@ O uso do leitor de câmera exige que o sistema esteja publicado em HTTPS — os 
 
 A etiqueta individual serve para repor uma que descolou. Para numerar um acervo inteiro ela é inviável — três mil bens seriam três mil impressões. Em **Bens móveis › Etiquetas** saem dezenas por folha A4, na ordem do tombo, prontas para destacar e colar numa passada só.
 
-- Escolha a **faixa de tombo** (do... até...), o **local**, a **categoria** e o **formato da folha**, e clique em **Montar folha**.
+A tela tem duas abas, para as duas situações reais:
+
+| Aba | Quando usar |
+|---|---|
+| De bens cadastrados | Os bens já existem no sistema. Escolha a faixa de tombo, o local, a categoria e o formato. Serve para reetiquetar e para repor plaqueta que descolou. |
+| Bloco em branco | Os bens ainda **não** existem. Você informa prefixo, de, até e dígitos, e sai uma folha só com a numeração — para colar em campo e cadastrar o bem ali mesmo. Números já em uso são pulados. |
+
 - Formatos disponíveis: 24, 33 e 40 por folha (etiquetas adesivas comuns) e 10 por folha para bens grandes.
-- Cada etiqueta traz o nome da entidade, o número de tombamento e o nome do bem, com o QR apontando para a consulta pública da ficha.
+- Cada etiqueta traz o nome da entidade, o número de tombamento e — quando o bem já existe — o nome dele, com o QR apontando para a consulta pública da ficha.
 
 > **Atenção —** Imprima em blocos de algumas centenas. Acima de 500 etiquetas o navegador engasga e a folha sai torta — o sistema avisa quando o filtro passa disso.
 
@@ -74,22 +80,25 @@ A etiqueta individual serve para repor uma que descolou. Para numerar um acervo 
 
 ## Cadastro em campo, pelo celular
 
-**Bens móveis › Cadastro em campo** é a tela de quem está de pé, no meio do salão, com o celular numa mão. Ela existe para a passada única: a etiqueta já está colada, e agora se descreve o que está na frente.
+**Bens móveis › Cadastro em campo** é a tela de quem está de pé, no meio do salão, com o celular numa mão. Ela existe para a passada única: entra-se na sala uma vez, e sai de lá o bem numerado, descrito e fotografado.
 
-- **Ler** abre a câmera e lê o QR da etiqueta já colada — ou digite o número, se preferir.
+A primeira pergunta da tela é **como você está trabalhando**, porque as duas situações são opostas e não se misturam:
+
+| Modo | Quando | De onde vem o tombo |
+|---|---|---|
+| As etiquetas já estão coladas | Acervo etiquetado numa campanha anterior, reposição de plaqueta | **Ler** abre a câmera e lê o QR — ou digite o número |
+| Estou colando agora | Primeiro inventário, com um bloco de etiquetas impresso na mão | Da faixa: a tela mostra em letra grande **qual etiqueta colar**. Não há o que ler — a etiqueta ainda não está no bem |
+
+> **Nota —** O bloco em branco sai de **Bens móveis › Etiquetas**, na aba **Bloco em branco**. Use a mesma faixa nos dois lugares.
+
 - **O que é** sugere os nomes que a entidade já usa, para o mesmo bem não entrar com cinco grafias diferentes.
 - **Tirar foto** usa a câmera do aparelho; a imagem entra junto com o cadastro.
 - Série, valor e observações ficam em **Mais detalhes** — em campo quase nunca são preenchidos.
-- **Salvar e ir para o próximo** grava e devolve o foco para a leitura, sem sair da tela. Categoria e modelo continuam escolhidos: numa sala inteira de cadeiras, repetir a escolha a cada item seria trabalho inventado.
+- **Salvar e ir para o próximo** grava sem sair da tela e já deixa o cursor no primeiro campo que você realmente preenche. Categoria e modelo continuam escolhidos: numa sala inteira de cadeiras, repetir a escolha a cada item seria trabalho inventado.
 
-Duas escolhas se fazem **uma vez** e valem para a sessão inteira — sem elas, cada item exigiria repetir a mesma informação, que é o jeito mais garantido de errar depois do quinquagésimo bem:
+**Onde os bens entram** — filial e departamento — também se escolhe uma vez e vale para a sessão inteira. Em branco, cai na unidade do cabeçalho.
 
-| Escolha | O que faz |
-|---|---|
-| Onde os bens entram | Filial e departamento. Tudo o que for cadastrado na sessão entra ali. Em branco, cai na unidade do cabeçalho. |
-| Faixa de tombamento | O bloco de etiquetas já impresso — prefixo, de, até. O número seguinte entra sozinho a cada bem, e você não digita tombo nenhum. |
-
-> **Nota —** A faixa pula os números já usados e avisa quantos ainda restam no bloco. Quando acaba, diz para imprimir a próxima faixa em vez de repetir um tombo. Bem desativado continua ocupando o número dele.
+> **Nota —** A faixa pula os números já usados e mostra quantos ainda restam no bloco. Quando acaba, diz para imprimir a próxima faixa em vez de repetir um tombo. Bem desativado continua ocupando o número dele.
 
 > **Nota —** A filial, o departamento e a faixa ficam guardados no aparelho: fechando e voltando, o trabalho continua na mesma sala e no mesmo bloco. Você só escolhe outra filial se quiser mudar — nunca é possível cadastrar para fora da sua área de atuação.
 
