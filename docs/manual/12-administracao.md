@@ -3,6 +3,7 @@
 > Preferências, identidade visual, listas do sistema, termos, backups, rotinas e lixeira.
 
 - [Preferências](#preferencias)
+- [Faixa de tombamento por unidade](#numeracao-por-unidade)
 - [Identidade visual](#identidade)
 - [Segurança da conta](#seguranca)
 - [Nomes dos menus](#nomes-menus)
@@ -32,6 +33,24 @@ Em **Numeração dos bens** ficam três escolhas, que valem sempre que o sistema
 > **Atenção —** Mudar a numeração vale para os **próximos** números. As etiquetas já emitidas continuam como estão — tombo não se reescreve, é ele que liga a plaqueta na parede ao registro no sistema.
 
 > **Nota —** As duas séries convivem sem se misturar: `0001` e `CAD-0001` são bens diferentes, e cada faixa só enxerga a sua. Uma entidade que trocou de padrão no meio do caminho não perde a numeração antiga.
+
+<a id="numeracao-por-unidade"></a>
+
+## Faixa de tombamento por unidade
+
+Numa rede, a numeração é **uma só** para a entidade inteira e é o próprio número que diz de quem é o bem: a primeira filial tomba de 1 a 9.999, a segunda de 10.000 a 19.999, e assim por diante. Sem os blocos, duas unidades numerando ao mesmo tempo brigariam pelo mesmo número — e tombo repetido é o defeito que nenhum inventário perdoa.
+
+A grade fica em **Configurações › Numeração dos bens**: uma linha por unidade, com **De** e **Até**. Cada linha mostra quantos números do bloco já foram gastos e qual é o próximo.
+
+- Unidade **sem faixa** segue a sequência geral da entidade — e essa sequência **pula os blocos reservados**, para nunca entrar no número de quem tem bloco.
+- O bloco de uma filial vale também para as **salas abaixo dela**: não é preciso configurar sala a sala.
+- As faixas **não podem se cruzar**. Ao salvar, o sistema recusa nomeando as duas unidades que bateram.
+- Quando o bloco de uma unidade acaba, o cadastro **para** e diz qual unidade ampliar — seguir numerando invadiria em silêncio a faixa da vizinha.
+- No cadastro em lote, se não couberem todas as unidades no que resta do bloco, o sistema avisa quantos números ainda cabem antes de gravar.
+
+> **Nota —** O gasto do bloco é contado pelo **número da etiqueta**, não pelo local de hoje: bem transferido de filial mantém o tombo de origem, e o número não volta para ninguém. O tombo conta de onde o bem entrou, não onde ele está.
+
+> **Atenção —** Mudar a grade vale para os **próximos** números. Os bens já tombados ficam com o número que receberam.
 
 <a id="identidade"></a>
 

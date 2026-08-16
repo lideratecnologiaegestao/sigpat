@@ -77,6 +77,14 @@ export default async function PreferenciasPage({ searchParams }: { searchParams:
               Mudar isto vale para os <b>próximos</b> números. As etiquetas já emitidas continuam
               como estão — tombo não se reescreve, é o que liga a plaqueta na parede ao registro.
             </p>
+            <p className="mt-2 pl-7 text-sm">
+              <Link href="/config/numeracao" className="font-medium text-primary hover:underline">
+                Faixa de tombamento por unidade →
+              </Link>{" "}
+              <span className="text-muted-foreground">
+                Numa rede, cada filial numera dentro do seu bloco da mesma sequência.
+              </span>
+            </p>
           </div>
 
           <div className="border-t pt-4">

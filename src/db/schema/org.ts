@@ -144,6 +144,15 @@ export const locations = pgTable("locations", {
   managerId: bigint("manager_id", { mode: "number" }),
   companyId: bigint("company_id", { mode: "number" }),
   notes: text("notes"),
+  /**
+   * Bloco reservado da numeração de bens desta filial.
+   *
+   * Existe para o caso da sequência única sem prefixo: o número sozinho já diz
+   * de quem é o bem, porque cada unidade tomba dentro da sua faixa. Nulo = a
+   * unidade não tem bloco próprio e segue a sequência geral da entidade.
+   */
+  tombamentoDe: bigint("tombamento_de", { mode: "number" }),
+  tombamentoAte: bigint("tombamento_ate", { mode: "number" }),
   ...trail(),
 }, (t) => [index("locations_org_idx").on(t.organizationId, t.deletedAt)]);
 

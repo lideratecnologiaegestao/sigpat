@@ -259,6 +259,44 @@ export const ADMINISTRACAO: Capitulo = {
       ],
     },
     {
+      id: "numeracao-por-unidade",
+      titulo: "Faixa de tombamento por unidade",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "Numa rede, a numeração é **uma só** para a entidade inteira e é o próprio número que diz de quem é o bem: a primeira filial tomba de 1 a 9.999, a segunda de 10.000 a 19.999, e assim por diante. Sem os blocos, duas unidades numerando ao mesmo tempo brigariam pelo mesmo número — e tombo repetido é o defeito que nenhum inventário perdoa.",
+        },
+        {
+          t: "p",
+          texto:
+            "A grade fica em **Configurações › Numeração dos bens**: uma linha por unidade, com **De** e **Até**. Cada linha mostra quantos números do bloco já foram gastos e qual é o próximo.",
+        },
+        {
+          t: "lista",
+          itens: [
+            "Unidade **sem faixa** segue a sequência geral da entidade — e essa sequência **pula os blocos reservados**, para nunca entrar no número de quem tem bloco.",
+            "O bloco de uma filial vale também para as **salas abaixo dela**: não é preciso configurar sala a sala.",
+            "As faixas **não podem se cruzar**. Ao salvar, o sistema recusa nomeando as duas unidades que bateram.",
+            "Quando o bloco de uma unidade acaba, o cadastro **para** e diz qual unidade ampliar — seguir numerando invadiria em silêncio a faixa da vizinha.",
+            "No cadastro em lote, se não couberem todas as unidades no que resta do bloco, o sistema avisa quantos números ainda cabem antes de gravar.",
+          ],
+        },
+        {
+          t: "nota",
+          tom: "info",
+          texto:
+            "O gasto do bloco é contado pelo **número da etiqueta**, não pelo local de hoje: bem transferido de filial mantém o tombo de origem, e o número não volta para ninguém. O tombo conta de onde o bem entrou, não onde ele está.",
+        },
+        {
+          t: "nota",
+          tom: "atencao",
+          texto:
+            "Mudar a grade vale para os **próximos** números. Os bens já tombados ficam com o número que receberam.",
+        },
+      ],
+    },
+    {
       id: "identidade",
       titulo: "Identidade visual",
       blocos: [

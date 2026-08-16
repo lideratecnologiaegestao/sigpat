@@ -30,6 +30,15 @@ sair da tela e sem digitar tombo nenhum. Filial, departamento e faixa escolhem-s
 valem para a sessão inteira. Para acervo já etiquetado, o mesmo cadastro em campo tem o modo de
 **ler o QR** da plaqueta. Os cadastros feitos sem sinal ficam guardados no aparelho até dar para enviar.
 
+### Numeração de patrimônio de uma rede
+
+O prefixo é opcional — muita entidade tomba só com número, e a plaqueta diz `000123` e ponto.
+Nesse caso a sequência é **uma só** para a entidade inteira e é o próprio número que identifica a
+unidade: cada filial recebe um **bloco reservado** (`1–9.999`, `10.000–19.999`…), configurado em
+*Configurações › Numeração dos bens*. O bloco de uma filial vale para as salas abaixo dela, as
+faixas não podem se cruzar, quem não tem bloco continua a sequência **pulando** os reservados, e
+bloco esgotado interrompe o cadastro nomeando a unidade a ampliar em vez de invadir a vizinha.
+
 ### Frota — controle completo de uso
 
 Saída e retorno em um só registro (hodômetro antes e depois, origem, destino, motivo, passageiros, nível do tanque, avarias), **avaliação do condutor** a cada viagem, abastecimentos com consumo real em km/l, pneus por posição, seguro, peças e óleo com próxima troca por data ou quilometragem, multas com indicação de condutor, documentos e **custo total por quilômetro rodado**. O veículo é um bem patrimonial: tem etiqueta, entra na conta contábil, deprecia e é corrigido pela FIPE.

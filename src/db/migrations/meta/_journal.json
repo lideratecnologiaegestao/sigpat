@@ -232,6 +232,13 @@
       "when": 1786389676580,
       "tag": "0032_nosy_famine",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1786908903982,
+      "tag": "0033_dark_speed_demon",
+      "breakpoints": true
     }
   ]
 }

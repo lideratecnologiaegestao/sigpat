@@ -3,6 +3,10 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, movements, checkoutAcceptances, organizations } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
+import { PREFIXO_PADRAO, normalizarPrefixo, formatarTag, digitosValidos } from "@/lib/tombo";
+import {
+  blocosReservados, daSerie, faixaDoLocal, numeroDaTag, primeiroForaDosBlocos, proximoDoBloco,
+} from "./numeracao";
 
 type AssignType = "user" | "location" | "department" | "asset" | "person";
 
@@ -49,41 +53,9 @@ function camposContabeis(data: AssetInput) {
   return v;
 }
 
-export const PREFIXO_PADRAO = "SIGPAT";
-
-/**
- * Sanea um prefixo digitado. **String vazia é resposta legítima**: muita
- * entidade tomba só com número — a plaqueta diz `000123` e ponto. Por isso
- * aqui não há queda para um padrão; quem quiser um decide fora.
- */
-export const normalizarPrefixo = (bruto?: string | null): string =>
-  String(bruto ?? "").trim().replace(/[^A-Za-z0-9_]/g, "").toUpperCase();
-
-export const formatarTag = (prefixo: string, n: number, digitos = 4) =>
-  prefixo ? `${prefixo}-${String(n).padStart(digitos, "0")}` : String(n).padStart(digitos, "0");
-
-/**
- * Condição que isola as etiquetas de uma série.
- *
- * Com prefixo, é o `PRE-%`. Sem prefixo, a série são as etiquetas **só de
- * dígitos** — sem isso, `000123` e `CAD-000123` cairiam no mesmo balaio e a
- * numeração automática pularia números por causa de uma série alheia.
- */
-const daSerie = (prefixo: string) =>
-  prefixo
-    ? sql`${assets.assetTag} like ${`${prefixo}-%`}`
-    : sql`${assets.assetTag} ~ '^[0-9]+$'`;
-
-/**
- * O sufixo numérico da etiqueta, como número — nulo quando não há sufixo.
- *
- * `substring(… from …)` já devolve nulo sem casamento. A forma anterior
- * comparava o resultado do `regexp_replace` com a etiqueta inteira, o que
- * funcionava com prefixo e **anulava** justamente as etiquetas só de dígitos:
- * em `000123` o número extraído é igual à etiqueta, e a série sem prefixo
- * ficava invisível para a numeração automática.
- */
-const numeroDaTag = sql<number>`substring(${assets.assetTag} from '[0-9]+$')::bigint`;
+// a forma do tombo mora em `@/lib/tombo`, para a grade de faixas por filial
+// poder usá-la sem criar um ciclo com este módulo
+export { PREFIXO_PADRAO, normalizarPrefixo, formatarTag };
 
 /**
  * Maior número já usado numa série, lendo o sufixo numérico das etiquetas.
@@ -118,22 +90,49 @@ async function numeracaoDaOrg(
   // sem nada configurado, mantém o comportamento antigo — quem já numerou com
   // SIGPAT-0001 não pode ver a série trocar debaixo do pé
   const usa = st.tombamentoUsaPrefixo !== false;
-  const digitos = Number(st.tombamentoDigitos);
   return {
     prefixo: usa ? (normalizarPrefixo(st.tombamentoPrefixo as string) || PREFIXO_PADRAO) : "",
-    digitos: Number.isFinite(digitos) && digitos >= 1 && digitos <= 8 ? digitos : 4,
+    digitos: digitosValidos(st.tombamentoDigitos),
   };
 }
 
-/** Gera a próxima etiqueta livre para a organização. */
-async function nextTag(tx: Parameters<Parameters<typeof withAudit>[1]>[0], orgId: number) {
+/**
+ * Gera a próxima etiqueta livre.
+ *
+ * Quando a unidade onde o bem entra tem bloco reservado, o número sai de lá —
+ * é o que sustenta a sequência única de uma rede: o próprio número diz de quem
+ * é o bem. Sem bloco, segue a sequência geral da entidade.
+ */
+async function nextTag(
+  tx: Parameters<Parameters<typeof withAudit>[1]>[0],
+  orgId: number,
+  locationId?: number | null,
+) {
   const { prefixo, digitos } = await numeracaoDaOrg(tx, orgId);
-  return formatarTag(prefixo, (await ultimoNumero(tx, orgId, prefixo)) + 1, digitos);
+  const doBloco = await proximoDoBloco(tx, orgId, locationId ?? null, prefixo, digitos);
+  if (doBloco) return doBloco;
+  return formatarTag(prefixo, await proximoDaSequenciaGeral(tx, orgId, prefixo, 1), digitos);
+}
+
+/**
+ * O próximo número da sequência geral, desviando dos blocos reservados.
+ *
+ * Bloco reservado é reservado: quem não tem bloco não pode continuar a
+ * sequência por cima da faixa de quem tem.
+ */
+async function proximoDaSequenciaGeral(
+  tx: Parameters<Parameters<typeof withAudit>[1]>[0],
+  orgId: number,
+  prefixo: string,
+  qtd: number,
+): Promise<number> {
+  const inicio = (await ultimoNumero(tx, orgId, prefixo)) + 1;
+  return primeiroForaDosBlocos(inicio, qtd, await blocosReservados(tx, orgId));
 }
 
 export async function createAsset(ctx: AuditContext, data: AssetInput) {
   return withAudit(ctx, async (tx) => {
-    const tag = data.assetTag?.trim() || (await nextTag(tx, ctx.orgId!));
+    const tag = data.assetTag?.trim() || (await nextTag(tx, ctx.orgId!, data.locationId));
     const [row] = await tx
       .insert(assets)
       .values({
@@ -213,9 +212,12 @@ export async function criarEmLote(ctx: AuditContext, data: LoteInput) {
 
   return withAudit(ctx, async (tx) => {
     const daOrg = await numeracaoDaOrg(tx, ctx.orgId!);
-    const digitos = Math.max(1, Math.min(8, data.digitos ?? daOrg.digitos));
+    const digitos = digitosValidos(data.digitos, daOrg.digitos);
     let proximo = 0;
     let prefixo = daOrg.prefixo;
+    // teto do bloco da unidade, quando ela tem um: o lote não pode transbordar
+    // para a faixa da filial vizinha
+    let tetoDoBloco: { nome: string; ate: number } | null = null;
 
     if (data.numeracao === "manual") {
       // prefixo em branco no formulário é escolha, não omissão: a entidade que
@@ -240,7 +242,31 @@ export async function criarEmLote(ctx: AuditContext, data: LoteInput) {
         }
       }
     } else if (data.numeracao === "auto") {
-      proximo = (await ultimoNumero(tx, ctx.orgId!, prefixo)) + 1;
+      // com bloco por unidade, o lote sai de dentro dele — mil cadeiras da
+      // Filial B não podem começar a numerar em cima da Filial C
+      const bloco = await faixaDoLocal(tx, ctx.orgId!, data.locationId ?? null);
+      if (bloco) {
+        const [r] = await tx.select({ max: sql<number>`coalesce(max(${numeroDaTag}), 0)` })
+          .from(assets)
+          .where(and(
+            eq(assets.organizationId, ctx.orgId!),
+            daSerie(prefixo),
+            sql`${numeroDaTag} between ${bloco.de} and ${bloco.ate}`,
+          ));
+        const maior = Number(r?.max ?? 0);
+        proximo = maior >= bloco.de ? maior + 1 : bloco.de;
+        tetoDoBloco = { nome: bloco.nome, ate: bloco.ate };
+      } else {
+        proximo = await proximoDaSequenciaGeral(tx, ctx.orgId!, prefixo, qtd);
+      }
+    }
+
+    if (tetoDoBloco && proximo + qtd - 1 > tetoDoBloco.ate) {
+      const cabem = Math.max(0, tetoDoBloco.ate - proximo + 1);
+      throw new Error(
+        `Não cabem ${qtd} bens na faixa de ${tetoDoBloco.nome}: restam ${cabem} número(s) até ${tetoDoBloco.ate}. `
+        + `Amplie o bloco em Configurações › Numeração dos bens ou cadastre menos de uma vez.`,
+      );
     }
 
     const linhas = Array.from({ length: qtd }, (_, i) => ({

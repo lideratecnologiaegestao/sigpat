@@ -55,6 +55,7 @@ export const PERMISSAO_DA_ROTA: Record<string, string> = {
   "/config/papeis": "role:view",
   "/config/organizacoes": "org:manage",
   "/config/locais": "location:view",
+  "/config/numeracao": "location:view",
   "/config/departamentos": "department:view",
   "/config/categorias": "category:view",
   "/config/fabricantes": "manufacturer:view",

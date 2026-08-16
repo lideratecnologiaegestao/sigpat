@@ -34,6 +34,7 @@ esconde as seções de módulos desligados.
 | `/ativos/etiquetas` | Folha A4 com dezenas de etiquetas por vez: de bens cadastrados, ou **bloco em branco** com números ainda livres para numerar em campo |
 | `/ativos/campo` | Cadastro pelo celular, de pé: filial, departamento e faixa de tombamento escolhidos uma vez; lê a etiqueta colada, fotografa e segue; fila offline no aparelho |
 | `GET /api/tombos/faixa` | Próximo número livre de um bloco de tombamento (`prefixo`, `de`, `ate`, `digitos`) |
+| `/config/numeracao` | Grade de faixas de tombamento por unidade — a sequência única de uma rede, fatiada por filial |
 | `/ativos/lote` | Cadastro de vários itens iguais, com etiquetas em sequência |
 | `/ativos/importar` | Importação dedicada de bens |
 | `/frota` · `/frota/novo` · `/frota/[id]/editar` | Veículos |

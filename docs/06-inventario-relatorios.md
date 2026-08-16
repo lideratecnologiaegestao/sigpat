@@ -48,6 +48,29 @@ Decisões que sustentam o ritmo:
   tomba. As duas séries convivem: `daSerie("")` isola as etiquetas só de dígitos (`~ '^[0-9]+$'`)
   para que `000123` e `CAD-000123` nunca caiam no mesmo balaio e a numeração automática não pule
   números por causa de uma série alheia.
+
+### Sequência única fatiada por unidade
+
+Numa rede, a numeração é uma só para a entidade e é o próprio número que diz de quem é o bem.
+`locations.tombamento_de/_ate` guarda o bloco de cada unidade; a grade fica em `/config/numeracao`.
+
+| Situação | O que acontece |
+|----------|----------------|
+| Unidade com bloco | `proximoDoBloco` numera de dentro dele |
+| Sala sob uma filial com bloco | `faixaDoLocal` sobe a árvore (CTE recursiva) até o primeiro ancestral com faixa |
+| Unidade sem bloco | `primeiroForaDosBlocos` continua a sequência geral **pulando** os blocos reservados |
+| Bloco esgotado | O cadastro para e nomeia a unidade a ampliar |
+| Lote que não cabe | Recusa antes de gravar, dizendo quantos números restam |
+
+Três decisões que sustentam isso:
+
+- **Bloco reservado é reservado.** Sem `primeiroForaDosBlocos`, a matriz (sem bloco) pegaria o
+  número seguinte ao último usado — que cai dentro do bloco de uma filial. O roubo só apareceria
+  quando a filial esbarrasse num tombo que nunca emitiu.
+- **O gasto se conta pelo número, não pelo local de hoje.** Bem transferido mantém o tombo de
+  origem; contar por local diria que o bloco esvaziou quando ninguém devolveu número nenhum.
+- **O bloco é da série da entidade.** `daSerie(prefixo)` também filtra aqui: um lote com sigla
+  própria (`CAD-000001`) não gasta o número 1 do bloco.
 - **Fila offline no aparelho.** Depósito e salão costumam não ter sinal; perder duas horas de
   cadastro por causa disso é inaceitável. Os cadastros ficam no `localStorage` até o servidor
   confirmar.
