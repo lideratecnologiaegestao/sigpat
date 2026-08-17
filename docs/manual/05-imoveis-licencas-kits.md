@@ -40,4 +40,4 @@ Kit é um conjunto que anda junto: o kit de som (mesa, dois microfones, cabos), 
 
 ← [Frota](04-frota.md) · [Índice](README.md) · [Estoque](06-estoque.md) →
 
-*Capítulo 5 de 13 — Manual do SIGPAT*
+*Capítulo 5 de 14 — Manual do SIGPAT*

@@ -36,4 +36,4 @@ Quem dirige veículos da frota tem, no cadastro, o número da **CNH**, a categor
 
 ← [Operação do dia a dia](07-operacao.md) · [Índice](README.md) · [Contabilidade do patrimônio](09-contabilidade.md) →
 
-*Capítulo 8 de 13 — Manual do SIGPAT*
+*Capítulo 8 de 14 — Manual do SIGPAT*

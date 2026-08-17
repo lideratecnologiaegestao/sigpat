@@ -32,7 +32,9 @@ Este manual também está **dentro do sistema**, no menu **Ajuda › Manual do s
 
 | 12 | [Administração](12-administracao.md) | Preferências, identidade visual, listas do sistema, termos, backups, rotinas e lixeira. |
 
-| 13 | [Dúvidas frequentes](13-duvidas.md) | As perguntas que aparecem toda semana, com a resposta curta. |
+| 13 | [Dados pessoais e LGPD](13-dados-pessoais.md) | Que dado pessoal o sistema guarda, quem vê, por quanto tempo e o que fica por conta da entidade. |
+
+| 14 | [Dúvidas frequentes](14-duvidas.md) | As perguntas que aparecem toda semana, com a resposta curta. |
 
 ---
 

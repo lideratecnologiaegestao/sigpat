@@ -126,4 +126,4 @@ Serve para preencher: o bem cadastrado herda a filial e o departamento ativos. N
 
 ← [Relatórios e auditoria](10-relatorios.md) · [Índice](README.md) · [Administração](12-administracao.md) →
 
-*Capítulo 11 de 13 — Manual do SIGPAT*
+*Capítulo 11 de 14 — Manual do SIGPAT*

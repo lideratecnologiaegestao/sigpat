@@ -4,6 +4,7 @@ import { BENS_MOVEIS, FROTA, OUTROS_BENS } from "./patrimonio";
 import { ESTOQUE, OPERACAO, PESSOAS } from "./operacao";
 import { CONTABILIDADE, RELATORIOS } from "./contabilidade";
 import { ACESSOS, ADMINISTRACAO, DUVIDAS } from "./acessos";
+import { DADOS_PESSOAIS } from "./privacidade";
 
 export * from "./tipos";
 
@@ -21,6 +22,7 @@ export const MANUAL: Capitulo[] = [
   RELATORIOS,
   ACESSOS,
   ADMINISTRACAO,
+  DADOS_PESSOAIS,
   DUVIDAS,
 ];
 

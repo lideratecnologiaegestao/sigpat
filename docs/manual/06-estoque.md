@@ -36,4 +36,4 @@ Componentes são peças que ficam **dentro** de um bem: memória, disco, placa d
 
 ← [Imóveis, licenças e kits](05-imoveis-licencas-kits.md) · [Índice](README.md) · [Operação do dia a dia](07-operacao.md) →
 
-*Capítulo 6 de 13 — Manual do SIGPAT*
+*Capítulo 6 de 14 — Manual do SIGPAT*

@@ -384,7 +384,7 @@ export const ADMINISTRACAO: Capitulo = {
         {
           t: "p",
           texto:
-            "**Configurações › Termos** guarda os modelos de termo. Cada categoria pode exigir termo na entrega e ter texto próprio. O termo é gerado em PDF, enviado para aceite e arquivado com data, hora e IP do aceite.",
+            "**Configurações › Termos de responsabilidade** guarda os modelos de termo. Cada categoria pode exigir termo na entrega e ter texto próprio. O termo é gerado em PDF, enviado para aceite e arquivado com data, hora e IP do aceite.",
         },
       ],
     },
@@ -412,7 +412,7 @@ export const ADMINISTRACAO: Capitulo = {
         {
           t: "p",
           texto:
-            "**Configurações › Rotinas e integrações** dispara e acompanha as tarefas automáticas: envio de alertas por e-mail, backup programado e chamadas de webhook para outros sistemas.",
+            "**Configurações › Rotinas & Integrações** dispara e acompanha as tarefas automáticas: envio de alertas por e-mail, backup programado e chamadas de webhook para outros sistemas.",
         },
       ],
     },

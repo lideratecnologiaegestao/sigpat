@@ -97,7 +97,7 @@ Em **Configurações › Nomes dos menus** você troca o nome de qualquer item o
 
 ## Termos de responsabilidade
 
-**Configurações › Termos** guarda os modelos de termo. Cada categoria pode exigir termo na entrega e ter texto próprio. O termo é gerado em PDF, enviado para aceite e arquivado com data, hora e IP do aceite.
+**Configurações › Termos de responsabilidade** guarda os modelos de termo. Cada categoria pode exigir termo na entrega e ter texto próprio. O termo é gerado em PDF, enviado para aceite e arquivado com data, hora e IP do aceite.
 
 <a id="backups"></a>
 
@@ -111,7 +111,7 @@ Em **Configurações › Nomes dos menus** você troca o nome de qualquer item o
 
 ## Rotinas e integrações
 
-**Configurações › Rotinas e integrações** dispara e acompanha as tarefas automáticas: envio de alertas por e-mail, backup programado e chamadas de webhook para outros sistemas.
+**Configurações › Rotinas & Integrações** dispara e acompanha as tarefas automáticas: envio de alertas por e-mail, backup programado e chamadas de webhook para outros sistemas.
 
 <a id="lixeira"></a>
 
@@ -128,6 +128,6 @@ Em **Configurações › Nomes dos menus** você troca o nome de qualquer item o
 
 ---
 
-← [Usuários, grupos e acesso](11-acessos.md) · [Índice](README.md) · [Dúvidas frequentes](13-duvidas.md) →
+← [Usuários, grupos e acesso](11-acessos.md) · [Índice](README.md) · [Dados pessoais e LGPD](13-dados-pessoais.md) →
 
-*Capítulo 12 de 13 — Manual do SIGPAT*
+*Capítulo 12 de 14 — Manual do SIGPAT*

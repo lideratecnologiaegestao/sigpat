@@ -1,4 +1,4 @@
-# 13. Dúvidas frequentes
+# 14. Dúvidas frequentes
 
 > As perguntas que aparecem toda semana, com a resposta curta.
 
@@ -42,6 +42,6 @@ O SIGPAT é desenvolvido pela **Lidera Tecnologia e Gestão**. Ao pedir ajuda, i
 
 ---
 
-← [Administração](12-administracao.md) · [Índice](README.md)
+← [Dados pessoais e LGPD](13-dados-pessoais.md) · [Índice](README.md)
 
-*Capítulo 13 de 13 — Manual do SIGPAT*
+*Capítulo 14 de 14 — Manual do SIGPAT*

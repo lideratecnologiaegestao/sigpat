@@ -68,7 +68,7 @@ Refazer o fechamento de um mês já apurado é permitido e recalcula os valores 
 
 ## Relatórios e prestação de contas
 
-**Contabilidade › Relatório** apresenta a posição do imobilizado por conta, grupo, filial ou departamento, no período que você escolher: **mensal, bimestral, semestral ou anual**.
+**Contabilidade › Relatório de valores** apresenta a posição do imobilizado por conta, grupo, filial ou departamento, no período que você escolher: **mensal, bimestral, semestral ou anual**.
 
 **Contabilidade › Prestação de contas** monta o documento para a assembleia, o conselho fiscal ou a diretoria: saldo inicial, aquisições, baixas, depreciação do período e saldo final, com o detalhamento por conta.
 
@@ -78,4 +78,4 @@ Refazer o fechamento de um mês já apurado é permitido e recalcula os valores 
 
 ← [Pessoas](08-pessoas.md) · [Índice](README.md) · [Relatórios e auditoria](10-relatorios.md) →
 
-*Capítulo 9 de 13 — Manual do SIGPAT*
+*Capítulo 9 de 14 — Manual do SIGPAT*

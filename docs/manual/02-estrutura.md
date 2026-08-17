@@ -70,4 +70,4 @@ Em **Configurações › Catálogo padrão** o sistema instala de uma vez um con
 
 ← [Primeiros passos](01-primeiros-passos.md) · [Índice](README.md) · [Bens móveis](03-bens-moveis.md) →
 
-*Capítulo 2 de 13 — Manual do SIGPAT*
+*Capítulo 2 de 14 — Manual do SIGPAT*

@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { codigoDe } from "@/modules/tipos";
 import { MANUAL, partirInline } from "@/conteudo/manual";
+import { NAV_GROUPS } from "@/components/nav-items";
+import { ABAS_CONTABEIS } from "@/app/(app)/contabil/layout";
 
 describe("código a partir do rótulo", () => {
   it("tira os acentos em vez de trocá-los por separador", () => {
@@ -83,6 +85,42 @@ describe("integridade do manual", () => {
             expect(linha.length, `${c.slug}/${s.id}`).toBe(b.colunas.length);
           }
         }
+      }
+    }
+  });
+
+  /**
+   * O manual guia por caminho de menu — "Configurações › Backups". Renomear um
+   * item da barra lateral e esquecer o manual transforma a instrução em caça ao
+   * tesouro, e é o tipo de erro que ninguém percebe até alguém tentar seguir.
+   */
+  it("todo caminho de menu citado existe com esse nome", () => {
+    const textoDe = MANUAL.flatMap((c) => c.secoes.flatMap((s) => s.blocos.flatMap((b) =>
+      b.t === "p" || b.t === "nota" ? [b.texto]
+        : b.t === "lista" || b.t === "passos" ? b.itens
+          : b.t === "tabela" ? b.linhas.flat()
+            : [])));
+
+    const rotulos = new Set(NAV_GROUPS.flatMap((g) => g.itens.map((i) => i.label)));
+    const grupos = new Map(
+      NAV_GROUPS
+        // Nome que é grupo e também item — "Relatórios" — deixa o caminho
+        // ambíguo entre "grupo › item" e "tela › botão". Aí o teste se cala,
+        // em vez de reprovar uma frase correta.
+        .filter((g) => g.titulo && !rotulos.has(g.titulo))
+        .map((g) => [g.titulo, new Set(g.itens.map((i) => i.label))]),
+    );
+    // o módulo contábil tem a própria barra de abas, e o manual guia por ela
+    for (const aba of ABAS_CONTABEIS) grupos.get("Contabilidade")?.add(aba.label);
+
+    for (const texto of textoDe) {
+      for (const [, caminho] of texto.matchAll(/\*\*([^*]*›[^*]*)\*\*/g)) {
+        const [grupo, item] = caminho.split("›").map((p) => p.trim());
+        const itens = grupos.get(grupo);
+        // caminho que não começa num grupo do menu descreve tela dentro de
+        // tela ("Bens móveis › Etiquetas") — esses o teste não julga
+        if (!itens) continue;
+        expect(itens.has(item), `"${caminho}" — ${grupo} não tem item "${item}"`).toBe(true);
       }
     }
   });

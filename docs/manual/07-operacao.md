@@ -107,4 +107,4 @@ O inventário é a conferência física do patrimônio. Em **Operação › Inve
 
 ← [Estoque](06-estoque.md) · [Índice](README.md) · [Pessoas](08-pessoas.md) →
 
-*Capítulo 7 de 13 — Manual do SIGPAT*
+*Capítulo 7 de 14 — Manual do SIGPAT*

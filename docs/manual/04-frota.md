@@ -84,4 +84,4 @@ O painel de cada veículo soma tudo o que ele consumiu — combustível, manuten
 
 ← [Bens móveis](03-bens-moveis.md) · [Índice](README.md) · [Imóveis, licenças e kits](05-imoveis-licencas-kits.md) →
 
-*Capítulo 4 de 13 — Manual do SIGPAT*
+*Capítulo 4 de 14 — Manual do SIGPAT*

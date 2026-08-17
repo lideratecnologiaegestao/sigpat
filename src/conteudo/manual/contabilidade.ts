@@ -117,7 +117,7 @@ export const CONTABILIDADE: Capitulo = {
         {
           t: "p",
           texto:
-            "**Contabilidade › Relatório** apresenta a posição do imobilizado por conta, grupo, filial ou departamento, no período que você escolher: **mensal, bimestral, semestral ou anual**.",
+            "**Contabilidade › Relatório de valores** apresenta a posição do imobilizado por conta, grupo, filial ou departamento, no período que você escolher: **mensal, bimestral, semestral ou anual**.",
         },
         {
           t: "p",
@@ -225,7 +225,7 @@ export const RELATORIOS: Capitulo = {
         {
           t: "p",
           texto:
-            "Com o envio de e-mail configurado, a rotina diária manda esses avisos para os responsáveis. Ver **Configurações › Rotinas e integrações**.",
+            "Com o envio de e-mail configurado, a rotina diária manda esses avisos para os responsáveis. Ver **Configurações › Rotinas & Integrações**.",
         },
       ],
     },

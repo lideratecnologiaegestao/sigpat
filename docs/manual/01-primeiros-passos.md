@@ -95,4 +95,4 @@ Quase toda tela de listagem segue o mesmo padrão: campo de busca, filtros, pagi
 
 [Índice](README.md) · [Estrutura da organização](02-estrutura.md) →
 
-*Capítulo 1 de 13 — Manual do SIGPAT*
+*Capítulo 1 de 14 — Manual do SIGPAT*

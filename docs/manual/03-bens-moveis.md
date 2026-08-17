@@ -139,4 +139,4 @@ Bem quebrado, vendido ou doado não é apagado: é **desativado**. Ele sai das l
 
 ← [Estrutura da organização](02-estrutura.md) · [Índice](README.md) · [Frota](04-frota.md) →
 
-*Capítulo 3 de 13 — Manual do SIGPAT*
+*Capítulo 3 de 14 — Manual do SIGPAT*

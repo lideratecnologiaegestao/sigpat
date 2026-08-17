@@ -53,10 +53,10 @@ A tela filtra por ação, assunto, pessoa e período, e cada evento tem um **det
 
 A **central de alertas** reúne o que precisa de atenção: garantia vencendo, empréstimo atrasado, estoque no mínimo, manutenção preventiva na data, CRLV e seguro vencendo, CNH vencida, trocas de peça e pneu pendentes.
 
-Com o envio de e-mail configurado, a rotina diária manda esses avisos para os responsáveis. Ver **Configurações › Rotinas e integrações**.
+Com o envio de e-mail configurado, a rotina diária manda esses avisos para os responsáveis. Ver **Configurações › Rotinas & Integrações**.
 
 ---
 
 ← [Contabilidade do patrimônio](09-contabilidade.md) · [Índice](README.md) · [Usuários, grupos e acesso](11-acessos.md) →
 
-*Capítulo 10 de 13 — Manual do SIGPAT*
+*Capítulo 10 de 14 — Manual do SIGPAT*
