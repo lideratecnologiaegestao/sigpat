@@ -1,0 +1,12 @@
+# /etc/systemd/system/sigpat-rotinas.service
+[Unit]
+Description=Rotinas periodicas do SIGPAT (alertas, notificacoes, webhooks, resumo por e-mail)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=lidera
+ExecStart=/bin/sh /opt/lidera/sigpat/rotinas/sigpat-rotinas.sh
+# Com poucas organizacoes leva segundos; a folga cobre crescimento.
+TimeoutStartSec=900
