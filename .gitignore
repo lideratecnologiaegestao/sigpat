@@ -28,6 +28,18 @@ storage/exportacoes
 storage/**/*.dump
 storage/**/*.sql
 
+# Chaves e certificados — nunca no repositório.
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*.dump
+
+# Configuração pessoal de IA: pode carregar tokens.
+.claude/settings.local.json
+.mcp.json
+
 # Registros e rascunhos
 *.log
 _*.mjs

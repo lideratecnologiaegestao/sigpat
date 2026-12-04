@@ -1,0 +1,479 @@
+# 16 — Plano: inventário em tempo real por RFID, ativos de TI e frota
+
+> Versão em documento colaborativo (com diagramas interativos e coluna de decisão editável):
+> **[SIGPAT — Inventário em tempo real por RFID, ativos de TI e frota](https://claude.ai/artifact/8s4ymc1TKuLbKeRuy21j33)**.
+> Este arquivo é a cópia versionada. Ao mudar o plano, atualize os dois.
+>
+> Situação: **planejamento aprovado, nada implementado.** Data: 04/12/2026.
+
+**Direção: estudar tudo o que o GLPI oferece, construir do nosso jeito dentro do SIGPAT e ir
+além, com o RFID como eixo do projeto.** Não há fusão nem código do GLPI: o estudo é feito pela
+documentação e pelo uso de uma instalação de teste, e cada recurso é escrito do zero (o código
+dele é GPLv3 e não entra no nosso).
+
+O produto passa a entregar inventário geral e em tempo real: um leitor por sala, alarme quando um
+bem sai sem autorização, aparece em outra sala ou deixa o prédio, e a frota controlada por RFID
+nos portões, nas bombas e nas chaves. O público cresce: além de empresas, igrejas, escolas,
+institutos e associações, entram **prefeituras, câmaras, secretarias de estado e assembleias
+legislativas**.
+
+> **Regra de produto:** o nome do GLPI não aparece em tela, manual ou material para cliente.
+> Para o usuário, o coletor é o "Agente de Inventário SIGPAT".
+
+---
+
+## 1. Catálogo do GLPI → SIGPAT
+
+Dos 39 módulos do GLPI, **17 vamos implantar, 11 já temos mas vamos melhorar, 7 já temos à altura
+ou melhor e 4 ficam fora**. O que o GLPI não tem e o SIGPAT tem — RFID em tempo real,
+contabilidade, cadastro em campo sem sinal, frota e imóveis — é o que diferencia o produto.
+
+| Área | Módulo do GLPI | SIGPAT hoje | Decisão | Como fica no nosso |
+| --- | --- | --- | --- | --- |
+| Ativos | Computadores (SO, série, usuários) | Bem genérico | Implantar | Ficha técnica preenchida pelo agente + sala atual pelo RFID |
+| Ativos | Monitores e periféricos | Bem e acessório | Melhorar | Ligados ao computador; saem juntos ou disparam alarme |
+| Ativos | Software e versões | Licença cadastrada à mão | Implantar | Software descoberto na máquina, catálogo de autorizados |
+| Ativos | Equipamentos de rede (switch, roteador, firewall, AP) | Bem genérico | Implantar | Descoberta na rede, firmware e porta onde está ligado |
+| Ativos | Impressoras e contador de páginas | Bem genérico | Implantar | Contador lido pela rede, custo por página por setor |
+| Ativos | Cartuchos e consumíveis | Almoxarifado por quantidade | Melhorar | Cartucho ligado ao modelo da impressora, alerta de estoque mínimo |
+| Ativos | Telefones, chips e linhas | Não existe | Implantar | Linha, operadora, plano, responsável e custo mensal |
+| Ativos | Racks, datacenter, PDUs, cabos, passivos | Não existe | Implantar | Sala de servidores na planta, posição no rack, cabeamento |
+| Ativos | Ativos personalizados | Listas cadastráveis + campo livre | Melhorar | Tipo de ativo com campos próprios por organização, sem programar |
+| Ativos | Unicidade de campos | Tombo único, etiqueta única | Já temos | — |
+| Atendimento | Chamados, problemas, mudanças, recorrentes | Solicitações e manutenção | Melhorar | Chamado aberto pelo QR da etiqueta, já com o bem e a sala |
+| Atendimento | Formulários e catálogo de serviços | Não existe | Implantar | Pedido de bem, transferência, saída autorizada, acesso |
+| Atendimento | SLA e OLA | Não existe | Implantar | Prazo por tipo de pedido, com relógio e aviso ao responsável |
+| Atendimento | Planejamento dos técnicos | Manutenção preventiva | Melhorar | Agenda do técnico com rota por prédio e andar |
+| Atendimento | Estatísticas e pesquisa de satisfação | Relatórios | Implantar | Satisfação ao fechar o chamado |
+| Gestão | Contratos e fornecedores | Fornecedor no bem; contrato só de imóvel | Implantar | Contrato de qualquer bem ou serviço, vigência, aditivos (Lei 14.133) |
+| Gestão | Orçamentos | Contabilidade do patrimônio | Melhorar | Dotação, empenho e liquidação ligados ao tombo, no setor público |
+| Gestão | Documentos anexos | Fotos, termos, arquivos | Já temos | — |
+| Gestão | Licenças | Licenças com assentos e vencimento | Já temos | Conciliação com o software instalado (linha de Software) |
+| Gestão | Certificados digitais e domínios | Não existe | Implantar | Vencimento com alerta 30 dias antes |
+| Gestão | Clusters, appliances, bancos de dados | Não existe | Implantar | Mapa dos sistemas da entidade e do que cada um depende |
+| Ferramentas | Projetos (Gantt, Kanban) | Não existe | Fora | Fora do escopo de patrimônio |
+| Ferramentas | Base de conhecimento e FAQ | Manual do sistema | Implantar | Artigos por modelo de ativo, abertos pelo QR |
+| Ferramentas | Reservas | Agenda com fila de espera | Já temos | — (a nossa já avisa quem estava na fila) |
+| Ferramentas | Lembretes e RSS | Não existe | Fora | Coberto pelas notificações |
+| Ferramentas | Relatórios e buscas salvas | Catálogo + construtor de relatórios | Melhorar | Buscas salvas e compartilhadas |
+| Administração | Entidades hierárquicas | Organizações + filiais em árvore + abrangência | Já temos | — (o nosso recorta também por departamento e categoria) |
+| Administração | Perfis e grupos | Permissão × abrangência × contexto | Já temos | — |
+| Administração | Regras automáticas e dicionários | Não existe | Implantar | Atribuição automática e nomes de software e fabricante normalizados |
+| Administração | Registro de ações | Trilha imutável por gatilho no banco | Já temos | — (o GLPI guarda histórico; o nosso não pode ser apagado) |
+| Administração | Notificações (e-mail, navegador, webhook) | Webhooks; e-mail desligado | Melhorar | + WhatsApp, sirene no prédio e central de alarmes |
+| Administração | Inventário nativo por agente | Não existe | Implantar | Agente oficial do GLPI, sem modificação, enviando ao SIGPAT |
+| Administração | Coletor de e-mail → chamado | Não existe | Fora | O atendimento do Lidera One já faz |
+| Configuração | Autenticação (LDAP, CAS, x509) | Tela de SSO sem integração | Implantar | LDAP/Active Directory e SAML/OIDC |
+| Configuração | Ações automáticas agendadas | Rotinas, sem agendamento | Melhorar | Agendador interno com painel de execução |
+| Configuração | Plugins e marketplace | API v1 e webhooks | Fora | A API cobre integrações; sem loja de plugins |
+| Configuração | Painéis | Cartões personalizáveis por usuário | Melhorar | Planta ao vivo, central de alarmes, frota — ver §6 |
+| GLPI 12 | Gestão de sessões e reautenticação em ação sensível | 2FA por aplicativo | Implantar | Revogar sessões; pedir o código de novo na baixa e na transferência |
+| GLPI 12 | Acessibilidade (RGAA) | Desenho em WCAG 2.2 AA | Melhorar | Auditoria automática de acessibilidade |
+
+---
+
+## 2. Mercado: setor público e privado
+
+O SIGPAT já atende o privado e o terceiro setor; para o setor público falta a contabilidade
+pública e o rito do patrimônio público (comissão, transferência entre órgãos, cessão, leilão,
+remessa ao Tribunal de Contas). O RFID pesa mais no público: o inventário anual que leva meses
+passa a ser contínuo.
+
+| Perfil | O que a lei e o controle exigem | SIGPAT hoje | O que falta |
+| --- | --- | --- | --- |
+| Empresas privadas | Imobilizado e depreciação (Lei 11.638/07, CPC 27); controle contra perda e furto | Completo, sem reavaliação espontânea | RFID antifurto, ativos de TI |
+| Igrejas, escolas, institutos, associações | Prestação de contas, plano de contas sem fins lucrativos | Completo | RFID, ativos de TI |
+| Prefeituras | Registro analítico de cada bem e do responsável pela guarda e levantamento geral pelo inventário de cada unidade (Lei 4.320/64, arts. 94 a 96); depreciação e reavaliação pelas NBC TSP e pelo MCASP; contas do PCASP; comissão de inventário; alienação por leilão (Lei 14.133/21) | Termo de responsabilidade, movimentação, sessões de inventário, depreciação linear | PCASP, reavaliação e redução ao valor recuperável, comissão de inventário, transferência entre secretarias, cessão e comodato, leilão, remessa ao Tribunal de Contas |
+| Câmaras municipais | As mesmas da prefeitura, em escala menor; bens por gabinete de vereador | Idem | O mesmo da prefeitura + conferência dos bens do gabinete ao fim do mandato |
+| Secretarias de estado | As do setor público, com centenas de prédios no estado inteiro (escolas, unidades de saúde, delegacias) e frota grande | Multi-organização e filiais em árvore | Volume (centenas de milhares de bens), integração com o sistema estadual de patrimônio e contabilidade, transferência entre órgãos do estado |
+| Assembleias legislativas | As do setor público; gabinetes de deputados, frota institucional, controle de saída de bens na portaria | Idem | Conferência dos bens do gabinete na troca de legislatura, portaria com portal RFID, frota com RFID |
+
+O perfil escolhido na criação da organização liga as regras: plano de contas, rito de baixa,
+termos e relatórios obrigatórios. Uma organização privada nunca vê PCASP, e uma pública nunca vê a
+regra privada que proíbe reavaliação.
+
+---
+
+## 3. RFID: inventário geral e em tempo real
+
+Cada bem ganha uma etiqueta RFID passiva, cada porta de sala um par de antenas que sabe se o bem
+entrou ou saiu, e cada saída do prédio um portal. O sistema compara cada movimento com o que está
+autorizado e alarma em segundos; a sala de cada bem fica sempre atualizada, sem ninguém precisar
+contar.
+
+```mermaid
+flowchart LR
+    L["Etiqueta lida<br/><small>porta, teto ou portal do prédio</small>"] --> D{Autorizado?}
+    D -- sim --> R["Movimento registrado<br/><small>sala atualizada na hora,<br/>gravada na trilha imutável</small>"]
+    D -- não --> P["Lido na porta da sala<br/><b>Atenção</b>: aviso ao responsável,<br/>aguarda 10 min pelo destino"]
+    D -- não --> O["Lido em outra sala<br/><b>Divergência</b>: pendência para<br/>transferir ou devolver"]
+    D -- não --> X["Lido no portal do prédio<br/><b>Crítico</b>: sirene e luz,<br/>segurança e gestor avisados"]
+    classDef ok fill:#e5f4e4,stroke:#2e7d32;
+    classDef warn fill:#f9eeda,stroke:#b26a00;
+    classDef crit fill:#fbebeb,stroke:#c62828;
+    class R ok; class P,O warn; class X crit;
+```
+
+*Autorizado* = transferência aprovada, empréstimo aberto, autorização de saída ou crachá do
+responsável lido junto.
+
+O alarme é decidido no **gateway do prédio**, não na nuvem: se a internet cair, a sirene da
+portaria continua funcionando e os eventos sobem quando a conexão voltar.
+
+**Três camadas de leitura:**
+
+1. **Porta da sala** — duas antenas (dentro e fora) dão o sentido da passagem: "saiu da sala 204",
+   "entrou na sala 310". É a fonte principal da verdade.
+2. **Antena de teto** (salas com bens críticos) — lê a sala de tempos em tempos e confirma o que
+   está lá; acha o bem que mudou de sala sem passar pela porta lida e o que sumiu.
+3. **Portal do prédio** (portaria, garagem, doca) — o último ponto; saída sem autorização é sempre
+   crítica.
+
+O leitor de mão, que o SIGPAT já prevê ([05](05-identificacao.md)), cobre as salas sem antena e o
+inventário anual da comissão.
+
+| Evento | Quando acontece | Nível | O que o sistema faz |
+| --- | --- | --- | --- |
+| Saída do prédio | Bem passa no portal sem autorização de saída | Crítico | Sirene e luz no portal, aviso à segurança e ao gestor, registro com hora e portal |
+| Movimento fora do horário | Qualquer passagem fora do expediente da organização | Alto | Aviso à segurança, mesmo se autorizado |
+| Saída da sala | Bem sai pela porta sem transferência, empréstimo ou crachá do responsável | Atenção | Aviso ao responsável da sala; espera 10 min para ver onde o bem chega |
+| Bem em outra sala | Lido numa sala diferente da registrada | Atenção | Pendência com prazo: transferir ou devolver |
+| Bem sumido | Sala com antena de teto não lê o bem há N dias | Atenção | Entra na lista de busca do patrimônio |
+| Etiqueta desconhecida | Etiqueta lida que não pertence a nenhum bem | Informativo | Fila de cadastro (equivale à salvaguarda 1.2 do CIS, no mundo físico) |
+| Leitor fora do ar | Leitor ou gateway sem sinal há 2 min | Crítico técnico | Aviso à TI; a sala aparece "cega" na planta |
+
+**Crachá e LGPD:** o crachá RFID do servidor só serve para associar pessoa e bem na mesma
+passagem. Não existe tela que mostre onde uma pessoa está, e a leitura do crachá sem bem junto não
+é guardada.
+
+**Limite honesto:** etiqueta passiva não é lida 100% das vezes (metal, líquido, posição). Por isso
+a porta é a fonte principal, o teto confirma e o piloto mede a taxa real de leitura antes de
+qualquer promessa em contrato.
+
+### 3.1 Hardware RFID
+
+O kit tem quatro peças fixas — etiqueta, antena, leitor e um gateway por prédio — mais crachás e
+leitores de mão. Preço e quantidade por sala saem da cotação e do piloto; este plano não fixa
+valores.
+
+| Peça | Onde fica | Para que serve | Cuidado |
+| --- | --- | --- | --- |
+| Etiqueta UHF adesiva | Móveis, equipamentos de madeira ou plástico | Identifica o bem a alguns metros | Antiviolação: rasga se arrancada |
+| Etiqueta UHF para metal | Computadores, armários, eletrodomésticos | Idem, sobre metal | A comum não é lida sobre metal |
+| Etiqueta de para-brisa | Veículos | Portões, bombas e pátios | Película metálica no vidro bloqueia |
+| Crachá RFID do servidor | Pessoas | Associação pessoa e bem na porta | Dado pessoal: só associação, sem rastreio |
+| Par de antenas de porta | Cada porta de sala controlada | Sentido da passagem | Duas antenas por porta |
+| Antena de teto | Salas com bens críticos (TI, almoxarifado, gabinetes) | Confirma o que está na sala | Opcional, conforme o risco |
+| Leitor fixo de 4 a 8 portas de antena | Um por grupo de salas, no corredor ou no forro | Liga as antenas e entrega as leituras | Padrão de comunicação LLRP, para não ficar preso a um fabricante |
+| Portal de portaria com sirene e luz | Saídas do prédio, garagem, doca | Alarme local e imediato | Sirene acionada pelo gateway, sem depender da internet |
+| Gateway de borda | Um por prédio (computador pequeno) | Recebe, filtra, decide o alarme, guarda fila sem internet, envia ao SIGPAT | Alimentado por nobreak |
+| Leitor de mão | Comissão de inventário, salas sem antena | Inventário em massa, busca de bem sumido | Já previsto no SIGPAT |
+
+Frequência: RFID UHF na faixa de 902 a 928 MHz; os canais exatos permitidos no Brasil **não foram
+conferidos** neste plano, e todo leitor comprado precisa de homologação da Anatel. Um leitor de 4
+portas atende duas portas de sala (duas antenas cada).
+
+---
+
+## 4. Frota com RFID
+
+O SIGPAT já controla viagem, abastecimento, pneus, peças, seguro, multas e custo por km — tudo
+digitado ([13](13-frota.md)). Com RFID, a saída, o retorno, o abastecimento e a retirada da chave
+passam a ser registrados sozinhos, e o que foge da regra vira alarme.
+
+| Ponto | Como funciona | O que alarma | Alimenta (tabela atual) |
+| --- | --- | --- | --- |
+| Portão da garagem | Etiqueta no para-brisa lida na saída e no retorno; o horário fecha a viagem sozinho | Veículo saindo sem viagem aberta, fora do horário ou sem condutor lido junto | `vehicleTrips` |
+| Condutor | Crachá lido no portão junto com o veículo | CNH vencida, categoria incompatível, condutor não autorizado para aquele veículo | `vehicleTrips` + habilitação de condutores |
+| Armário de chaves | Chave com etiqueta; o armário só libera para quem tem viagem agendada | Chave retirada sem reserva, não devolvida no prazo | Reservas (agenda) |
+| Abastecimento | Leitor na bomba do posto próprio ou credenciado: só abastece veículo cadastrado | Litros acima da capacidade do tanque, hodômetro incoerente, mais de um abastecimento no mesmo dia | `vehicleFuelings` |
+| Pneus | Etiqueta no pneu; rodízio e troca lidos na oficina | Pneu trocado sem registro, pneu de outro veículo | `vehicleTires` |
+| Pátios e unidades | Leitores nas garagens das secretarias e regionais | Veículo fora da unidade de lotação por mais de N dias | Localização do bem |
+| Rastreador (GPS) | O RFID marca os pontos; a rota vem do rastreador já contratado, por integração | Rota fora do destino declarado | `vehicleTrips` (destino real) |
+
+Para o setor público isso responde à pergunta que o controle interno e o Tribunal de Contas
+sempre fazem: **quem saiu com qual veículo, para onde, quanto rodou e quanto abasteceu**, com
+prova automática em vez de planilha preenchida depois.
+
+---
+
+## 5. Arquitetura
+
+```mermaid
+flowchart LR
+    subgraph P["Prédio do cliente"]
+        direction TB
+        E["Etiquetas e crachás"] --> A["Antenas e leitores<br/><small>porta, teto, portaria · LLRP</small>"]
+        A --> G["Gateway do prédio<br/><small>sirene e alarme local,<br/>fila sem internet</small>"]
+        W["Estações e servidores<br/><small>agente de inventário</small>"]
+        V["Agente de varredura<br/><small>SNMP e ping</small>"]
+    end
+    subgraph S["SIGPAT (nuvem)"]
+        direction TB
+        I["Entrada de eventos<br/><small>token por gateway e agente</small>"] --> M["Motor de regras<br/><small>autorização, alarme, casamento</small>"]
+        M --> B["Bem: sala e ficha<br/><small>trilha imutável</small>"]
+        M --> F["Fila de revisão<br/><small>etiqueta ou ativo desconhecido</small>"]
+        F --> B
+    end
+    subgraph D["Painéis"]
+        direction TB
+        D1[Planta ao vivo]
+        D2[Central de alarmes]
+        D3[Frota]
+        D4[Painel CIS IG1]
+        D5[Executivo]
+    end
+    G --> I
+    W --> I
+    V --> I
+    B --> D
+```
+
+O prédio decide o alarme sozinho (o gateway aciona a sirene mesmo sem internet); o SIGPAT recebe
+os eventos, aplica as regras de autorização e guarda a sala de cada bem. Tudo o que não casa com
+um bem — etiqueta desconhecida, computador não cadastrado — cai na fila de revisão, e nada vira
+cadastro sem decisão humana.
+
+---
+
+## 6. Painéis
+
+Os painéis do GLPI são cartões de contagem sobre chamados e ativos; os nossos mostram o prédio ao
+vivo. Todo painel atualiza sozinho (sem recarregar a página), respeita a abrangência de quem olha —
+o gestor de uma secretaria só vê a dele — e tem modo tela cheia para TV na portaria.
+
+| Painel | Para quem | O que mostra |
+| --- | --- | --- |
+| Planta ao vivo | Patrimônio, segurança | Prédio por andar, salas coloridas pela situação, alarme piscando onde acontece; clicar na sala lista o que está nela agora |
+| Central de alarmes | Portaria, segurança | Fila de alarmes por nível, quem reconheceu, como foi tratado, tempo de resposta |
+| Inventário contínuo | Comissão de inventário | Porcentagem de bens lidos no período, divergências por sala, bens sumidos, relatório anual pronto para assinar |
+| Frota | Gestor de frota | Veículos dentro e fora, viagens abertas, chaves fora do armário, consumo, custo por km, condutores com pendência |
+| TI e CIS IG1 | Gestor de TI, segurança | Salvaguardas cumpridas, agentes sem reportar, software não autorizado, contas sem MFA |
+| Executivo | Prefeito, secretário, presidente da Casa, diretoria | Valor do patrimônio, depreciação, perdas e alarmes do mês, ranking por secretaria ou gabinete |
+| Transparência (opcional) | Cidadão | Patrimônio e frota por órgão, para o portal da transparência |
+
+O painel personalizável que o SIGPAT já tem continua: cada um desses painéis vira um conjunto de
+cartões pronto, que o usuário ajusta.
+
+---
+
+## 7. Modelo de dados
+
+Só novas tabelas, todas com `organization_id`, gatilho de auditoria e guarda contra `DELETE` — os
+quatro princípios do SIGPAT continuam valendo. A tabela `assets` não muda: a ficha técnica é uma
+tabela ao lado, um para um.
+
+| Tabela | O que guarda | Alimentada por |
+| --- | --- | --- |
+| `buildings` / `floors` / `rooms` | Prédio, andar e sala, com a planta e o desenho de cada sala | Cadastro (planta enviada em imagem) |
+| `rfid_gateways` / `rfid_readers` / `rfid_antennas` | Gateway por prédio, leitores e cada antena: porta, sala de dentro e de fora, teto ou portal | Cadastro + sinal de vida do gateway |
+| `rfid_reads` | Leitura bruta (etiqueta, antena, hora, intensidade), particionada por dia, guardada 90 dias | Gateway |
+| `asset_location_events` | Entrou, saiu, visto na sala, saiu do prédio — somente inclusão | Motor de regras |
+| `asset_current_location` | Sala atual de cada bem e quando foi vista | Motor de regras |
+| `exit_authorizations` | Autorização de saída: bem, quem leva, para onde, até quando, quem aprovou | Pedido + aprovação |
+| `alarms` | Alarme, nível, quem reconheceu, como foi tratado, tempo de resposta | Motor de regras |
+| `person_badges` | Crachá de cada pessoa (só para associar pessoa e bem) | Cadastro |
+| `vehicle_gate_events` / `key_cabinet_events` | Passagens nos portões, retirada e devolução de chaves | Gateway |
+| `inventory_commissions` / `asset_transfers` / `asset_cessions` / `asset_disposals` | Comissão de inventário, transferência entre órgãos, cessão e comodato, alienação e leilão | Telas do setor público |
+| `it_asset_profiles` / `it_network_interfaces` | Hostname, SO, criptografia, firewall, MAC e IP | Agente de inventário |
+| `it_installed_software` / `it_software_catalog` | Software por máquina e catálogo de autorizados | Agente + revisão |
+| `it_antivirus_status` / `it_patch_status` | Antivírus e atualizações pendentes | Agente |
+| `it_discovered_devices` | Dispositivo de rede sem bem correspondente | Agente de varredura |
+| `it_accounts` / `it_service_providers` / `it_data_inventory` | Contas por sistema, provedores, conjuntos de dados | Cadastro e importação |
+| `cis_safeguards` / `cis_evidence` / `security_incidents` | Salvaguardas, evidências, incidentes | Painel CIS |
+
+As etiquetas continuam em `asset_tags` e as leituras de celular em `tag_scans`, que já existem.
+O volume que pesa é `rfid_reads`: o gateway só envia mudança de estado (entrou, saiu), nunca a
+leitura repetida da mesma etiqueta parada.
+
+A entrada do agente de inventário é uma rota nova, `POST /api/v1/inventory`, autenticada por token
+do agente e limitada por taxa. O JSON é validado contra o esquema do formato de inventário antes
+de gravar, e o casamento com o bem segue a ordem: número de série → MAC → hostname → fila de
+revisão.
+
+---
+
+## 8. CIS Controls v8.1 — as 56 salvaguardas do IG1
+
+Das 56 salvaguardas, **21 o sistema prova sozinho** (pelo agente, pela descoberta ou pelo RFID),
+**16 ficam registradas nele** e **19 são processo** — o sistema guarda a política, a evidência
+anexada e a data da próxima revisão. Nenhuma ferramenta cumpre o IG1 sozinha; o objetivo é que toda
+salvaguarda tenha dono, situação e evidência numa tela só.
+
+**Tipo:** Automática = o agente, a varredura ou o RFID mede · Registro = o dado mora no sistema ·
+Processo = política + evidência anexada. Títulos traduzidos livremente do original em inglês.
+
+| # | Salvaguarda | Como o sistema apoia | Tipo | Fase |
+| --- | --- | --- | --- | --- |
+| 1.1 | Inventário detalhado de ativos | Sala atual de cada bem pelo RFID + ficha técnica pelo agente | Automática | F2 + F4 |
+| 1.2 | Tratar ativos não autorizados | Etiqueta desconhecida no portal + dispositivo de rede sem bem, com decisão e prazo | Automática | F2 + F4 |
+| 2.1 | Inventário de software | Software instalado por máquina, normalizado no catálogo | Automática | F4 |
+| 2.2 | Software autorizado ainda com suporte | Catálogo marca fim de suporte; alerta por máquina | Automática | F4 |
+| 2.3 | Tratar software não autorizado | Lista de autorizados; alerta quando aparece o que não está nela | Automática | F4 |
+| 3.1 | Processo de gestão de dados | Política anexada, dono, revisão anual | Processo | F5 |
+| 3.2 | Inventário de dados | Conjuntos de dados sensíveis, onde moram, dono (liga ao mapa LGPD) | Registro | F5 |
+| 3.3 | Listas de controle de acesso a dados | Quem acessa cada conjunto, revisado com o inventário de contas | Registro | F5 |
+| 3.4 | Retenção de dados | Prazo por conjunto de dados, alerta de vencimento | Registro | F5 |
+| 3.5 | Descarte seguro de dados | Baixa do bem exige termo de sanitização do disco anexado | Registro | F1 |
+| 3.6 | Criptografia em dispositivos de usuário | Agente lê BitLocker / FileVault / LUKS por máquina | Automática | F4 |
+| 4.1 | Processo de configuração segura | Padrão por tipo de ativo anexado, revisão anual | Processo | F5 |
+| 4.2 | Configuração segura da infraestrutura de rede | Padrão para switch/roteador/firewall; descoberta lê firmware | Processo | F5 |
+| 4.3 | Bloqueio automático de sessão | Agente lê o tempo de bloqueio de tela | Automática | F4 |
+| 4.4 | Firewall nos servidores | Agente lê o firewall ligado | Automática | F4 |
+| 4.5 | Firewall nas estações | Agente lê o firewall ligado | Automática | F4 |
+| 4.6 | Gerenciar ativos e software de forma segura | Registro de como cada ativo é administrado (SSH, RDP, console) | Registro | F5 |
+| 4.7 | Gerenciar contas padrão | Inventário de contas marca as contas de fábrica e se foram trocadas | Registro | F5 |
+| 5.1 | Inventário de contas | Contas por sistema, titular e tipo | Registro | F5 |
+| 5.2 | Senhas únicas | Política anexada; MFA e cofre de senhas registrados por conta | Processo | F5 |
+| 5.3 | Desativar contas inativas | Alerta para conta sem acesso há 45 dias | Automática | F5 |
+| 5.4 | Administração só em contas dedicadas | Inventário aponta administrador usado como conta comum | Automática | F5 |
+| 6.1 | Processo de concessão de acesso | Pedido de acesso pelo catálogo de serviços, com aprovação registrada | Processo | F5 |
+| 6.2 | Processo de revogação de acesso | Desligamento da pessoa dispara lista das contas a fechar e dos bens a devolver | Automática | F5 |
+| 6.3 | MFA nas aplicações expostas à internet | Inventário de contas marca MFA por sistema exposto | Registro | F5 |
+| 6.4 | MFA no acesso remoto à rede | Idem, para VPN e acesso remoto | Registro | F5 |
+| 6.5 | MFA no acesso administrativo | Idem, para contas de administrador | Registro | F5 |
+| 7.1 | Processo de gestão de vulnerabilidades | Política anexada, revisão anual | Processo | F5 |
+| 7.2 | Processo de correção | Prazo por gravidade; fila de máquinas atrasadas | Processo | F5 |
+| 7.3 | Atualização automática do sistema operacional | Agente lê atualizações pendentes e dias de atraso | Automática | F4 |
+| 7.4 | Atualização automática de aplicativos | Versão instalada × versão corrente do catálogo | Automática | F4 |
+| 8.1 | Processo de gestão de logs | Política anexada | Processo | F5 |
+| 8.2 | Coletar logs de auditoria | Agente lê se o log está ligado; a trilha do próprio SIGPAT já é imutável | Automática | F4 |
+| 8.3 | Armazenamento suficiente de logs | Agente lê o tamanho máximo do log | Automática | F4 |
+| 9.1 | Só navegadores e clientes de e-mail com suporte | Catálogo de software marca versões sem suporte | Automática | F4 |
+| 9.2 | Filtro de DNS | Registro do serviço usado e evidência | Processo | F5 |
+| 10.1 | Antimalware instalado | Agente lê o antivírus por máquina | Automática | F4 |
+| 10.2 | Assinaturas atualizadas automaticamente | Agente lê a data da assinatura | Automática | F4 |
+| 10.3 | Desligar a execução automática de mídia removível | Agente lê a configuração de autorun | Automática | F4 |
+| 11.1 | Processo de recuperação de dados | Plano anexado, por sistema | Processo | F5 |
+| 11.2 | Backups automatizados | Registro dos backups por sistema; a rotina pode informar o último dump | Registro | F5 |
+| 11.3 | Proteger os dados de recuperação | Onde fica, se é cifrado, quem acessa | Registro | F5 |
+| 11.4 | Cópia de recuperação isolada | Registro da cópia fora do servidor, com teste de restauração datado | Registro | F5 |
+| 12.1 | Infraestrutura de rede atualizada | Descoberta lê firmware de switch, roteador e AP | Automática | F4 |
+| 14.1 | Programa de conscientização | Plano anual anexado | Processo | F5 |
+| 14.2 | Treinar para engenharia social | Presença por pessoa, data | Processo | F5 |
+| 14.3 | Treinar boas práticas de autenticação | Presença por pessoa, data | Processo | F5 |
+| 14.4 | Treinar manuseio de dados | Presença por pessoa, data | Processo | F5 |
+| 14.5 | Treinar causas de exposição acidental | Presença por pessoa, data | Processo | F5 |
+| 14.6 | Treinar reconhecer e relatar incidentes | Presença por pessoa, data | Processo | F5 |
+| 14.7 | Treinar relatar falta de atualização | Botão "minha máquina está desatualizada" abre chamado | Processo | F5 |
+| 14.8 | Treinar riscos de redes inseguras | Presença por pessoa, data | Processo | F5 |
+| 15.1 | Inventário de provedores de serviço | Provedores, contrato, dado tratado, contato | Registro | F5 |
+| 17.1 | Responsável por incidentes | Papel designado por organização | Registro | F5 |
+| 17.2 | Contatos para relatar incidentes | Lista de contatos (internos, ANPD, polícia, provedores) | Registro | F5 |
+| 17.3 | Processo de relato de incidentes | Formulário de incidente ligado ao ativo e à conta | Processo | F5 |
+
+---
+
+## 9. Governança de ativos
+
+Governança aqui é ter dono, regra e prova para cada ativo do nascimento à baixa. O CIS v8.1
+acrescentou a função **Governar** (a mesma do NIST CSF 2.0).
+
+**Ciclo de vida** — cada passagem fica na trilha imutável:
+
+1. **Planejamento e compra** — pedido, aprovação, fornecedor, contrato; no público, empenho e liquidação.
+2. **Recebimento e tombamento** — etiqueta RFID colada no recebimento, conta contábil, garantia, sala inicial.
+3. **Preparação** — padrão de configuração, agente instalado, criptografia ligada (ativos de TI).
+4. **Uso** — responsável e termo assinado; o RFID confirma a sala o tempo todo.
+5. **Manutenção** — preventiva e corretiva; saída para oficina externa com autorização de saída.
+6. **Movimentação** — transferência entre salas, setores ou órgãos, cessão e comodato, sempre com autorização prévia que o portal confere.
+7. **Baixa** — sanitização do disco com termo, contas fechadas, licenças liberadas, etiqueta inativada, baixa contábil; no público, leilão ou doação.
+
+**Papéis** (novos perfis no controle de acesso):
+
+| Papel | Responde por |
+| --- | --- |
+| Gestor de patrimônio | Cadastro, movimentação, autorização de saída, divergências de sala |
+| Comissão de inventário (público) | Inventário anual assinado, com base no inventário contínuo do RFID |
+| Agente patrimonial setorial (público) | Bens da secretaria, do gabinete ou do setor; aceita as transferências |
+| Segurança e portaria | Central de alarmes, resposta a saída não autorizada |
+| Gestor de frota | Viagens, condutores, chaves, abastecimento |
+| Gestor de ativos de TI | Ativos e software não autorizados, agentes |
+| Responsável de segurança da informação | Painel CIS, políticas, incidentes (17.1) |
+| Contador | Depreciação, reavaliação (no público), baixa contábil |
+| Encarregado de dados (DPO) | Inventário de dados, retenção, uso do crachá RFID dentro da LGPD |
+
+**Indicadores:**
+
+| Indicador | Meta sugerida |
+| --- | --- |
+| Bens com etiqueta RFID ativa | 100% dos bens móveis acima do valor de corte definido pela organização |
+| Bens vistos na sala certa nos últimos 30 dias | ≥ 98% |
+| Alarmes críticos reconhecidos em até 5 min | 100% |
+| Divergências de sala abertas há mais de 7 dias | 0 |
+| Leitores e gateways fora do ar há mais de 1 h | 0 |
+| Viagens com saída e retorno registrados pelo portão | 100% |
+| Ativos de TI com agente reportando nos últimos 7 dias | ≥ 95% |
+| Software não autorizado instalado | 0 |
+| Contas sem MFA em sistema exposto à internet | 0 |
+| Salvaguardas IG1 cumpridas com evidência em dia | 56 de 56 |
+
+---
+
+## 10. Roteiro — RFID primeiro: cinco fases em 32 semanas
+
+```mermaid
+flowchart TB
+    P0{{"Portão 0 · e-mail e rotinas do SIGPAT ligados; perguntas em aberto respondidas"}}
+    F1["<b>F1 · Fundação pública</b> — semanas 1–6 · 1 de 56 salvaguardas<br/>PCASP e reavaliação, comissão de inventário, transferência entre órgãos, cessão e leilão;<br/>prédios, andares e salas com planta; perfil público ou privado por organização"]
+    P1{{"Portão 1 · um órgão público cadastrado de ponta a ponta na homologação"}}
+    F2["<b>F2 · RFID em tempo real</b> — semanas 7–14 · 3 de 56<br/>gateway do prédio, leitores LLRP, portas com sentido, portais, regras e alarmes;<br/>central de alarmes e planta ao vivo; piloto em um prédio"]
+    P2{{"Portão 2 · piloto: taxa de leitura medida e alarme local testado sem internet"}}
+    F3["<b>F3 · Frota com RFID</b> — semanas 15–20 · 3 de 56<br/>portões, crachá do condutor, armário de chaves, abastecimento e pneus;<br/>painel de frota; integração com o rastreador"]
+    P3{{"Portão 3 · uma garagem real com saída e retorno pelo portão por 30 dias"}}
+    F4["<b>F4 · Ativos de TI</b> — semanas 21–26 · 19 de 56<br/>agente de inventário, varredura de rede, catálogo de software, antivírus e atualizações;<br/>impressoras, telefonia, contratos, certificados e os demais módulos 'Implantar'"]
+    P4{{"Portão 4 · rede da Lidera toda casada ou decidida, agentes reportando 7 dias"}}
+    F5["<b>F5 · Governança e CIS</b> — semanas 27–32 · 56 de 56<br/>chamados pelo QR, SLA, base de conhecimento, contas e MFA, políticas, treinamento;<br/>painel CIS IG1 com evidências, incidentes e painel executivo"]
+    P0 --> F1 --> P1 --> F2 --> P2 --> F3 --> P3 --> F4 --> P4 --> F5
+    style F2 fill:#e7f1fb,stroke:#1565c0,stroke-width:2px
+```
+
+O RFID vem logo depois da base do setor público, porque é ele que vende o produto; ativos de TI e
+CIS vêm em seguida e reaproveitam o mesmo motor de regras e os mesmos painéis. Só se passa pelo
+portão com o critério cumprido. Estimativa para uma pessoa dedicada; prazos são semanas a partir do
+início, sem data marcada. Hardware do piloto precisa ser comprado durante a F1 para chegar a tempo
+da F2.
+
+---
+
+## 11. Riscos
+
+| Risco | Efeito | Como tratar |
+| --- | --- | --- |
+| Copiar código do GLPI ao estudar | Obrigaria a abrir o código do SIGPAT (GPLv3) | Estudo pela documentação e pelo uso; quem lê o código dele não escreve o módulo equivalente |
+| Agente modificado ou embutido no instalador | Obrigaria a liberar o código dessa versão (GPLv2+) | Distribuir o agente oficial sem alteração, apontado para o SIGPAT por configuração |
+| Taxa de leitura RFID abaixo do esperado (metal, líquido, posição) | Falso alarme ou bem que some sem alarme | Etiqueta certa para cada superfície, porta como fonte principal, piloto medindo antes de vender |
+| Falso alarme demais | A portaria passa a ignorar a sirene | Janela de espera na porta da sala, crachá do responsável como autorização, ajuste fino no piloto |
+| Internet do prédio cai | Alarme deixaria de funcionar | Decisão do alarme no gateway, com fila local e nobreak |
+| Volume de leituras | Milhões de leituras por dia num prédio grande | O gateway só envia mudança de estado; leitura bruta particionada e guardada 90 dias |
+| Crachá RFID vira rastreio de pessoas | Tratamento de dado pessoal sem base, desgaste com servidores | Só associação pessoa e bem; sem tela de localização de pessoas; avaliação com o DPO |
+| O servidor de produção já é compartilhado por dezenas de sistemas | Eventos em tempo real concorrendo com a produção | Medir no piloto; para secretaria de estado, servidor próprio |
+| Compra pública de hardware | O cliente público compra por licitação, com prazo próprio | Termo de referência de hardware pronto junto com a proposta do sistema |
+| Promessa de "conformidade CIS" | O sistema apoia; quem cumpre é a organização | Material comercial fala em apoio às 56 salvaguardas, nunca em certificação |
+
+## 12. Perguntas para decidir antes da F1
+
+- [ ] Onde será o piloto de RFID: sede da Lidera, uma câmara ou uma prefeitura cliente?
+- [ ] Qual o primeiro cliente público-alvo: prefeitura, câmara, secretaria de estado ou assembleia?
+- [ ] RFID entra no SIGPAT para todos ou é módulo vendido à parte, com o hardware?
+- [ ] A Lidera revende e instala o hardware ou só especifica para o cliente comprar?
+- [ ] Qual fornecedor de leitores cotar primeiro (o critério é LLRP e homologação Anatel)?
+- [ ] Service desk: fica no atendimento do Lidera One ou o SIGPAT ganha chamados próprios?
+- [ ] E-mail e rotinas agendadas do SIGPAT em produção — resolver antes da F1.
+
+## Fontes
+
+- [GLPI — página de recursos (lista de módulos)](https://www.glpi-project.org/en/features/)
+- [GLPI — repositório e licença GPLv3](https://github.com/glpi-project/glpi)
+- [GLPI — versões e notas da 12.0.0 (12.0.3 de 02/12/2026)](https://github.com/glpi-project/glpi/releases)
+- [Agente do GLPI — repositório e licença GPLv2+](https://github.com/glpi-project/glpi-agent)
+- [Agente do GLPI — documentação das tarefas](https://glpi-agent.readthedocs.io/en/latest/)
+- [Formato de inventário — licença MIT](https://github.com/glpi-project/inventory_format)
+- [CIS Controls — Implementation Group 1 (56 salvaguardas)](https://www.cisecurity.org/controls/implementation-groups/ig1)
+- [CIS Controls v8.1 — função Governar](https://www.cisecurity.org/controls/v8-1)
+- [RAIN Alliance — faixas de frequência no mundo](https://therainalliance.org/radio-regulations-advisory-council/)
+
+**Não conferidos nesta versão:** os canais RFID permitidos pela Anatel, o LLRP como padrão GS1 (as
+páginas oficiais recusaram o acesso) e os títulos de cada salvaguarda na planilha oficial do CIS
+v8.1. As referências à Lei 4.320/64, às NBC TSP, ao MCASP e à Lei 14.133/21 vêm do conhecimento do
+setor e devem ser revistas pela contabilidade antes da proposta.

@@ -126,7 +126,7 @@ a cada líder só a linha dele, e apague o arquivo depois.
 
 | Assunto | Variáveis | Sem isso |
 |---------|-----------|----------|
-| Envio de e-mail | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | Alertas por e-mail e envio de termos ficam desligados |
+| Envio de e-mail | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | Alertas por e-mail e envio de termos ficam desligados |
 | Rotinas automáticas | `CRON_SECRET` | Os endpoints de rotina recusam a chamada |
 | Backup | `PG_BIN_DIR` | Só funciona se `pg_dump` estiver no PATH |
 | Webhook para a própria máquina | `WEBHOOK_PERMITIR_REDE_INTERNA=1` | Endereços da rede interna são recusados (proteção contra SSRF) |

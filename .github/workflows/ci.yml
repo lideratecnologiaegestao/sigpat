@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: sigpat
+          POSTGRES_PASSWORD: sigpat
+          POSTGRES_DB: sigpat
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sigpat"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Banco descartável do próprio job. Os testes criam o esquema sigpat_test nele.
+      DATABASE_URL: postgres://sigpat:sigpat@localhost:5432/sigpat
+      AUTH_SECRET: ci-somente-teste-nao-usar-em-producao
+      CRON_SECRET: ci-somente-teste
+      APP_URL: http://localhost:3000
+      NODE_ENV: test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      # Os scripts db:* chamam process.loadEnvFile(".env"), que falha sem o arquivo.
+      - name: Criar .env vazio
+        run: touch .env
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Testes
+        run: npm test
