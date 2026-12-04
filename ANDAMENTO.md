@@ -61,7 +61,7 @@ Cole isto, trocando o código da tarefa:
 - [x] **F0-04 · Repositório pronto para equipe** (README, AGENTS, CLAUDE, CONTRIBUTING, modelo de PR, CI) — feito em 04/12/2026
 - [x] **F0-05 · Banco de desenvolvimento em um comando** (`docker-compose.dev.yml`) e este arquivo de andamento — feito em 04/12/2026
 - [x] **F0-06 · Primeira execução da CI verde no GitHub** — feito em 04/12/2026
-- [ ] **F0-07 · Proteger a `main`** (exigir PR, CI verde e 1 revisão) — administrador do GitHub
+- [x] **F0-07 · Proteger a `main`** (exigir PR, CI verde e 1 revisão) — feito em 04/12/2026
 - [x] **F0-08 · Dar acesso aos colaboradores no GitHub** — feito em 04/12/2026 (Ale convidado)
 - [ ] **F0-09 · Ligar o e-mail em produção** (SMTP com `MAIL_USERNAME`/`MAIL_PASSWORD`) — quem tem acesso ao servidor
 - [ ] **F0-10 · Agendar as rotinas** (`POST /api/cron/run` com `x-cron-secret`) — quem tem acesso ao servidor
