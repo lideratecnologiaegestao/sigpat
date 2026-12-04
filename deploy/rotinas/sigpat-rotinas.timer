@@ -1,0 +1,12 @@
+# /etc/systemd/system/sigpat-rotinas.timer
+[Unit]
+Description=Dispara as rotinas do SIGPAT todo dia as 06:30 (antes do expediente)
+
+[Timer]
+OnCalendar=*-*-* 06:30:00
+# Se a maquina estava desligada na hora, roda assim que voltar.
+Persistent=true
+Unit=sigpat-rotinas.service
+
+[Install]
+WantedBy=timers.target

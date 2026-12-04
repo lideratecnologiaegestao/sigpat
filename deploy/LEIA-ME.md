@@ -24,12 +24,13 @@ navegador ─► Cloudflare ─► túnel "sigpat" ─► sigpat-cloudflared ─
 
 | O quê | Onde |
 |---|---|
-| Código-fonte (fonte da verdade) | `D:\Site\SIGPAT` (sem git) |
+| Código-fonte (fonte da verdade) | `github.com/lideratecnologiaegestao/sigpat`, clonado em `D:\Site\SIGPAT` |
 | Cópia usada no build | `/opt/lidera/build/SIGPAT` (sobrescrita a cada publicação) |
 | Compose e nginx | `/opt/lidera/sigpat/` (vêm de `deploy/` a cada publicação) |
 | Segredos | `/opt/lidera/sigpat/env/sigpat.env` e `cloudflared.env` (600, **não** são enviados pelo script) |
 | Fotos, termos e backups gerados pela tela | volume `sigpat_storage` → `/app/storage` |
 | Imagem | `sigpat:local` + uma etiqueta `sigpat:AAAAMMDD-HHMMSS` por publicação |
+| Rotinas diárias | `/opt/lidera/sigpat/rotinas/` + `sigpat-rotinas.timer` (vêm de `deploy/rotinas/`, instalação manual) |
 
 ## Publicar uma versão nova
 
@@ -83,14 +84,29 @@ docker exec postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U postgres 
 4. `db:tipos` → 101 tipos em 18 listas (organização criada pela tela já ganha
    essas listas; a do seed não).
 
+## Rotinas diárias (alertas, notificações, webhooks, resumo por e-mail)
+
+Desde 04/12/2026, o `sigpat-rotinas.timer` chama `POST /api/cron/run` **todo dia às 06:30**
+(horário de Cuiabá; `Persistent=true` recupera a rodada se a máquina estava desligada).
+A chamada é feita **de dentro do contêiner** (`docker exec sigpat-app node -e 'fetch(...)'`):
+o app não publica porta e o `CRON_SECRET` não sai do ambiente do contêiner.
+
+```bash
+systemctl list-timers | grep sigpat                    # próxima execução
+sudo systemctl start sigpat-rotinas.service            # rodar agora
+journalctl -u sigpat-rotinas.service -n 20 --no-pager  # resultado (status HTTP + JSON)
+```
+
+Os arquivos estão em `deploy/rotinas/`. O `publicar.sh` **não** os instala; se mudarem,
+copie para `/opt/lidera/sigpat/rotinas/` e para `/etc/systemd/system/` e rode
+`sudo systemctl daemon-reload`.
+
 ## Pendências conhecidas
 
-- **Sem backup agendado do banco `sigpat`.** O `SeduplusBackup` do Windows só
-  despeja o `seduplus`. Antes de entrar dado real, agendar um dump como o dele.
 - **E-mail desligado.** Sem SMTP não há recuperação de senha nem alertas. Ao
-  configurar, use `MAIL_USERNAME`/`MAIL_PASSWORD`. O `.env.example` e o
-  `COMO-RODAR.md` dizem `MAIL_USER`/`MAIL_PASS`, que o código **não lê**.
-- **Rotinas** (`POST /api/cron/run` com `x-cron-secret`) não estão agendadas.
+  configurar, use `MAIL_USERNAME`/`MAIL_PASSWORD`.
+- **Backup no mesmo disco.** O `backup-postgres-global.timer` (03:00) despeja o
+  `sigpat` todo dia, mas a cópia fica no próprio `.4`.
 - **Sem `AUTH_SECRET` o código assina a sessão com `"dev-secret"` sem avisar**
   (`src/lib/session.ts`). O env tem o segredo; nunca deixe a variável vazia.
 

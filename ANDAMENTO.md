@@ -64,7 +64,7 @@ Cole isto, trocando o código da tarefa:
 - [x] **F0-07 · Proteger a `main`** (exigir PR, CI verde e 1 revisão) — feito em 04/12/2026
 - [x] **F0-08 · Dar acesso aos colaboradores no GitHub** — feito em 04/12/2026 (Ale convidado)
 - [ ] **F0-09 · Ligar o e-mail em produção** (SMTP com `MAIL_USERNAME`/`MAIL_PASSWORD`) — quem tem acesso ao servidor
-- [ ] **F0-10 · Agendar as rotinas** (`POST /api/cron/run` com `x-cron-secret`) — quem tem acesso ao servidor
+- [x] **F0-10 · Agendar as rotinas** (`POST /api/cron/run` com `x-cron-secret`) — feito em 04/12/2026 (todo dia às 06:30, `deploy/rotinas/`)
 - [ ] **F0-11 · Criar homologação do SIGPAT** (hoje só existe produção; o Portão 1 exige homologação) — quem tem acesso ao servidor
 - [ ] **F0-12 · Responder as 7 perguntas do plano** (§12 do `docs/16`) — direção
 
