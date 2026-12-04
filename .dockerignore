@@ -1,0 +1,21 @@
+# Nada de segredo nem dado da operação dentro da imagem.
+.env
+.env*.local
+storage
+
+# Gerado no build / reinstalado pelo npm ci
+node_modules
+mcp/**/node_modules
+.next
+tsconfig.tsbuildinfo
+
+# Fora do que o servidor precisa
+deploy
+.claude
+mobile
+planejamento
+*.log
+_*.mjs
+Thumbs.db
+logo-sigpat.png
+logo_lidera_vetor01.svg

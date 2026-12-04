@@ -3,22 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getOrgSettings } from "@/modules/org-settings";
-
-/**
- * As telas do módulo contábil.
- *
- * Exportada porque o manual guia por estes nomes: renomear um item aqui e
- * esquecer o manual transforma a instrução em caça ao tesouro, e um teste
- * cobra os dois lados.
- */
-export const ABAS_CONTABEIS = [
-  { href: "/contabil", label: "Painel" },
-  { href: "/contabil/plano", label: "Plano de contas" },
-  { href: "/contabil/indices", label: "Índices" },
-  { href: "/contabil/fechamento", label: "Fechamento" },
-  { href: "/contabil/relatorio", label: "Relatório de valores" },
-  { href: "/contabil/prestacao", label: "Prestação de contas" },
-] as const;
+import { ABAS_CONTABEIS } from "./abas";
 
 /**
  * Guarda do módulo. Com a contabilidade desligada nada aqui deve ser

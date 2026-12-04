@@ -1,0 +1,62 @@
+# SIGPAT no 192.168.130.4 — /opt/lidera/sigpat/docker-compose.yml
+#
+#   Cloudflare ──túnel `sigpat`──> cloudflared ──> nginx:80 ──> app:3000 ──> postgres:5432
+#                                                                          (rede `lidera`)
+#
+# Nenhuma porta publicada na máquina: o único caminho de entrada é o túnel.
+# O banco é o PostgreSQL ÚNICO do .4 (banco `sigpat`, papel `sigpat`), não um
+# servidor próprio — ver /opt/lidera/docker-compose.yml.
+#
+# Comandos de banco usam a mesma imagem:
+#   docker compose run --rm app npm run db:migrate
+#   docker compose run --rm app npm run db:triggers
+
+name: sigpat
+
+x-log: &log
+  driver: json-file
+  options: { max-size: "20m", max-file: "3" }
+
+services:
+  app:
+    image: sigpat:local
+    container_name: sigpat-app
+    restart: unless-stopped
+    # Os segredos entram SÓ como variáveis de ambiente. A imagem traz um .env
+    # vazio para o process.loadEnvFile(".env") dos scripts não lançar.
+    env_file: ./env/sigpat.env
+    volumes:
+      - storage:/app/storage
+    networks: [interna, lidera]
+    logging: *log
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: sigpat-nginx
+    restart: unless-stopped
+    depends_on: [app]
+    volumes:
+      - ./nginx/sigpat.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [interna]
+    logging: *log
+
+  cloudflared:
+    image: cloudflare/cloudflared:2025.8.0
+    container_name: sigpat-cloudflared
+    restart: unless-stopped
+    depends_on: [nginx]
+    env_file: ./env/cloudflared.env
+    command: ["tunnel", "--no-autoupdate", "run"]
+    networks: [interna]
+    logging: *log
+
+volumes:
+  # Fotos, termos assinados e backups gerados pela tela. Nome fixo para não
+  # depender do prefixo do projeto.
+  storage:
+    name: sigpat_storage
+
+networks:
+  interna:
+  lidera:
+    external: true

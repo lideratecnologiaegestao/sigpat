@@ -1,0 +1,104 @@
+# SIGPAT em produção — 192.168.130.4
+
+**Endereço:** https://sigpat.lidera.app.br · **No ar desde:** 02/10/2026
+**Credenciais:** `D:\Site\.secrets\CREDENCIAIS-SIGPAT.txt` · env: `D:\Site\.secrets\ambiente-sigpat.env`
+
+## Caminho de uma requisição
+
+```
+navegador ─► Cloudflare ─► túnel "sigpat" ─► sigpat-cloudflared ─► sigpat-nginx:80 ─► sigpat-app:3000 ─► postgres:5432
+                           (08ae2b6a-…)        └──────────── rede interna do compose ───────────┘     (rede docker `lidera`)
+```
+
+- **Nenhuma porta publicada** no `.4`. O único caminho de entrada é o túnel.
+- O **nginx interno** reescreve `X-Forwarded-For` com o `CF-Connecting-IP`. O app
+  identifica o cliente pelo primeiro item do `X-Forwarded-For`, e a Cloudflare
+  *acrescenta* ao que o cliente mandar; sem a reescrita, qualquer um escolheria
+  o próprio IP no bloqueio de força-bruta e na trilha de auditoria.
+- O banco é o **PostgreSQL único do `.4`** (17.11): banco `sigpat`, papel `sigpat`,
+  colação ICU `pt-BR`. Não existe Postgres próprio do SIGPAT. O README pede a
+  versão 18, mas nada no código depende dela: a bateria inteira (267 testes) passou
+  no 17 em 02/10/2026.
+
+## Onde fica cada coisa
+
+| O quê | Onde |
+|---|---|
+| Código-fonte (fonte da verdade) | `D:\Site\SIGPAT` (sem git) |
+| Cópia usada no build | `/opt/lidera/build/SIGPAT` (sobrescrita a cada publicação) |
+| Compose e nginx | `/opt/lidera/sigpat/` (vêm de `deploy/` a cada publicação) |
+| Segredos | `/opt/lidera/sigpat/env/sigpat.env` e `cloudflared.env` (600, **não** são enviados pelo script) |
+| Fotos, termos e backups gerados pela tela | volume `sigpat_storage` → `/app/storage` |
+| Imagem | `sigpat:local` + uma etiqueta `sigpat:AAAAMMDD-HHMMSS` por publicação |
+
+## Publicar uma versão nova
+
+No Git Bash desta máquina:
+
+```bash
+bash /d/Site/SIGPAT/deploy/publicar.sh
+```
+
+Envia o código, gera a imagem, aplica `db:migrate`, `db:triggers` e `db:permissoes`,
+recria os contêineres e só termina verde quando `https://sigpat.lidera.app.br/login`
+responde 200.
+
+> ⚠️ **Migração aplicada não volta.** Antes de publicar uma versão com migração
+> nova, faça um dump (abaixo). Voltar a imagem não desfaz a coluna criada.
+
+### Voltar para a versão anterior
+
+```bash
+ssh lidera@192.168.130.4 'docker images sigpat'      # escolha a etiqueta
+ssh lidera@192.168.130.4 'docker tag sigpat:<etiqueta> sigpat:local && cd /opt/lidera/sigpat && docker compose up -d app'
+```
+
+## Comandos do dia a dia (no `.4`, em `/opt/lidera/sigpat`)
+
+```bash
+docker compose ps                                  # estado
+docker logs --tail 100 -f sigpat-app               # log do app
+docker logs --tail 50 sigpat-nginx                 # acessos (o access.log é /dev/stdout: não use tail no arquivo)
+docker compose run --rm app npm run db:permissoes  # depois de módulo novo
+docker compose run --rm app npm run db:tipos       # listas cadastráveis em todas as organizações
+docker compose run --rm app npm run db:seed-contabil   # plano de contas + índices, se a contabilidade for usada
+```
+
+Dump manual do banco (formato custom, restaurável por `pg_restore`):
+
+```bash
+docker exec postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U postgres -Fc sigpat' > sigpat-$(date +%Y%m%d-%H%M).dump
+```
+
+## Como o banco foi criado (02/10/2026)
+
+1. Papel `sigpat` (`LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`) e banco `sigpat`
+   (dono `sigpat`, `TEMPLATE template0`, ICU `pt-BR`, `CONNECT` revogado de `PUBLIC`).
+2. `db:migrate` → 34 migrações. `db:triggers` → auditoria imutável em 64 tabelas
+   de domínio e guarda contra `DELETE` em 66 (as 64 + `tag_scans` e
+   `webhook_deliveries`, que são somente-inclusão).
+3. `db:seed` → organização #1 "Lidera (Demo)", 220 permissões, 6 papéis,
+   admin #1 (`admin@sigpat.lidera.app.br`), 4 status, 3 categorias,
+   Matriz › Sala 101, departamento TI e **3 bens de exemplo** (SIGPAT-0001 a 0003).
+4. `db:tipos` → 101 tipos em 18 listas (organização criada pela tela já ganha
+   essas listas; a do seed não).
+
+## Pendências conhecidas
+
+- **Sem backup agendado do banco `sigpat`.** O `SeduplusBackup` do Windows só
+  despeja o `seduplus`. Antes de entrar dado real, agendar um dump como o dele.
+- **E-mail desligado.** Sem SMTP não há recuperação de senha nem alertas. Ao
+  configurar, use `MAIL_USERNAME`/`MAIL_PASSWORD`. O `.env.example` e o
+  `COMO-RODAR.md` dizem `MAIL_USER`/`MAIL_PASS`, que o código **não lê**.
+- **Rotinas** (`POST /api/cron/run` com `x-cron-secret`) não estão agendadas.
+- **Sem `AUTH_SECRET` o código assina a sessão com `"dev-secret"` sem avisar**
+  (`src/lib/session.ts`). O env tem o segredo; nunca deixe a variável vazia.
+
+## Correções feitas no código para a primeira publicação
+
+- `package-lock.json` estava fora de sincronia (`npm ci` falhava em qualquer
+  máquina): faltavam `@emnapi/core` e `@emnapi/runtime` 1.10.0, opcionais,
+  aninhados em `@unrs/resolver-binding-wasm32-wasi`. Regenerado com
+  `npm install --package-lock-only`: duas entradas novas, nenhuma versão alterada.
+- `ABAS_CONTABEIS` saiu de `contabil/layout.tsx` para `contabil/abas.ts`: o
+  Next.js recusa o `next build` quando um layout exporta algo além do permitido.

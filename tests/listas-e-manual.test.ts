@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { codigoDe } from "@/modules/tipos";
 import { MANUAL, partirInline } from "@/conteudo/manual";
 import { NAV_GROUPS } from "@/components/nav-items";
-import { ABAS_CONTABEIS } from "@/app/(app)/contabil/layout";
+import { ABAS_CONTABEIS } from "@/app/(app)/contabil/abas";
 
 describe("código a partir do rótulo", () => {
   it("tira os acentos em vez de trocá-los por separador", () => {
