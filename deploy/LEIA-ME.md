@@ -84,6 +84,43 @@ docker exec postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U postgres 
 4. `db:tipos` → 101 tipos em 18 listas (organização criada pela tela já ganha
    essas listas; a do seed não).
 
+## Homologação — https://sigpat-hml.lidera.app.br (desde 04/12/2026)
+
+**Toda versão passa por aqui antes da produção.**
+
+```bash
+bash /d/Site/SIGPAT/deploy/publicar-hml.sh                    # o commit atual
+bash /d/Site/SIGPAT/deploy/publicar-hml.sh origin/feature/x   # a branch de um PR
+```
+
+O script envia o **commit** (`git archive`), não a pasta: o que não está commitado não vai.
+
+| O quê | Produção | Homologação |
+|---|---|---|
+| Endereço | `sigpat.lidera.app.br` | `sigpat-hml.lidera.app.br` |
+| Entrada | túnel próprio `sigpat` no `.4` | curinga `*.lidera.app.br` → nginx do Windows (`C:\nginx\conf\sites\sigpat-hml.conf`) → `192.168.130.4:3140` |
+| Pasta no `.4` | `/opt/lidera/sigpat` | `/opt/lidera/sigpat-hml` (compose e nginx vêm de `deploy/hml/`) |
+| Imagem | `sigpat:local` | `sigpat:hml` + `sigpat:hml-<commit>` |
+| Banco | `sigpat` | `sigpat_hml` (mesmo PostgreSQL único) |
+| Arquivos | volume `sigpat_storage` | volume `sigpat_hml_storage` |
+| E-mail | — | nenhum (`MAIL_*` não definidos) |
+| Credenciais | `.secrets/CREDENCIAIS-SIGPAT.txt` | `.secrets/CREDENCIAIS-SIGPAT-HML.txt` (cópia de `/opt/lidera/sigpat-hml/env/`) |
+
+Os segredos da homologação são **outros** (`AUTH_SECRET`, `CRON_SECRET`, senha do banco);
+nada cifrado na produção abre aqui. Buscadores são barrados (`X-Robots-Tag: noindex` e
+`robots.txt`).
+
+**Recriar do zero** (dados de homologação são descartáveis). A ordem importa: o `db:seed`
+insere o catálogo de permissões e **falha** se o `db:permissoes` já rodou antes dele.
+
+```bash
+cd /opt/lidera/sigpat-hml && docker compose stop app
+# DROP DATABASE sigpat_hml WITH (FORCE); CREATE DATABASE ... (ver o histórico do PR #4)
+R="docker compose run --rm -T app npm run -s"
+$R db:migrate && $R db:triggers && $R db:seed && $R db:tipos && $R db:permissoes
+docker compose up -d
+```
+
 ## Rotinas diárias (alertas, notificações, webhooks, resumo por e-mail)
 
 Desde 04/12/2026, o `sigpat-rotinas.timer` chama `POST /api/cron/run` **todo dia às 06:30**
