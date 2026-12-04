@@ -1,0 +1,220 @@
+# Andamento — o plano em tarefas
+
+Este arquivo é **onde se marca o que já foi feito**. O plano (o quê e por quê) está em
+[`docs/16-plano-rfid-ti-frota.md`](docs/16-plano-rfid-ti-frota.md); as regras (como) em
+[`AGENTS.md`](AGENTS.md). Aqui fica cada tarefa, quem está nela e quando ficou pronta.
+
+**Como marcar:**
+
+| Situação | Como fica a linha |
+| --- | --- |
+| Livre | `- [ ] **F1-02 · …** — livre` |
+| Alguém pegou | `- [ ] **F1-02 · …** — EM ANDAMENTO: Fulano, branch `feature/f1-02-…`` |
+| Em revisão | `- [ ] **F1-02 · …** — EM REVISÃO: PR #12` |
+| Pronta | `- [x] **F1-02 · …** — feito em 15/12/2026, PR #12` |
+
+Quem pega a tarefa muda a linha para EM ANDAMENTO **no primeiro commit da branch**; quem termina
+marca `[x]` **no próprio PR**. Assim o andamento entra junto com o código e nunca fica atrasado.
+
+🟢 **boa para começar** = escopo pequeno, sem hardware e sem decisão pendente.
+
+---
+
+## Comece aqui (quem está chegando)
+
+1. **Acesso:** peça a um administrador da organização `lideratecnologiaegestao` no GitHub o
+   convite para o repositório `sigpat` e aceite pelo e-mail.
+2. **Clone e instale** (precisa de Git, Node 22 ou 24 e Docker):
+   ```bash
+   git clone https://github.com/lideratecnologiaegestao/sigpat.git
+   cd sigpat
+   npm ci
+   docker compose -f docker-compose.dev.yml up -d     # Postgres de desenvolvimento
+   cp .env.example .env                               # já aponta para esse Postgres
+   # edite o .env e troque AUTH_SECRET e CRON_SECRET por valores aleatórios
+   npm run db:migrate && npm run db:triggers && npm run db:permissoes && npm run db:seed && npm run db:tipos
+   npm run dev                                        # http://localhost:3000
+   ```
+   O `db:seed` mostra no final o e-mail e a senha do administrador. Para ter dados de
+   exemplo com muitos bens e unidades: `npm run db:rede-exemplo`.
+3. **Confira que está tudo verde:** `npm run lint`, `npm run typecheck`, `npm test`.
+4. **Escolha uma tarefa livre** abaixo — de preferência 🟢 — e siga o
+   [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+### Pedindo a tarefa para uma IA (Claude Code, Codex, Cursor…)
+
+Cole isto, trocando o código da tarefa:
+
+> Leia `AGENTS.md`, a seção do plano em `docs/16-plano-rfid-ti-frota.md` que trata do assunto e a
+> tarefa **F1-02** em `ANDAMENTO.md`. Crie a branch indicada, marque a tarefa como EM ANDAMENTO
+> no `ANDAMENTO.md`, implemente até cumprir todos os itens de "Pronto quando", rode
+> `npm run lint`, `npm run typecheck` e `npm test`, marque a tarefa como feita e abra o PR.
+> Não faça merge. Se algo do "Pronto quando" não puder ser cumprido, pare e me pergunte.
+
+---
+
+## F0 · Preparação (Portão 0)
+
+- [x] **F0-01 · SIGPAT religado em produção** — feito em 04/12/2026 (estava parado desde 01/11)
+- [x] **F0-02 · Limpar arquivos gerados por engano pelo Firebase** — feito em 04/12/2026
+- [x] **F0-03 · Plano aprovado** (`docs/16`) — feito em 04/12/2026
+- [x] **F0-04 · Repositório pronto para equipe** (README, AGENTS, CLAUDE, CONTRIBUTING, modelo de PR, CI) — feito em 04/12/2026
+- [x] **F0-05 · Banco de desenvolvimento em um comando** (`docker-compose.dev.yml`) e este arquivo de andamento — feito em 04/12/2026
+- [ ] **F0-06 · Primeira execução da CI verde no GitHub** — livre (abrir a aba Actions e corrigir o que falhar)
+- [ ] **F0-07 · Proteger a `main`** (exigir PR, CI verde e 1 revisão) — administrador do GitHub
+- [ ] **F0-08 · Dar acesso aos colaboradores no GitHub** — administrador do GitHub
+- [ ] **F0-09 · Ligar o e-mail em produção** (SMTP com `MAIL_USERNAME`/`MAIL_PASSWORD`) — quem tem acesso ao servidor
+- [ ] **F0-10 · Agendar as rotinas** (`POST /api/cron/run` com `x-cron-secret`) — quem tem acesso ao servidor
+- [ ] **F0-11 · Criar homologação do SIGPAT** (hoje só existe produção; o Portão 1 exige homologação) — quem tem acesso ao servidor
+- [ ] **F0-12 · Responder as 7 perguntas do plano** (§12 do `docs/16`) — direção
+
+---
+
+## F1 · Fundação pública (semanas 1–6)
+
+- [ ] **F1-01 · Naturezas jurídicas do setor público** 🟢 — livre
+  - Branch: `feature/f1-01-natureza-publica`
+  - Onde: `src/db/schema/enums.ts` (`naturezaJuridicaEnum`), migração nova, telas de organização.
+  - Pronto quando:
+    - [ ] o enum ganha `municipio`, `camara_municipal`, `estado`, `assembleia_legislativa`, `autarquia`, `fundacao_publica`, `consorcio_publico`;
+    - [ ] a tela de organização mostra esses valores com rótulo em português;
+    - [ ] existe uma função `ehSetorPublico(natureza)` com teste de unidade, para as próximas tarefas usarem;
+    - [ ] lint, typecheck e testes verdes.
+
+- [ ] **F1-02 · Prédio, andar e sala, com planta** 🟢 — livre
+  - Branch: `feature/f1-02-predios-salas`
+  - Decisão já tomada: **estender `locations`** (que já é árvore e tem `type`), sem tabelas novas.
+  - Onde: `src/db/schema/org.ts` (`locations`), telas de locais, `src/lib/uploads.ts`.
+  - Pronto quando:
+    - [ ] `type` aceita `predio`, `andar` e `sala` (os valores existentes continuam valendo);
+    - [ ] um prédio aceita uma imagem de planta por andar (upload), guardada como os outros arquivos;
+    - [ ] a sala guarda o desenho dela na planta (polígono em coordenadas relativas à imagem, `jsonb`);
+    - [ ] tela para desenhar a sala clicando na planta;
+    - [ ] teste de integração: sala de uma organização não aparece para outra, e a abrangência por filial desce até a sala;
+    - [ ] lint, typecheck e testes verdes.
+
+- [ ] **F1-03 · Plano de contas PCASP** — livre (precisa de revisão do contador)
+  - Onde: `src/db/planos-de-contas.ts`, `seed-contabil.ts`.
+  - Pronto quando: organização do setor público (F1-01) recebe o plano do PCASP para o imobilizado; a privada não vê; o contador aprovou a lista de contas.
+
+- [ ] **F1-04 · Reavaliação e redução ao valor recuperável (NBC TSP)** — livre (depende de F1-01 e F1-03; precisa do contador)
+  - Pronto quando: só organização pública consegue lançar reavaliação; o lançamento aparece no fechamento com trilha; a regra privada (sem reavaliação espontânea) continua valendo.
+
+- [ ] **F1-05 · Comissão de inventário** — livre
+  - Pronto quando: cadastro da comissão (membros, portaria, vigência), papel com permissões próprias, relatório anual por unidade que a comissão assina.
+
+- [ ] **F1-06 · Transferência entre órgãos e secretarias, com aceite** — livre
+  - Pronto quando: a transferência fica pendente até o agente patrimonial do destino aceitar; recusada, o bem não sai; trilha completa.
+
+- [ ] **F1-07 · Cessão e comodato** — livre
+  - Pronto quando: saída temporária com prazo, termo e alerta de vencimento; o bem continua no patrimônio de origem.
+
+- [ ] **F1-08 · Baixa pública: leilão, doação e termo de sanitização** — livre
+  - Pronto quando: baixa de bem público exige o rito escolhido; bem de TI exige termo de sanitização do disco anexado (CIS 3.5).
+
+- [ ] **F1-09 · Conferência dos bens do gabinete na troca de mandato** — livre
+  - Pronto quando: lista dos bens do gabinete, conferência item a item e termo de devolução.
+
+- [ ] **F1-10 · Papéis do setor público** 🟢 — livre (depende de F1-05 e F1-06)
+  - Onde: `src/db/seed-permissoes.ts`.
+  - Pronto quando: existem os papéis "Comissão de inventário" e "Agente patrimonial setorial" com as permissões das telas acima.
+
+- [ ] **F1-11 · Levantar o leiaute de remessa ao Tribunal de Contas** — livre (pesquisa, sem código)
+  - Pronto quando: documento em `docs/` com o que o tribunal do primeiro cliente pede sobre patrimônio, formato e prazo.
+
+- [ ] **F1-12 · Organização de demonstração "Prefeitura Exemplo"** 🟢 — livre (depende de F1-01 e F1-02)
+  - Onde: novo script `npm run db:prefeitura-exemplo`, no padrão de `seed-cristo-salva.ts`.
+  - Pronto quando: cria uma prefeitura com 3 secretarias, 2 prédios com plantas e salas, bens e servidores; roda duas vezes sem duplicar.
+
+**Portão 1:** um órgão público cadastrado de ponta a ponta na homologação.
+
+---
+
+## F2 · RFID em tempo real (semanas 7–14)
+
+- [ ] **F2-01 · Simulador de leitor RFID** 🟢 — livre (não precisa de hardware)
+  - Branch: `feature/f2-01-simulador-rfid`
+  - Onde: `scripts/simulador-rfid.ts` + `npm run rfid:simular`.
+  - Pronto quando:
+    - [ ] o simulador lê um arquivo de cenário (ex.: "bem 123 sai da sala 204 às 10h, passa no portal às 10h02") e gera as leituras como um leitor real geraria (etiqueta, antena, hora, intensidade, leituras repetidas);
+    - [ ] envia para a API de eventos (F2-03) ou grava em arquivo, à escolha;
+    - [ ] vem com 3 cenários prontos: movimento autorizado, saída sem autorização pelo portal, bem em outra sala;
+    - [ ] é o que os testes de F2-03 e F2-05 usam.
+
+- [ ] **F2-02 · Cadastro de gateways, leitores e antenas** — livre (depende de F1-02)
+  - Pronto quando: cada antena sabe se é de porta (com sala de dentro e de fora), de teto ou de portal; gateway tem token próprio e sinal de vida.
+
+- [ ] **F2-03 · API de entrada de eventos do gateway** — livre (depende de F2-02)
+  - Pronto quando: `POST` autenticado pelo token do gateway, em lote, idempotente (o mesmo lote duas vezes não duplica), com limite de taxa; leituras brutas em tabela particionada por dia.
+
+- [ ] **F2-04 · Gateway de borda** — livre (depende de F2-03; testar com o simulador antes do hardware)
+  - Pronto quando: serviço que fala LLRP com o leitor, filtra leituras repetidas, envia só mudança de estado, guarda fila sem internet e aciona a sirene localmente.
+
+- [ ] **F2-05 · Motor de regras e alarmes** — livre (depende de F2-03)
+  - Pronto quando: cada evento é comparado com transferência, empréstimo, autorização de saída e crachá; gera os 7 tipos de alarme da tabela do plano (§3); testes com os cenários do simulador.
+
+- [ ] **F2-06 · Autorização de saída** — livre
+- [ ] **F2-07 · Crachás e associação pessoa–bem** (sem rastreio de pessoas) — livre
+- [ ] **F2-08 · Central de alarmes em tempo real** — livre (depende de F2-05)
+- [ ] **F2-09 · Planta ao vivo** — livre (depende de F1-02 e F2-05)
+- [ ] **F2-10 · Inventário contínuo e relatório anual** — livre
+- [ ] **F2-11 · Cotar e comprar o hardware do piloto** (leitor com LLRP e homologação Anatel) — direção, **durante a F1**
+- [ ] **F2-12 · Piloto num prédio** — medir a taxa de leitura e testar o alarme sem internet
+
+**Portão 2:** piloto com taxa de leitura medida e alarme local testado sem internet.
+
+---
+
+## F3 · Frota com RFID (semanas 15–20)
+
+*Tarefas a detalhar ao fim da F2.*
+
+- [ ] **F3-01 · Portão da garagem fecha a viagem sozinho**
+- [ ] **F3-02 · Crachá do condutor no portão** (CNH, categoria, autorização)
+- [ ] **F3-03 · Armário de chaves**
+- [ ] **F3-04 · Abastecimento por etiqueta**
+- [ ] **F3-05 · Pneus com etiqueta**
+- [ ] **F3-06 · Pátios e unidades**
+- [ ] **F3-07 · Integração com o rastreador (GPS)**
+- [ ] **F3-08 · Painel de frota**
+
+**Portão 3:** uma garagem real com saída e retorno pelo portão por 30 dias.
+
+---
+
+## F4 · Ativos de TI (semanas 21–26)
+
+*Tarefas a detalhar ao fim da F3.*
+
+- [ ] **F4-01 · `POST /api/v1/inventory` com validação do formato de inventário**
+- [ ] **F4-02 · Ficha técnica do ativo** (`it_asset_profiles`, interfaces de rede)
+- [ ] **F4-03 · Casamento série → MAC → hostname → fila de revisão**
+- [ ] **F4-04 · Software instalado e catálogo de autorizados**
+- [ ] **F4-05 · Descoberta de rede e dispositivos sem bem**
+- [ ] **F4-06 · Antivírus e atualizações pendentes**
+- [ ] **F4-07 · Impressoras e contador de páginas**
+- [ ] **F4-08 · Telefonia, chips e linhas**
+- [ ] **F4-09 · Contratos de bens e serviços**
+- [ ] **F4-10 · Certificados digitais e domínios**
+- [ ] **F4-11 · Regras automáticas e dicionários**
+- [ ] **F4-12 · LDAP/Active Directory e SAML/OIDC**
+
+**Portão 4:** rede da Lidera toda casada ou decidida, agentes reportando por 7 dias.
+
+---
+
+## F5 · Governança e CIS (semanas 27–32)
+
+*Tarefas a detalhar ao fim da F4.*
+
+- [ ] **F5-01 · Chamado aberto pelo QR da etiqueta**
+- [ ] **F5-02 · Catálogo de serviços e SLA**
+- [ ] **F5-03 · Base de conhecimento por modelo de ativo**
+- [ ] **F5-04 · Inventário de contas e MFA**
+- [ ] **F5-05 · Painel CIS IG1 com evidências**
+- [ ] **F5-06 · Políticas e registro de treinamentos**
+- [ ] **F5-07 · Incidentes de segurança**
+- [ ] **F5-08 · Painel executivo**
+- [ ] **F5-09 · Gestão de sessões e reautenticação em ação sensível**
+- [ ] **F5-10 · Auditoria automática de acessibilidade**
+- [ ] **F5-11 · Painel de transparência (opcional)**

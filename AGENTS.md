@@ -90,7 +90,11 @@ para qualquer IA, não só o Claude.
 
 ## 6. Git, PR e revisão
 
-- Branch a partir da `main`: `feature/<assunto>`, `fix/<assunto>`, `docs/<assunto>`.
+- **Toda tarefa do plano está em `ANDAMENTO.md`.** Ao começar, mude a linha para
+  `EM ANDAMENTO: <quem>, branch <nome>` no primeiro commit; ao terminar, marque `[x]` com a data
+  no próprio PR. Siga o "Pronto quando" da tarefa à risca; se não der, pare e pergunte.
+- Branch a partir da `main`: `feature/<assunto>`, `fix/<assunto>`, `docs/<assunto>` (use a
+  branch sugerida na tarefa, quando houver).
 - **Nunca commite direto na `main`.** Nunca force-push em branch de outra pessoa.
 - Commits pequenos, mensagem em português, no imperativo: `Adiciona portal RFID ao cadastro de salas`.
 - PR com o modelo de `.github/pull_request_template.md` preenchido, incluindo **quem escreveu**

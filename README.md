@@ -126,6 +126,7 @@ versionada) · documento colaborativo com diagramas:
 
 Roteiro: **F1** base pública → **F2** RFID em tempo real → **F3** frota RFID → **F4** ativos de TI
 → **F5** governança e CIS — 32 semanas, com critério de passagem entre fases.
+O que já foi feito e o que está livre: **[ANDAMENTO.md](ANDAMENTO.md)**.
 
 > **Regra de licença (inegociável):** o GLPI é GPLv3. Nenhuma linha do código dele entra aqui —
 > estudo só pela documentação e pelo uso. O agente de inventário do GLPI (GPLv2+) pode ser usado
@@ -136,11 +137,13 @@ Roteiro: **F1** base pública → **F2** RFID em tempo real → **F3** frota RFI
 
 ## Começando
 
-Requisitos: **Node.js 22 ou 24**, **PostgreSQL 17 ou 18**, Git.
+Requisitos: **Node.js 22 ou 24**, **Docker** (ou um PostgreSQL 17/18 instalado), Git.
+Passo a passo completo para quem está chegando: **[ANDAMENTO.md › Comece aqui](ANDAMENTO.md#comece-aqui-quem-está-chegando)**.
 
 ```bash
 npm ci
-cp .env.example .env      # preencha DATABASE_URL e AUTH_SECRET
+docker compose -f docker-compose.dev.yml up -d   # Postgres de desenvolvimento
+cp .env.example .env      # já aponta para esse Postgres; troque AUTH_SECRET e CRON_SECRET
 npm run db:migrate        # cria o esquema
 npm run db:triggers       # auditoria imutável + guarda contra exclusão física
 npm run db:permissoes     # catálogo de permissões
@@ -168,6 +171,7 @@ mesmas para os dois.
 
 | Arquivo | Para quem |
 | --- | --- |
+| [`ANDAMENTO.md`](ANDAMENTO.md) | **O plano em tarefas: o que está feito, quem está em quê, o que está livre** |
 | [`CLAUDE.md`](CLAUDE.md) | Instruções que o Claude Code lê sozinho ao abrir o projeto |
 | [`AGENTS.md`](AGENTS.md) | As mesmas regras no formato lido por outras IAs (Codex, Cursor, Gemini, Copilot e afins) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Fluxo de branch, commit, PR e revisão |

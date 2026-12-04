@@ -4,7 +4,8 @@
 > **[SIGPAT — Inventário em tempo real por RFID, ativos de TI e frota](https://claude.ai/artifact/8s4ymc1TKuLbKeRuy21j33)**.
 > Este arquivo é a cópia versionada. Ao mudar o plano, atualize os dois.
 >
-> Situação: **planejamento aprovado, nada implementado.** Data: 04/12/2026.
+> Situação: **planejamento aprovado.** O andamento tarefa por tarefa está em
+> [`ANDAMENTO.md`](../ANDAMENTO.md). Data do plano: 04/12/2026.
 
 **Direção: estudar tudo o que o GLPI oferece, construir do nosso jeito dentro do SIGPAT e ir
 além, com o RFID como eixo do projeto.** Não há fusão nem código do GLPI: o estudo é feito pela
@@ -259,13 +260,14 @@ cartões pronto, que o usuário ajusta.
 
 ## 7. Modelo de dados
 
-Só novas tabelas, todas com `organization_id`, gatilho de auditoria e guarda contra `DELETE` — os
+Tabelas novas, todas com `organization_id`, gatilho de auditoria e guarda contra `DELETE` — os
 quatro princípios do SIGPAT continuam valendo. A tabela `assets` não muda: a ficha técnica é uma
-tabela ao lado, um para um.
+tabela ao lado, um para um. Prédio, andar e sala **não** viram tabelas novas: estendem a árvore
+`locations`, que já tem `type` e já é usada por toda a abrangência.
 
 | Tabela | O que guarda | Alimentada por |
 | --- | --- | --- |
-| `buildings` / `floors` / `rooms` | Prédio, andar e sala, com a planta e o desenho de cada sala | Cadastro (planta enviada em imagem) |
+| `locations` (já existe — **estender**) | Prédio, andar e sala como `type` da árvore de locais que já existe, com a planta por andar e o polígono de cada sala | Cadastro (planta enviada em imagem) |
 | `rfid_gateways` / `rfid_readers` / `rfid_antennas` | Gateway por prédio, leitores e cada antena: porta, sala de dentro e de fora, teto ou portal | Cadastro + sinal de vida do gateway |
 | `rfid_reads` | Leitura bruta (etiqueta, antena, hora, intensidade), particionada por dia, guardada 90 dias | Gateway |
 | `asset_location_events` | Entrou, saiu, visto na sala, saiu do prédio — somente inclusão | Motor de regras |

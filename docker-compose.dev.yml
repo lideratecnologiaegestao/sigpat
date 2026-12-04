@@ -1,0 +1,29 @@
+# Banco de DESENVOLVIMENTO. Nada de produção aqui.
+#
+#   docker compose -f docker-compose.dev.yml up -d
+#
+# Bate com o DATABASE_URL do .env.example:
+#   postgres://sigpat:sigpat@localhost:5432/sigpat
+#
+# Os dados ficam no volume sigpat-dev-pg. Para começar do zero:
+#   docker compose -f docker-compose.dev.yml down -v
+services:
+  postgres:
+    image: postgres:17
+    container_name: sigpat-dev-postgres
+    environment:
+      POSTGRES_USER: sigpat
+      POSTGRES_PASSWORD: sigpat
+      POSTGRES_DB: sigpat
+    ports:
+      - "5432:5432"
+    volumes:
+      - sigpat-dev-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sigpat"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  sigpat-dev-pg:

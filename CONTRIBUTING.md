@@ -5,17 +5,19 @@ aqui está o fluxo.
 
 ## Fluxo
 
-1. **Pegue uma tarefa** — uma issue, ou um item do plano em `docs/16-plano-rfid-ti-frota.md`.
-   Escreva na issue que você (ou qual IA) está nela, para ninguém fazer em dobro.
+1. **Pegue uma tarefa livre em [`ANDAMENTO.md`](ANDAMENTO.md)** — quem está chegando começa
+   pelas marcadas 🟢. No primeiro commit da branch, mude a linha para
+   `EM ANDAMENTO: <seu nome>, branch <nome>`, para ninguém fazer em dobro.
 2. **Crie a branch** a partir da `main` atualizada:
    ```bash
    git switch main && git pull
    git switch -c feature/portal-rfid-salas
    ```
 3. **Desenvolva** com commits pequenos. Rode `npm run lint`, `npm run typecheck` e `npm test`.
-4. **Abra o PR** para a `main`, preenchendo o modelo (o que muda, como testou, quem escreveu).
-5. **CI verde + revisão humana** → merge (squash). A branch é apagada depois do merge.
-6. **Publicação** em produção é feita por quem tem acesso ao servidor, depois do merge, com
+4. **Marque a tarefa como feita** (`[x]` e a data) no `ANDAMENTO.md`, no próprio PR.
+5. **Abra o PR** para a `main`, preenchendo o modelo (o que muda, como testou, quem escreveu).
+6. **CI verde + revisão humana** → merge (squash). A branch é apagada depois do merge.
+7. **Publicação** em produção é feita por quem tem acesso ao servidor, depois do merge, com
    `bash deploy/publicar.sh`. Merge não publica sozinho.
 
 ## Nomes
