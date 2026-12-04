@@ -33,12 +33,14 @@
 | Item | Estado |
 | --- | --- |
 | Produção | <https://sigpat.lidera.app.br> — no ar desde 02/10/2026 (organização de demonstração, sem dado real) |
+| Homologação | <https://sigpat-hml.lidera.app.br> — desde 04/12/2026; toda versão passa por ela antes da produção |
 | Versão | `0.1.0` (`package.json`) |
 | Banco | PostgreSQL (o README pedia 18; produção roda no 17 sem nenhuma diferença nos testes) |
 | Testes | Mais de 200 casos, unidade e integração, em `tests/` — ver [15](docs/15-testes.md) |
 | CI | GitHub Actions: lint, typecheck e testes com Postgres a cada push e PR |
 | Backup | Dump diário do banco `sigpat` às 03:00, com retenção de 14 dias |
-| Pendências de produção | E-mail desligado (sem recuperação de senha nem alertas) e rotinas (`/api/cron/run`) sem agendamento |
+| Rotinas | Alertas e notificações rodam todo dia às 06:30 (`/api/cron/run`) |
+| Pendências de produção | E-mail desligado (sem recuperação de senha nem resumo de alertas por e-mail) |
 
 ---
 
@@ -266,7 +268,7 @@ src/
   reports/         registro dos relatórios
 tests/             unidade + integração (tests/integracao)
 docs/              documentação técnica, plano e manual gerado
-deploy/            compose, nginx e script de publicação da produção
+deploy/            compose, nginx e scripts de publicação (produção e homologação)
 scripts/           utilitários (gerador do manual, exportações)
 mcp/               servidores MCP para uso com IA
 .claude/           subagentes e skills do Claude Code
@@ -281,8 +283,10 @@ Produção roda num servidor Linux próprio, atrás de um túnel Cloudflare (nen
 com um nginx interno que reescreve o IP real do cliente. Tudo em
 **[deploy/LEIA-ME.md](deploy/LEIA-ME.md)**.
 
-- Publicar: `bash deploy/publicar.sh` — envia o código, gera a imagem, aplica migrações, gatilhos e
-  permissões e só termina verde quando `/login` responde 200.
+- **Homologação primeiro:** `bash deploy/publicar-hml.sh [branch]` publica um commit em
+  <https://sigpat-hml.lidera.app.br>, com banco e segredos próprios.
+- Publicar em produção: `bash deploy/publicar.sh` — envia o código, gera a imagem, aplica
+  migrações, gatilhos e permissões e só termina verde quando `/login` responde 200.
 - **Migração aplicada não volta.** Antes de publicar uma versão com migração nova, faça um dump.
 - Só quem tem acesso ao servidor publica. PR aprovado na `main` não publica sozinho.
 

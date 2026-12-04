@@ -1,0 +1,50 @@
+# SIGPAT — HOMOLOGAÇÃO no 192.168.130.4 — /opt/lidera/sigpat-hml/docker-compose.yml
+#
+#   Cloudflare ─curinga *.lidera.app.br─> túnel da máquina Windows (.1) ─> nginx do Windows
+#     (C:\nginx\conf\sites\sigpat-hml.conf) ─> 192.168.130.4:3140 ─> nginx ─> app:3000 ─> postgres
+#
+# Diferenças para a produção (deploy/docker-compose.yml):
+#   - imagem `sigpat:hml` (a produção é `sigpat:local` — nunca se misturam);
+#   - banco `sigpat_hml`, papel `sigpat_hml`, no mesmo PostgreSQL único do .4;
+#   - sem cloudflared próprio: a porta 3140 fica publicada SÓ no endereço da rede interna;
+#   - volume de arquivos próprio (`sigpat_hml_storage`).
+#
+# Comandos de banco:  docker compose run --rm app npm run db:migrate
+
+name: sigpat-hml
+
+x-log: &log
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  app:
+    image: sigpat:hml
+    container_name: sigpat-hml-app
+    restart: unless-stopped
+    env_file: ./env/sigpat.env
+    volumes:
+      - storage:/app/storage
+    networks: [interna, lidera]
+    logging: *log
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: sigpat-hml-nginx
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "192.168.130.4:3140:80"
+    volumes:
+      - ./nginx/sigpat.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [interna]
+    logging: *log
+
+volumes:
+  storage:
+    name: sigpat_hml_storage
+
+networks:
+  interna:
+  lidera:
+    external: true

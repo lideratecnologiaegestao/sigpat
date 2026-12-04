@@ -17,8 +17,12 @@ aqui está o fluxo.
 4. **Marque a tarefa como feita** (`[x]` e a data) no `ANDAMENTO.md`, no próprio PR.
 5. **Abra o PR** para a `main`, preenchendo o modelo (o que muda, como testou, quem escreveu).
 6. **CI verde + revisão humana** → merge (squash). A branch é apagada depois do merge.
+   Mudança de tela ou de regra deve ser vista na **homologação**
+   (<https://sigpat-hml.lidera.app.br>) antes do merge: quem tem acesso ao servidor publica a
+   branch do PR com `bash deploy/publicar-hml.sh origin/<branch>`.
 7. **Publicação** em produção é feita por quem tem acesso ao servidor, depois do merge, com
-   `bash deploy/publicar.sh`. Merge não publica sozinho.
+   `bash deploy/publicar.sh`. Merge não publica sozinho, e nada vai para a produção sem ter
+   passado pela homologação.
 
 ## Nomes
 
