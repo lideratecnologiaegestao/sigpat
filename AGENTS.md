@@ -48,8 +48,13 @@ e por quê — não declare sucesso sem a saída.
    dele — nem trechos. Estude pela documentação e pelo uso. O agente de inventário dele (GPLv2+)
    pode ser usado **sem modificação**, como programa separado; o formato de inventário é MIT.
    Se você leu o código do GLPI para uma tarefa, diga no PR e não escreva o módulo equivalente.
-6. **O nome "GLPI" não aparece** em tela, mensagem, manual, relatório ou material para cliente.
-   Para o usuário, o coletor é o "Agente de Inventário SIGPAT". Comentário de código pode citar.
+   **Zabbix: a mesma regra, mais rígida.** É AGPLv3 desde a 7.0: nada de código, nem dos modelos
+   (templates) dele. Modelos de monitoramento são escritos do zero a partir das MIBs dos
+   fabricantes. Coletores de métricas abertos e permissivos (node_exporter, Apache 2.0;
+   windows_exporter, MIT) podem ser usados sem modificação.
+6. **Os nomes "GLPI" e "Zabbix" não aparecem** em tela, mensagem, manual, relatório ou material
+   para cliente. Para o usuário, o coletor é o "Agente de Inventário SIGPAT". Comentário de código
+   pode citar.
 7. **Segredo nunca entra no git:** `.env`, tokens, senhas, certificados, dumps (`*.dump`, `*.sql`
    de dados), `storage/backups`, `storage/uploads`, `storage/exportacoes`. Confira o
    `git status` antes de cada commit; prefira adicionar caminhos explícitos a `git add -A`.

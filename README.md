@@ -126,14 +126,20 @@ versionada) · documento colaborativo com diagramas:
 - **Setor público.** PCASP, reavaliação, comissão de inventário, transferência entre órgãos,
   cessão, leilão e remessa ao Tribunal de Contas.
 
+- **Monitoramento.** O que o Zabbix faz — disponibilidade, SNMP de impressora, nobreak e switch,
+  alertas sem enxurrada — construído do nosso jeito, com o alerta ligado ao bem e à planta do
+  prédio. Sem Zabbix e sem código dele (AGPLv3).
+
 Roteiro: **F1** base pública → **F2** RFID em tempo real → **F3** frota RFID → **F4** ativos de TI
-→ **F5** governança e CIS — 32 semanas, com critério de passagem entre fases.
+→ **F5** governança e CIS → **F6** monitoramento — 40 semanas, com critério de passagem entre fases.
 O que já foi feito e o que está livre: **[ANDAMENTO.md](ANDAMENTO.md)**.
 
 > **Regra de licença (inegociável):** o GLPI é GPLv3. Nenhuma linha do código dele entra aqui —
 > estudo só pela documentação e pelo uso. O agente de inventário do GLPI (GPLv2+) pode ser usado
 > **sem modificação**, como programa separado; o formato de inventário que ele envia é MIT.
 > O nome "GLPI" não aparece em tela, manual ou material para cliente.
+> **Zabbix, a mesma regra:** é AGPLv3 desde a 7.0 — nada de código nem de modelos dele, e o nome
+> fora das telas.
 
 ---
 
