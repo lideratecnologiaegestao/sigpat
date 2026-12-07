@@ -47,7 +47,7 @@ aqui está o fluxo.
 - [ ] Tabela nova entrou em `DOMAIN_TABLES` (auditoria + guarda contra `DELETE`)?
 - [ ] Tem teste que prova o comportamento novo (e o bug, se for correção)?
 - [ ] Nenhum segredo, dump ou dado pessoal no diff?
-- [ ] Nenhum código vindo do GLPI, e o nome dele fora das telas?
+- [ ] Nenhum código (nem modelo) vindo do GLPI ou do Zabbix, e os nomes deles fora das telas?
 - [ ] Migração nova em vez de migração editada?
 - [ ] O manual precisa mudar?
 

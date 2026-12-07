@@ -21,6 +21,10 @@ legislativas**.
 > **Regra de produto:** o nome do GLPI não aparece em tela, manual ou material para cliente.
 > Para o usuário, o coletor é o "Agente de Inventário SIGPAT".
 
+**Monitoramento (F6, acrescentado em 07/12/2026):** do mesmo jeito, estudamos o que o Zabbix faz —
+disponibilidade, SNMP, alertas, painéis de saúde — e construímos dentro do SIGPAT, ligado ao bem e
+à planta do prédio. Nem o Zabbix nem o código dele entram (AGPLv3). Ver a [seção 13](#13-monitoramento-de-ativos--o-que-o-zabbix-faz-do-nosso-jeito-f6).
+
 ---
 
 ## 1. Catálogo do GLPI → SIGPAT
@@ -250,6 +254,7 @@ o gestor de uma secretaria só vê a dele — e tem modo tela cheia para TV na p
 | Inventário contínuo | Comissão de inventário | Porcentagem de bens lidos no período, divergências por sala, bens sumidos, relatório anual pronto para assinar |
 | Frota | Gestor de frota | Veículos dentro e fora, viagens abertas, chaves fora do armário, consumo, custo por km, condutores com pendência |
 | TI e CIS IG1 | Gestor de TI, segurança | Salvaguardas cumpridas, agentes sem reportar, software não autorizado, contas sem MFA |
+| Saúde da TI (F6) | Gestor de TI, suporte | Equipamentos fora do ar, problemas abertos por gravidade, toner e nobreak, disponibilidade do mês; salas coloridas na planta |
 | Executivo | Prefeito, secretário, presidente da Casa, diretoria | Valor do patrimônio, depreciação, perdas e alarmes do mês, ranking por secretaria ou gabinete |
 | Transparência (opcional) | Cidadão | Patrimônio e frota por órgão, para o portal da transparência |
 
@@ -283,6 +288,8 @@ tabela ao lado, um para um. Prédio, andar e sala **não** viram tabelas novas: 
 | `it_discovered_devices` | Dispositivo de rede sem bem correspondente | Agente de varredura |
 | `it_accounts` / `it_service_providers` / `it_data_inventory` | Contas por sistema, provedores, conjuntos de dados | Cadastro e importação |
 | `cis_safeguards` / `cis_evidence` / `security_incidents` | Salvaguardas, evidências, incidentes | Painel CIS |
+
+As tabelas do monitoramento (F6) estão na [seção 13](#13-monitoramento-de-ativos--o-que-o-zabbix-faz-do-nosso-jeito-f6).
 
 As etiquetas continuam em `asset_tags` e as leituras de celular em `tag_scans`, que já existem.
 O volume que pesa é `rfid_reads`: o gateway só envia mudança de estado (entrou, saiu), nunca a
@@ -412,7 +419,7 @@ acrescentou a função **Governar** (a mesma do NIST CSF 2.0).
 
 ---
 
-## 10. Roteiro — RFID primeiro: cinco fases em 32 semanas
+## 10. Roteiro — RFID primeiro: seis fases em 40 semanas
 
 ```mermaid
 flowchart TB
@@ -426,12 +433,16 @@ flowchart TB
     F4["<b>F4 · Ativos de TI</b> — semanas 21–26 · 19 de 56<br/>agente de inventário, varredura de rede, catálogo de software, antivírus e atualizações;<br/>impressoras, telefonia, contratos, certificados e os demais módulos 'Implantar'"]
     P4{{"Portão 4 · rede da Lidera toda casada ou decidida, agentes reportando 7 dias"}}
     F5["<b>F5 · Governança e CIS</b> — semanas 27–32 · 56 de 56<br/>chamados pelo QR, SLA, base de conhecimento, contas e MFA, políticas, treinamento;<br/>painel CIS IG1 com evidências, incidentes e painel executivo"]
-    P0 --> F1 --> P1 --> F2 --> P2 --> F3 --> P3 --> F4 --> P4 --> F5
+    P5{{"Portão 5 · gateway do prédio piloto estável há 30 dias e painel CIS em uso"}}
+    F6["<b>F6 · Monitoramento de ativos</b> — semanas 33–40<br/>disponibilidade, SNMP (impressora, nobreak, switch), métricas das máquinas,<br/>problemas com dependência e manutenção programada; saúde da TI na planta"]
+    P0 --> F1 --> P1 --> F2 --> P2 --> F3 --> P3 --> F4 --> P4 --> F5 --> P5 --> F6
     style F2 fill:#e7f1fb,stroke:#1565c0,stroke-width:2px
 ```
 
 O RFID vem logo depois da base do setor público, porque é ele que vende o produto; ativos de TI e
-CIS vêm em seguida e reaproveitam o mesmo motor de regras e os mesmos painéis. Só se passa pelo
+CIS vêm em seguida e reaproveitam o mesmo motor de regras e os mesmos painéis. O monitoramento
+fica por último porque coleta pelo gateway do prédio (F2), parte da descoberta de rede (F4) e
+abre manutenção e chamado pelos fluxos que já existirão (F5). Só se passa pelo
 portão com o critério cumprido. Estimativa para uma pessoa dedicada; prazos são semanas a partir do
 início, sem data marcada. Hardware do piloto precisa ser comprado durante a F1 para chegar a tempo
 da F2.
@@ -462,6 +473,90 @@ da F2.
 - [ ] Qual fornecedor de leitores cotar primeiro (o critério é LLRP e homologação Anatel)?
 - [ ] Service desk: fica no atendimento do Lidera One ou o SIGPAT ganha chamados próprios?
 - [ ] E-mail e rotinas agendadas do SIGPAT em produção — resolver antes da F1.
+- [ ] Monitoramento (F6): vem junto com ativos de TI ou é módulo vendido à parte? (decidir antes da F6, não da F1)
+
+---
+
+## 13. Monitoramento de ativos — o que o Zabbix faz, do nosso jeito (F6)
+
+**Direção:** o Zabbix é a referência de mercado em monitoramento de infraestrutura. Estudamos o
+que ele faz e construímos dentro do SIGPAT. **Ele não é instalado nem integrado, e nenhuma linha
+do código dele entra:** desde a 7.0 o Zabbix é **AGPLv3** (até a 6.4, GPLv2). Na AGPL, quem oferece
+um sistema pela rede com código dela precisa abrir o próprio código. Mesma regra do GLPI: estudo
+pela documentação e pelo uso; o nome não aparece em tela nem em material para cliente.
+
+**O que o Zabbix não sabe e o SIGPAT sabe: o que é o equipamento.** No Zabbix, um alerta é um
+endereço IP que parou de responder. No SIGPAT é o bem SIGPAT-0412, da sala 204 da Secretaria de
+Saúde, sob responsabilidade de Fulana, com garantia até março — e o alerta já abre a manutenção.
+
+### 13.1 Catálogo: o que o Zabbix faz → como fica no SIGPAT
+
+| O que o Zabbix faz | Como fica no SIGPAT | Tarefa |
+| --- | --- | --- |
+| Verificação de disponibilidade (ping, porta TCP, página web) | Teste por bem, rodando no gateway do prédio; "fora do ar" vira problema ligado ao bem | F6-02 |
+| Coleta SNMP (v2c e v3) | Leitura de valores padrão por modelo: toner e contador de páginas, bateria e carga de nobreak, portas e erros de switch, disco e temperatura | F6-03 |
+| Agente nas máquinas (CPU, memória, disco, serviços) | Sem agente próprio: lemos os coletores abertos já existentes, **node_exporter** (Linux, Apache 2.0) e **windows_exporter** (Windows, MIT), usados sem modificação | F6-04 |
+| Modelos (templates) de monitoramento | Modelo por categoria de bem, cadastrável (regra de listas sem código fixo): "toda impressora monitora toner" | F6-01 |
+| Gatilhos com limiar e histerese | Regra com limiar de entrada e de saída e tempo mínimo, para não piscar | F6-05 |
+| Dependências entre hosts | Se o switch da sala caiu, os 40 computadores atrás dele não alarmam um por um | F6-05 |
+| Manutenção programada | Janela que silencia os alertas do bem ou da sala durante o serviço | F6-06 |
+| Ações e escalonamento | Notificação no sistema, webhook, e-mail e, depois, WhatsApp; sem reconhecimento em X minutos, sobe para o próximo nível | F6-06 |
+| Descoberta de rede | Reaproveita a varredura da F4: o que responde na rede e não é bem cadastrado vai para a fila de revisão | F4 + F6 |
+| Mapas de rede | **Planta do prédio** (F1-02): a sala fica vermelha quando algo dela cai | F6-07 |
+| Painéis e gráficos | Painel "Saúde da TI" e gráfico na ficha do bem | F6-07 |
+| Relatório de disponibilidade (SLA) | Disponibilidade por bem, sala, secretaria e contrato de fornecedor, no mês | F6-08 |
+| Monitoramento web e de certificados | Página fora do ar, certificado e domínio vencendo | F6-09 |
+| Proxy de coleta | O próprio **gateway do prédio** do RFID coleta localmente e envia o resumo; funciona sem internet e não exige abrir porta no órgão | F6-02 |
+
+**Fica de fora:** a escala do Zabbix (milhares de medições por segundo), scripts e
+pré-processamento complexos, um agente próprio e monitoramento de aplicação por dentro (APM).
+
+### 13.2 Onde vai além do Zabbix
+
+- **Alerta com contexto do bem:** patrimônio, sala, responsável, garantia e contrato de suporte.
+- **Abre a manutenção sozinho**, já com o fornecedor da garantia; impressora com toner abaixo de
+  10% gera o pedido de suprimento.
+- **Cruzamento com o RFID:** o notebook sumiu da rede **e** passou no portal do prédio → alarme
+  forte. Sumiu da rede mas segue na sala → só problema técnico.
+- **Custo da indisponibilidade:** horas fora do ar por secretaria e por fornecedor, para
+  cobrar o contrato e decidir a troca do equipamento.
+- **Abrangência:** o gestor de uma secretaria só vê os equipamentos dela, como no resto do SIGPAT.
+
+### 13.3 Dados
+
+Medição contínua gera muita linha; o Postgres único não pode ser o depósito bruto.
+
+| Tabela | O que guarda | Retenção |
+| --- | --- | --- |
+| `monitor_templates` / `monitor_template_items` | Modelo por categoria: o que medir, de que jeito (ping, SNMP, coletor), intervalo e limiares | Permanente (cadastro, auditado) |
+| `monitor_targets` | Bem monitorado: endereço, credencial SNMP (cifrada), modelo, gateway que coleta | Permanente (auditado) |
+| `monitor_samples` | Medida bruta, particionada por dia | **7 dias** |
+| `monitor_rollups_hourly` | Mínimo, média e máximo por hora | 13 meses |
+| `monitor_problems` | Problema aberto e fechado, gravidade, quem reconheceu — somente inclusão | Permanente |
+| `monitor_dependencies` / `monitor_maintenance_windows` | Dependências e janelas de manutenção | Permanente (auditado) |
+
+O gateway envia **só o que muda e o resumo**: medida dentro do normal vai agregada; o detalhe só
+sobe quando um limiar é cruzado.
+
+### 13.4 Indicadores e riscos
+
+| Indicador | Meta sugerida |
+| --- | --- |
+| Bens de TI monitorados (dos que têm endereço de rede) | ≥ 90% |
+| Problemas críticos reconhecidos em até 15 min no expediente | 100% |
+| Alertas falsos (fechados como "não era problema") | < 5% no mês |
+| Disponibilidade dos equipamentos críticos | ≥ 99,5% no mês |
+
+| Risco | Como tratar |
+| --- | --- |
+| Copiar código ou modelos do Zabbix | Estudo só pela documentação e pelo uso; modelos escritos do zero a partir das MIBs dos fabricantes |
+| Volume de medições derruba o banco | Bruto por 7 dias, particionado; agregação no gateway; medir no piloto |
+| Enxurrada de alertas | Dependências, histerese e janela de manutenção desde a primeira versão |
+| SNMP v2c manda a senha (comunidade) em texto puro | Preferir v3; credencial cifrada no banco; coleta só de dentro do prédio pelo gateway |
+| Varredura dispara o sistema de segurança do cliente | Varredura só com autorização formal registrada, intervalos e faixas combinados |
+
+**Portão 6:** um prédio monitorado por 30 dias, com menos de 5% de alertas falsos e
+pelo menos um problema real resolvido pela manutenção aberta sozinha.
 
 ## Fontes
 
@@ -474,6 +569,10 @@ da F2.
 - [CIS Controls — Implementation Group 1 (56 salvaguardas)](https://www.cisecurity.org/controls/implementation-groups/ig1)
 - [CIS Controls v8.1 — função Governar](https://www.cisecurity.org/controls/v8-1)
 - [RAIN Alliance — faixas de frequência no mundo](https://therainalliance.org/radio-regulations-advisory-council/)
+- [Zabbix — licença (AGPLv3 desde a 7.0; até a 6.4, GPLv2)](https://www.zabbix.com/license)
+- [Zabbix — anúncio da mudança para AGPLv3](https://blog.zabbix.com/striking-the-right-balance-zabbix-7-0-to-be-released-under-agplv3-license/)
+- [windows_exporter — repositório e licença MIT](https://github.com/prometheus-community/windows_exporter)
+- [node_exporter — repositório (licença Apache 2.0)](https://github.com/prometheus/node_exporter)
 
 **Não conferidos nesta versão:** os canais RFID permitidos pela Anatel, o LLRP como padrão GS1 (as
 páginas oficiais recusaram o acesso) e os títulos de cada salvaguarda na planilha oficial do CIS

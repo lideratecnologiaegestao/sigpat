@@ -218,3 +218,38 @@ Cole isto, trocando o código da tarefa:
 - [ ] **F5-09 · Gestão de sessões e reautenticação em ação sensível**
 - [ ] **F5-10 · Auditoria automática de acessibilidade**
 - [ ] **F5-11 · Painel de transparência (opcional)**
+
+**Portão 5:** gateway do prédio piloto estável há 30 dias e painel CIS em uso.
+
+---
+
+## F6 · Monitoramento de ativos (semanas 33–40)
+
+*O que o Zabbix faz, construído do nosso jeito — ver `docs/16`, seção 13. Nenhum código nem
+modelo do Zabbix (AGPLv3); o nome dele não aparece em tela. Tarefas a detalhar ao fim da F5.*
+
+- [ ] **F6-01 · Modelos de monitoramento por categoria de bem** — livre
+  - Pronto quando: modelo cadastrável (o que medir, como, intervalo, limiares) ligado à categoria; bem novo da categoria herda o modelo; tabelas em `DOMAIN_TABLES`.
+- [ ] **F6-02 · Coleta de disponibilidade no gateway do prédio** — livre (depende de F2)
+  - Pronto quando: ping, porta TCP e página web por bem; o gateway guarda sem internet e envia o resumo; bem fora do ar abre problema.
+- [ ] **F6-03 · Coleta SNMP v2c e v3** — livre
+  - Pronto quando: toner e contador de impressora, bateria e carga de nobreak, portas de switch; credencial cifrada; v3 é o padrão sugerido na tela.
+- [ ] **F6-04 · Métricas das máquinas pelos coletores abertos** — livre
+  - Pronto quando: o gateway lê node_exporter (Linux) e windows_exporter (Windows) sem modificá-los; CPU, memória, disco e serviços na ficha do bem.
+- [ ] **F6-05 · Problemas: limiar com histerese e dependências** — livre
+  - Pronto quando: limiar de entrada e de saída com tempo mínimo; switch fora do ar não gera um alerta por máquina atrás dele; `monitor_problems` somente inclusão.
+- [ ] **F6-06 · Notificação, escalonamento e manutenção programada** — livre
+  - Pronto quando: notificação no sistema, webhook e e-mail; sem reconhecimento no prazo, sobe de nível; janela de manutenção silencia bem ou sala; problema pode abrir a manutenção sozinho.
+- [ ] **F6-07 · Painel "Saúde da TI" e a planta ao vivo** — livre (depende de F1-02)
+  - Pronto quando: salas coloridas pela situação dos equipamentos; gráfico na ficha do bem; respeita a abrangência.
+- [ ] **F6-08 · Relatório de disponibilidade (SLA)** — livre
+  - Pronto quando: disponibilidade no mês por bem, sala, secretaria e contrato de fornecedor; exporta PDF e planilha.
+- [ ] **F6-09 · Certificados, domínios e páginas** — livre
+  - Pronto quando: alerta de certificado e domínio vencendo e de página fora do ar, ligados ao bem ou ao contrato.
+- [ ] **F6-10 · Retenção das medições** — livre
+  - Pronto quando: bruto particionado por dia e apagado aos 7 dias pela rotina (partição inteira, não `DELETE`); agregados por hora por 13 meses; teste prova o volume de um prédio de 500 bens.
+- [ ] **F6-11 · Cruzamento com o RFID** — livre (depende de F2)
+  - Pronto quando: sumiu da rede e passou no portal do prédio gera alarme forte; sumiu da rede mas segue na sala gera só problema técnico.
+
+**Portão 6:** um prédio monitorado por 30 dias, com menos de 5% de alertas falsos e ao menos um
+problema real resolvido pela manutenção aberta sozinha.
