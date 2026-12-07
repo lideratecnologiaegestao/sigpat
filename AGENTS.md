@@ -45,8 +45,9 @@ e por quê — não declare sucesso sem a saída.
 4. **Nenhuma consulta escapa do filtro de organização e de abrangência.** Toda leitura filtra por
    `organizationId` e respeita o recorte do usuário (`src/lib/rbac.ts`, `docs/11-controle-de-acesso.md`).
 5. **GLPI: só estudo, nunca código.** O GLPI é GPLv3. Não copie, não traduza, não "adapte" código
-   dele — nem trechos. Estude pela documentação e pelo uso. O agente de inventário dele (GPLv2+)
-   pode ser usado **sem modificação**, como programa separado; o formato de inventário é MIT.
+   dele — nem trechos. Estude pela documentação e pelo uso. **O Agente SIGPAT não usa o agente
+   do GLPI:** a base é o osquery, sob a licença **Apache 2.0** (ele é Apache 2.0 ou GPLv2, à
+   escolha — escolhemos a Apache), sem modificação, com os avisos de licença no instalador.
    Se você leu o código do GLPI para uma tarefa, diga no PR e não escreva o módulo equivalente.
    **Zabbix: a mesma regra, mais rígida.** É AGPLv3 desde a 7.0: nada de código, nem dos modelos
    (templates) dele. Modelos de monitoramento são escritos do zero a partir das MIBs dos
