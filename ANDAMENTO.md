@@ -70,6 +70,52 @@ Cole isto, trocando o código da tarefa:
 
 ---
 
+## FP · Frente paralela: Agente SIGPAT na estação (desde 07/12/2026)
+
+*Corre ao lado da F1 e da F2, sem esperar portão. Plano em `docs/16`, seção 14. Agente = osquery
+(licença Apache 2.0) + windows_exporter (MIT) / node_exporter (Apache 2.0), sem modificação; para o
+usuário, "Agente SIGPAT". Testada nas máquinas da Lidera.*
+
+- [ ] **FP-01 · Protótipo do agente** 🟢 — livre (precisa de uma máquina Windows e uma Linux de teste)
+  - Branch: `feature/fp-01-prototipo-agente`
+  - Onde: `agente/` (configuração do osquery e do exporter, nada de código deles) + `docs/17-agente-sigpat.md`.
+  - Pronto quando:
+    - [ ] o osquery lista cada pente de memória (slot, tamanho, fabricante, série), cada disco (modelo, série) e processador;
+    - [ ] no Windows, com a auditoria de PnP ligada, conectar um pendrive gera o evento 6416 e o osquery o lê com o identificador do dispositivo;
+    - [ ] o exporter entrega CPU, memória, disco por volume e tráfego por interface;
+    - [ ] o osquery lista as conexões abertas com IP de destino, porta e processo;
+    - [ ] o documento registra o que funcionou, o que não funcionou e os comandos para repetir.
+- [ ] **FP-02 · Entrada do agente na API** — livre (depende de FP-01)
+  - Onde: `src/app/api/v1/agent/` (inventário, eventos, métricas). Antecipa a F4-01.
+  - Pronto quando: token por agente com escopo; limite de taxa; corpo validado antes de gravar; agente de uma organização não grava em outra (teste de integração).
+- [ ] **FP-03 · Cadastro de agentes e casamento com o bem** — livre (depende de FP-02)
+  - Antecipa a F4-03. Pronto quando: `it_agents` em `DOMAIN_TABLES`; casamento série → MAC → hostname → fila de revisão; nada vira bem sem decisão humana.
+- [ ] **FP-04 · Componentes internos e alarme de memória a menos** — livre (depende de FP-03)
+  - Pronto quando: `it_components` guarda cada peça; a leitura nova gera `it_component_events` (entrou, saiu, trocou); pente retirado ou série trocada abre problema; troca registrada em manutenção não alarma.
+- [ ] **FP-05 · Removível não autorizado** — livre (depende de FP-03)
+  - Pronto quando: pendrive e disco externo autorizados são bens com série; conexão fora da lista abre problema em menos de 1 minuto com máquina, usuário logado, sala e hora; `it_removable_events` somente inclusão.
+- [ ] **FP-06 · Métricas e alertas de disco, memória, processador e rede** — livre (depende de FP-02)
+  - Cria `monitor_samples`, `monitor_rollups_hourly` e a retenção (antecipa a F6-10).
+  - Pronto quando: disco < 15% / < 5% e "enche em menos de 7 dias"; memória ou processador > 90% por 15 min, com o processo que mais consome; rede > 70% do enlace por 10 min ou 3× o habitual; todos os limites cadastráveis.
+- [ ] **FP-07 · Comunicação exagerada entre máquinas** — livre (depende de FP-06)
+  - Pronto quando: `it_connection_summaries` por máquina e janela; alerta de mais de 50 destinos internos em 5 min, mais de 20 portas no mesmo destino ou 3× o habitual; lista de papéis isentos (servidor de arquivos, controlador de domínio, backup, console de antivírus); teste com uma varredura simulada.
+- [ ] **FP-08 · Problemas, reconhecimento e notificação** — livre (depende de FP-04)
+  - Cria `monitor_problems` (somente inclusão), que a F6 reaproveita. Pronto quando: limiar com histerese; reconhecer e fechar com motivo; notificação no sistema, webhook e e-mail.
+- [ ] **FP-09 · Painel "Estações"** — livre (depende de FP-08)
+  - Pronto quando: máquinas e componentes, agentes sem reportar, problemas abertos, uso de disco/memória/processador/rede; respeita a abrangência.
+- [ ] **FP-10 · Instalador do Agente SIGPAT** — livre (depende de FP-01)
+  - Pronto quando: um pacote Windows e um script Linux instalam osquery e exporter configurados para o SIGPAT, com os avisos de licença (Apache 2.0, MIT); liga a auditoria de PnP; desinstala limpo.
+- [ ] **FP-11 · Bloqueio de removível não autorizado (opcional)** — livre (depende de FP-05 estável)
+  - Pronto quando: a organização escolhe "só alertar" ou "bloquear"; no bloqueio, o agente aplica a política de armazenamento removível do Windows a partir da lista do SIGPAT.
+- [ ] **FP-12 · Política de uso e LGPD** — direção + DPO
+  - Pronto quando: política de uso de estação e mídia removível aprovada; ciência dos usuários; registro no inventário de dados com finalidade e retenção dos eventos.
+
+**Portão FP:** 10 máquinas da Lidera com o agente por 14 dias; pendrive não autorizado alarmado em
+menos de 1 minuto; pente retirado alarmado no boot seguinte; menos de 5% de alertas falsos;
+política aprovada pelo DPO.
+
+---
+
 ## F1 · Fundação pública (semanas 1–6)
 
 - [ ] **F1-01 · Naturezas jurídicas do setor público** 🟢 — livre
@@ -186,9 +232,9 @@ Cole isto, trocando o código da tarefa:
 
 *Tarefas a detalhar ao fim da F3.*
 
-- [ ] **F4-01 · `POST /api/v1/inventory` com validação do formato de inventário**
+- [ ] **F4-01 · Entrada de inventário na API** — antecipada na FP-02
 - [ ] **F4-02 · Ficha técnica do ativo** (`it_asset_profiles`, interfaces de rede)
-- [ ] **F4-03 · Casamento série → MAC → hostname → fila de revisão**
+- [ ] **F4-03 · Casamento série → MAC → hostname → fila de revisão** — antecipada na FP-03
 - [ ] **F4-04 · Software instalado e catálogo de autorizados**
 - [ ] **F4-05 · Descoberta de rede e dispositivos sem bem**
 - [ ] **F4-06 · Antivírus e atualizações pendentes**
@@ -234,7 +280,7 @@ modelo do Zabbix (AGPLv3); o nome dele não aparece em tela. Tarefas a detalhar 
   - Pronto quando: ping, porta TCP e página web por bem; o gateway guarda sem internet e envia o resumo; bem fora do ar abre problema.
 - [ ] **F6-03 · Coleta SNMP v2c e v3** — livre
   - Pronto quando: toner e contador de impressora, bateria e carga de nobreak, portas de switch; credencial cifrada; v3 é o padrão sugerido na tela.
-- [ ] **F6-04 · Métricas das máquinas pelos coletores abertos** — livre
+- [ ] **F6-04 · Métricas dos servidores pelo gateway** — livre (as estações enviam direto desde a FP-06)
   - Pronto quando: o gateway lê node_exporter (Linux) e windows_exporter (Windows) sem modificá-los; CPU, memória, disco e serviços na ficha do bem.
 - [ ] **F6-05 · Problemas: limiar com histerese e dependências** — livre
   - Pronto quando: limiar de entrada e de saída com tempo mínimo; switch fora do ar não gera um alerta por máquina atrás dele; `monitor_problems` somente inclusão.
@@ -246,7 +292,7 @@ modelo do Zabbix (AGPLv3); o nome dele não aparece em tela. Tarefas a detalhar 
   - Pronto quando: disponibilidade no mês por bem, sala, secretaria e contrato de fornecedor; exporta PDF e planilha.
 - [ ] **F6-09 · Certificados, domínios e páginas** — livre
   - Pronto quando: alerta de certificado e domínio vencendo e de página fora do ar, ligados ao bem ou ao contrato.
-- [ ] **F6-10 · Retenção das medições** — livre
+- [ ] **F6-10 · Retenção das medições** — antecipada na FP-06 (aqui: provar o volume de um prédio inteiro)
   - Pronto quando: bruto particionado por dia e apagado aos 7 dias pela rotina (partição inteira, não `DELETE`); agregados por hora por 13 meses; teste prova o volume de um prédio de 500 bens.
 - [ ] **F6-11 · Cruzamento com o RFID** — livre (depende de F2)
   - Pronto quando: sumiu da rede e passou no portal do prédio gera alarme forte; sumiu da rede mas segue na sala gera só problema técnico.

@@ -25,6 +25,11 @@ legislativas**.
 disponibilidade, SNMP, alertas, painéis de saúde — e construímos dentro do SIGPAT, ligado ao bem e
 à planta do prédio. Nem o Zabbix nem o código dele entram (AGPLv3). Ver a [seção 13](#13-monitoramento-de-ativos--o-que-o-zabbix-faz-do-nosso-jeito-f6).
 
+**Frente paralela (FP, desde 07/12/2026):** o inventário em tempo real dos computadores e dos
+componentes internos — memória que some, pendrive não autorizado, disco enchendo, uso alto,
+comunicação exagerada entre máquinas — começa já, ao lado da F1 e da F2, com o osquery como base
+do Agente SIGPAT. Ver a [seção 14](#14-frente-paralela--o-agente-sigpat-na-estação-fp-desde-07122026).
+
 ---
 
 ## 1. Catálogo do GLPI → SIGPAT
@@ -435,8 +440,11 @@ flowchart TB
     F5["<b>F5 · Governança e CIS</b> — semanas 27–32 · 56 de 56<br/>chamados pelo QR, SLA, base de conhecimento, contas e MFA, políticas, treinamento;<br/>painel CIS IG1 com evidências, incidentes e painel executivo"]
     P5{{"Portão 5 · gateway do prédio piloto estável há 30 dias e painel CIS em uso"}}
     F6["<b>F6 · Monitoramento de ativos</b> — semanas 33–40<br/>disponibilidade, SNMP (impressora, nobreak, switch), métricas das máquinas,<br/>problemas com dependência e manutenção programada; saúde da TI na planta"]
+    FP["<b>FP · Frente paralela: Agente SIGPAT na estação</b> — desde 07/12/2026, ao lado de F1 e F2<br/>componentes internos, pendrive não autorizado, disco, memória, processador e rede;<br/>comunicação exagerada entre máquinas · antecipa partes da F4 e da F6"]
     P0 --> F1 --> P1 --> F2 --> P2 --> F3 --> P3 --> F4 --> P4 --> F5 --> P5 --> F6
+    P0 -.-> FP -.-> F4
     style F2 fill:#e7f1fb,stroke:#1565c0,stroke-width:2px
+    style FP stroke-dasharray: 5 5
 ```
 
 O RFID vem logo depois da base do setor público, porque é ele que vende o produto; ativos de TI e
@@ -454,7 +462,7 @@ da F2.
 | Risco | Efeito | Como tratar |
 | --- | --- | --- |
 | Copiar código do GLPI ao estudar | Obrigaria a abrir o código do SIGPAT (GPLv3) | Estudo pela documentação e pelo uso; quem lê o código dele não escreve o módulo equivalente |
-| Agente modificado ou embutido no instalador | Obrigaria a liberar o código dessa versão (GPLv2+) | Distribuir o agente oficial sem alteração, apontado para o SIGPAT por configuração |
+| Agente modificado ou embutido no instalador | Obrigaria a liberar o código dessa versão (GPLv2+) | Resolvido em 07/12/2026: o Agente SIGPAT usa o osquery pela licença Apache 2.0 (seção 14); o agente do GLPI não é mais distribuído |
 | Taxa de leitura RFID abaixo do esperado (metal, líquido, posição) | Falso alarme ou bem que some sem alarme | Etiqueta certa para cada superfície, porta como fonte principal, piloto medindo antes de vender |
 | Falso alarme demais | A portaria passa a ignorar a sirene | Janela de espera na porta da sala, crachá do responsável como autorização, ajuste fino no piloto |
 | Internet do prédio cai | Alarme deixaria de funcionar | Decisão do alarme no gateway, com fila local e nobreak |
@@ -474,6 +482,7 @@ da F2.
 - [ ] Service desk: fica no atendimento do Lidera One ou o SIGPAT ganha chamados próprios?
 - [ ] E-mail e rotinas agendadas do SIGPAT em produção — resolver antes da F1.
 - [ ] Monitoramento (F6): vem junto com ativos de TI ou é módulo vendido à parte? (decidir antes da F6, não da F1)
+- [ ] Política de uso de estação e de mídia removível da Lidera, para o piloto da frente paralela: quem redige e quando o DPO aprova?
 
 ---
 
@@ -558,6 +567,76 @@ sobe quando um limiar é cruzado.
 **Portão 6:** um prédio monitorado por 30 dias, com menos de 5% de alertas falsos e
 pelo menos um problema real resolvido pela manutenção aberta sozinha.
 
+---
+
+## 14. Frente paralela — o Agente SIGPAT na estação (FP, desde 07/12/2026)
+
+**Decisão (07/12/2026):** o inventário em tempo real dos computadores, dos periféricos e dos
+componentes internos é antecipado como **frente paralela**, ao lado da F1 e da F2. Ela não depende
+de hardware RFID nem do gateway do prédio, e é testada nas máquinas da própria Lidera. Antecipa
+partes da F4 (agente, entrada de inventário, casamento com o bem) e da F6 (métricas, problemas,
+retenção) só para estações e servidores; switch, impressora e nobreak continuam na F6.
+
+**O agente passa a ser o osquery, não o do GLPI.** O agente do GLPI coleta de tempos em tempos e
+não escuta eventos, então não pega o pendrive na hora. O osquery lê memória por slot, discos,
+dispositivos, processos, conexões e o log de eventos do Windows, em Windows, Linux e Mac, e tem
+licença dupla **Apache 2.0 ou GPLv2 — usamos a Apache 2.0**, o que tira o risco da GPL do
+instalador. As métricas contínuas vêm do **windows_exporter** (MIT) e do **node_exporter**
+(Apache 2.0). Os três vão sem modificação, num só instalador, com os avisos de licença; para o
+usuário é o "Agente SIGPAT". Sem o gateway, o agente envia direto ao SIGPAT por HTTPS com token
+próprio; quando o gateway existir, pode passar por ele.
+
+### 14.1 O que o agente detecta
+
+Os valores são **ponto de partida**, cadastráveis por organização e por categoria de bem, e
+calibrados no piloto.
+
+| Alerta | Como é detectado | Quando chega | Ponto de partida |
+| --- | --- | --- | --- |
+| Memória a menos | Cada pente por slot, tamanho, fabricante e série; a leitura nova é comparada com a anterior | No próximo boot (pente só sai com a máquina desligada) | Qualquer slot vazio ou tamanho total menor |
+| Disco, processador ou placa trocados | Série e modelo de cada componente, comparados como a memória | No próximo boot ou na próxima leitura | Qualquer troca não registrada em manutenção |
+| Dispositivo removível não autorizado | Windows: evento 6416 da auditoria de PnP, com o identificador do dispositivo; Linux: aviso do udev. Comparado com a lista de removíveis cadastrados como bens | Segundos | Todo pendrive ou disco externo fora da lista |
+| Disco enchendo | Espaço livre por volume e a tendência das últimas horas | Na leitura seguinte | Livre < 15% (atenção), < 5% (crítico), ou "enche em menos de 7 dias" pela tendência |
+| Memória ou processador alto | Uso contínuo, com o processo que mais consome no momento | Depois do tempo mínimo | > 90% por 15 min; volta ao normal abaixo de 80% |
+| Rede alta | Tráfego por interface | Depois do tempo mínimo | > 70% da velocidade do enlace por 10 min, ou 3× o habitual da máquina naquele horário |
+| Comunicação exagerada entre máquinas da mesma rede | Conexões abertas por máquina, contando destinos internos e portas distintos por janela | Na janela seguinte | Mais de 50 destinos internos em 5 min, ou mais de 20 portas no mesmo destino (cara de varredura), ou 3× o habitual |
+
+**Comunicação entre máquinas é o alerta mais sensível.** Ele pega varredura e o ransomware se
+espalhando pela rede, mas servidor de arquivos, controlador de domínio, backup e console de
+antivírus falam com todo mundo o tempo todo — por isso existe a lista de papéis isentos e a linha de
+base por máquina. A leitura por conexões abertas é uma amostra (perde a conexão que dura menos que o
+intervalo); a visão completa vem dos fluxos do switch (sFlow/NetFlow), coletados pelo gateway na F6.
+
+**Bloquear vem depois de detectar.** Primeiro o SIGPAT só alerta; quando a lista de removíveis
+autorizados estiver confiável, o agente pode aplicar a política de armazenamento removível do
+Windows e bloquear de fato (FP-11). Bloquear com a lista incompleta vira chamado de "meu pendrive
+não funciona".
+
+### 14.2 Dados
+
+| Tabela | O que guarda | Tipo |
+| --- | --- | --- |
+| `it_agents` | Agente instalado: máquina, versão, token, último contato | Domínio, auditada |
+| `it_components` | Componente interno: bem, tipo, slot, tamanho, fabricante, modelo, série, visto pela primeira e última vez | Domínio, auditada |
+| `it_component_events` | Componente entrou, saiu ou trocou | Somente inclusão |
+| `it_removable_events` | Dispositivo removível conectado: máquina, identificador, série, usuário logado, autorizado ou não | Somente inclusão |
+| `it_connection_summaries` | Por máquina e janela: destinos internos distintos, portas distintas, bytes | Somente inclusão, 30 dias |
+| `monitor_samples` / `monitor_rollups_hourly` / `monitor_problems` | As mesmas da F6 (seção 13.3), criadas aqui | Ver 13.3 |
+
+O removível autorizado é um bem cadastrado com o número de série — não uma lista à parte.
+
+### 14.3 LGPD e uso aceitável
+
+O alerta de removível grava **quem estava logado**; o de uso alto grava **o processo**. Os dois são
+monitoramento de pessoas no trabalho. Antes de ligar em qualquer organização: política de uso de
+estação e de mídia removível aprovada, ciência dos usuários, registro no inventário de dados com
+finalidade (segurança da informação) e prazo de retenção dos eventos, e aprovação do encarregado
+de dados (DPO). Nenhuma tela mostra histórico de uso por pessoa — o alerta é sobre a máquina.
+
+**Portão FP:** 10 máquinas da Lidera com o agente por 14 dias; pendrive não autorizado alarmado
+em menos de 1 minuto; pente de memória retirado alarmado no boot seguinte; menos de 5% de alertas
+falsos; política de uso aprovada pelo DPO.
+
 ## Fontes
 
 - [GLPI — página de recursos (lista de módulos)](https://www.glpi-project.org/en/features/)
@@ -573,6 +652,9 @@ pelo menos um problema real resolvido pela manutenção aberta sozinha.
 - [Zabbix — anúncio da mudança para AGPLv3](https://blog.zabbix.com/striking-the-right-balance-zabbix-7-0-to-be-released-under-agplv3-license/)
 - [windows_exporter — repositório e licença MIT](https://github.com/prometheus-community/windows_exporter)
 - [node_exporter — repositório (licença Apache 2.0)](https://github.com/prometheus/node_exporter)
+- [osquery — repositório (licença dupla Apache 2.0 ou GPLv2)](https://github.com/osquery/osquery)
+- [Microsoft — evento 6416, dispositivo externo reconhecido](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-6416)
+- [Microsoft — auditoria de atividade PnP](https://learn.microsoft.com/fr-fr/windows/security/threat-protection/auditing/audit-pnp-activity)
 
 **Não conferidos nesta versão:** os canais RFID permitidos pela Anatel, o LLRP como padrão GS1 (as
 páginas oficiais recusaram o acesso) e os títulos de cada salvaguarda na planilha oficial do CIS
