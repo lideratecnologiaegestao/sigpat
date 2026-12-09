@@ -35,6 +35,12 @@ no SIGPAT. Um conector na rede do cliente lê o Active Directory e o SIGPAT cruz
 contas e OUs com os bens — computador sem patrimônio, máquina fantasma, servidor desligado que não
 devolveu o equipamento. Ver a [seção 15](#15-diretório-active-directory--o-ad-manager-dentro-do-sigpat-fd-desde-09122026).
 
+**Embarcações e fiscalização em campo (F7, desde 09/12/2026):** o barco entra na frota como bem
+patrimonial (horas de motor, habilitação náutica, portal no píer), e a fiscalização ambiental ganha
+missões com a segurança do fiscal (contato combinado, pânico, satélite onde não há celular) e o auto
+de infração lavrado no app. A posição do fiscal só existe durante a missão. Começa pelo estudo
+(F7-01). Ver a [seção 16](#16-embarcações-e-fiscalização-em-campo-f7-frente-paralela-desde-09122026).
+
 ---
 
 ## 1. Catálogo do GLPI → SIGPAT
@@ -447,12 +453,15 @@ flowchart TB
     F6["<b>F6 · Monitoramento de ativos</b> — semanas 33–40<br/>disponibilidade, SNMP (impressora, nobreak, switch), métricas das máquinas,<br/>problemas com dependência e manutenção programada; saúde da TI na planta"]
     FP["<b>FP · Frente paralela: Agente SIGPAT na estação</b> — desde 07/12/2026, ao lado de F1 e F2<br/>componentes internos, pendrive não autorizado, disco, memória, processador e rede;<br/>comunicação exagerada entre máquinas · antecipa partes da F4 e da F6"]
     FD["<b>FD · Frente paralela: diretório (o AD Manager no SIGPAT)</b> — desde 09/12/2026<br/>conector de diretório, espelho do AD, conciliação bem × domínio × agente,<br/>devolução pendente, saúde do diretório · antecipa a F4-12 e a F5-04"]
+    F7["<b>F7 · Frente paralela: embarcações e fiscalização em campo</b> — desde 09/12/2026<br/>começa pelo estudo; barco na frota (horas de motor, habilitação náutica),<br/>missões com segurança do fiscal, auto de infração no app · portal do píer depende da F2/F3"]
     P0 --> F1 --> P1 --> F2 --> P2 --> F3 --> P3 --> F4 --> P4 --> F5 --> P5 --> F6
     P0 -.-> FP -.-> F4
     P0 -.-> FD -.-> F4
+    P0 -.-> F7 -.-> F3
     style F2 fill:#e7f1fb,stroke:#1565c0,stroke-width:2px
     style FP stroke-dasharray: 5 5
     style FD stroke-dasharray: 5 5
+    style F7 stroke-dasharray: 5 5
 ```
 
 O RFID vem logo depois da base do setor público, porque é ele que vende o produto; ativos de TI e
@@ -481,6 +490,11 @@ da F2.
 | Escrita no AD errada (desativar ou mover a conta errada) | O AD não tem desfazer; pessoa sem acesso no dia | Escrita desligada por padrão, aprovação de outra pessoa, valor de antes guardado, piloto num setor (seção 15.4) |
 | Conector de diretório comprometido | Leitura do diretório inteiro por terceiro | Só leitura por padrão, gMSA sem senha em arquivo, token revogável, só conexão de saída, nunca lê LAPS nem BitLocker |
 | Duas frentes paralelas (FP e FD) com uma pessoa | F1 e F2 atrasam | FD começa pelo conector (FD-01, sem depender de ninguém); se faltar gente, a FD espera a FP chegar ao portão |
+| Terceira frente paralela (F7) com a mesma pessoa | FP, FD, F1 e F2 atrasam | A F7 começa pelo estudo (F7-01, sem código); o código da F7 só entra com gente nova ou depois do Portão FP |
+| Posição do fiscal vira vigilância do servidor | Tratamento sem base, desgaste com a equipe, risco jurídico | Só durante a missão, ligada pelo fiscal; sem painel de produtividade por pessoa; RIPD antes de ligar (seção 16.6) |
+| Área sem sinal de celular (rio, represa, mata) | Alerta de segurança não chega | Comunicador por satélite com SOS e gravação local; custo do satélite é do órgão e entra na proposta |
+| App web não envia posição em segundo plano | Rota com buracos, contato falso de "sem sinal" | App nativo empacotando o app de campo (decisão na F7-01); até lá, rastreador dedicado |
+| Auto de infração contestado por adulteração | Prova da fiscalização cai | Hash do auto e de cada foto, retificação em vez de edição, hora do aparelho e do servidor guardadas |
 | Promessa de "conformidade CIS" | O sistema apoia; quem cumpre é a organização | Material comercial fala em apoio às 56 salvaguardas, nunca em certificação |
 
 ## 12. Perguntas para decidir antes da F1
@@ -497,6 +511,10 @@ da F2.
 - [ ] Diretório (FD): em que domínio real o conector é testado depois do laboratório — a Lidera tem AD próprio, ou o primeiro é um cliente que já usa o AD Manager?
 - [ ] Diretório (FD): a escrita no AD (ativar, desativar, mover, grupos, senha) entra no produto ou o SIGPAT fica só na leitura?
 - [ ] Diretório (FD): o AD Manager continua como produto à parte até a paridade, ou para de receber recurso novo desde já?
+- [ ] Campo (F7): qual órgão ou secretaria de meio ambiente é o piloto?
+- [ ] Campo (F7): app nativo para a posição em segundo plano — empacotar o app de campo (Capacitor) ou só rastreador dedicado no começo?
+- [ ] Campo (F7): qual provedor de mapa (base cartográfica), e o app precisa de mapa sem sinal?
+- [ ] Campo (F7): a Lidera indica ou revende rastreador e comunicador por satélite, ou o órgão contrata à parte?
 
 ---
 
@@ -810,6 +828,144 @@ diferença contra uma exportação direta do AD; todos os computadores do domín
 na fila de revisão; o alerta de devolução pendente provado; nenhuma escrita no AD sem aprovação
 registrada; registro no inventário de dados aprovado pelo DPO.
 
+## 16. Embarcações e fiscalização em campo (F7, frente paralela desde 09/12/2026)
+
+**Decisão (09/12/2026):** barcos e fiscais ambientais entram no SIGPAT como **terceira frente
+paralela (F7)**. Ela nasceu no material do investidor como fase futura e foi antecipada a pedido da
+direção. Abre um cliente novo — secretarias municipais e estaduais de meio ambiente e órgãos de
+fiscalização ambiental — e reaproveita o que já existe: a frota, o app de campo e, quando chegarem,
+o RFID (F2) e o portão da frota (F3).
+
+**A F7 começa pelo estudo, não pelo código.** As três frentes têm hoje uma pessoa. A F7-01 (estudo e
+modelo de dados) não disputa tempo de código com a FP e a FD; o código da F7 só começa depois do
+estudo revisado e com as perguntas da seção 12 respondidas.
+
+São duas partes, que andam juntas mas não dependem uma da outra:
+
+1. **Embarcação** — o barco é bem patrimonial e é frota, como o veículo.
+2. **Fiscalização em campo** — a missão, a equipe, a segurança do fiscal e o auto de infração.
+
+### 16.1 Embarcação: o barco é bem e é frota
+
+O barco **não ganha tabela própria**: é um registro de `vehicles`, com o que só embarcação tem.
+
+| O que muda | Carro (hoje) | Embarcação (F7) |
+| --- | --- | --- |
+| Identificação | Placa, Renavam, chassi | Número de inscrição na Marinha no campo `plate`; casco e motor (série) |
+| Medidor | Hodômetro em km (`odometer`) | Horímetro em horas, com uma casa decimal |
+| Manutenção | Próxima troca por km ou data | Próxima revisão por horas de motor ou data |
+| Condutor | CNH com categoria (`cnhCategoriaExigida`) | Habilitação náutica com categoria e validade; vencida barra a saída |
+| Documentos | CRLV, licenciamento (`vehicleDocs`) | Título de inscrição, seguro obrigatório da embarcação, vistorias — tipos cadastráveis em `vehicle_doc_type` |
+| Saída e retorno | Viagem (`vehicleTrips`), portão da garagem (F3) | A mesma viagem, ligada à missão; portal RFID no píer ou na rampa (depende da F2/F3) |
+| Posição | Rastreador já contratado, por integração (seção 4) | O mesmo, com satélite onde não há celular (16.4) |
+
+As categorias de habilitação, os documentos obrigatórios e quem precisa de qual habilitação para
+conduzir embarcação de órgão público **serão conferidos na norma da Marinha (NORMAM) na F7-01**:
+este plano não afirma nenhuma categoria.
+
+### 16.2 Missão de fiscalização
+
+A missão é a unidade de trabalho em campo: **quem** (equipe e chefe), **onde** (área de patrulha
+desenhada no mapa), **quando** (início e fim previstos), **com quê** (embarcações e veículos, cada um
+com a sua viagem) e **o contato combinado** (de quanto em quanto tempo a equipe dá sinal).
+
+```mermaid
+flowchart LR
+    A["Missão aberta<br/><small>equipe, área, contato combinado</small>"] --> B["Fiscal liga a posição<br/><small>no app ou no rastreador</small>"]
+    B --> C{"Contato no prazo?"}
+    C -->|sim| B
+    C -->|"não, passou a tolerância"| D["Alerta à coordenação<br/><small>última posição conhecida</small>"]
+    B --> E["Botão de pânico"] --> F["Alerta crítico imediato"]
+    B --> G["Auto de infração<br/><small>local, hora, fotos</small>"]
+    B --> H["Missão encerrada<br/><small>posição desligada</small>"]
+```
+
+| Alerta | Quando dispara | Ponto de partida |
+| --- | --- | --- |
+| Contato não feito | Passou o intervalo combinado mais a tolerância sem posição nem contato manual | Intervalo de 30 min, tolerância de 10 min |
+| Pânico | O fiscal aperta o botão no app ou no comunicador por satélite | Imediato, crítico |
+| Fora da área | A posição sai da área de patrulha da missão | Depois de 2 posições seguidas fora |
+| Missão vencida | Passou o fim previsto e a missão continua aberta | 30 min depois do fim previsto |
+| Saída sem missão | Embarcação passa no portal do píer sem viagem ligada a missão | Imediato, como no portão da frota (F3) |
+
+Os valores são cadastráveis por organização e calibrados no piloto. O alerta reaproveita a tabela
+`alarms` da F2; se a F7 chegar antes, ela cria `alarms` no formato da seção 7 e a F2 a reaproveita.
+
+### 16.3 Auto de infração no app
+
+O auto de infração é lavrado no celular, em campo, mesmo sem sinal: tipo de infração (lista
+cadastrável, com o enquadramento legal que a organização usa), autuado, descrição, **posição e hora
+gravadas pelo aparelho**, fotos e assinaturas. Ao enviar, o SIGPAT calcula o resumo criptográfico
+(hash) do auto e de cada foto; o número do auto e o hash vão no documento impresso, e qualquer pessoa
+pode conferir que nada mudou depois.
+
+- **O auto não se edita:** correção é uma **retificação**, um registro novo que aponta para o
+  original. Os dois ficam na trilha.
+- **Hora e posição do aparelho** são guardadas junto com a hora em que o SIGPAT recebeu; a
+  diferença grande entre as duas (relógio do celular errado) é sinalizada.
+- O SIGPAT registra e prova o auto; **o processo administrativo** (defesa, julgamento, multa) fica
+  fora da F7. O enquadramento legal (Lei 9.605/98, Decreto 6.514/08 e normas locais) é configuração
+  da organização, conferida pelo jurídico dela.
+
+### 16.4 Posição do fiscal e da embarcação: como chega
+
+| Fonte | Quando serve | Limite |
+| --- | --- | --- |
+| Celular do fiscal (app de campo) | Área com sinal de celular | **Uma página web não envia posição com a tela apagada ou em segundo plano.** O app de campo de hoje é PWA (`/ativos/campo`): para a F7 é preciso um app nativo (por exemplo, o Capacitor, licença MIT, empacotando o mesmo código) — decisão na F7-01 |
+| Rastreador da embarcação | Barco e veículo da frota | Integração com o fornecedor que o órgão contratar; o SIGPAT não fabrica rastreador |
+| Comunicador por satélite (com SOS) | Rio, represa e mata sem celular | Custo mensal por aparelho, pago pelo órgão; integração por fornecedor |
+| Gravação local | Sem sinal e sem satélite | A rota chega depois, quando o sinal volta; não serve para alerta em tempo real |
+
+A entrada é uma rota nova, `POST /api/v1/field/positions`, com token por aparelho ou por
+fornecedor — o mesmo módulo de token de coletor da FP-02 e da FD-02. O que vier do app nativo e do
+rastreador é guardado igual; o que muda é a fonte.
+
+**O mapa** usa o MapLibre GL (licença BSD de 3 cláusulas, sem modificação). A base cartográfica
+precisa de um provedor: o servidor público de mapas do OpenStreetMap **não pode** ser usado para
+volume de produção (política de uso). Provedor e mapa offline no app são decisões da F7-01.
+
+### 16.5 Dados
+
+| Tabela | O que guarda | Tipo |
+| --- | --- | --- |
+| `vehicles` (já existe — **estender**) | Tipo de medidor (km ou horas), horímetro, categoria de habilitação náutica exigida | Domínio, auditada |
+| `people` (já existe — **estender**) | Habilitação náutica: número, categoria, validade | Domínio, auditada |
+| `vehicle_trips` (já existe — **estender**) | Missão da viagem; horímetro de saída e de retorno | Domínio, auditada |
+| `field_missions` | Missão: tipo (lista cadastrável), unidade, área (polígono), início e fim previstos, intervalo de contato, tolerância, situação, coordenação | Domínio, auditada |
+| `field_mission_members` | Quem está na missão, papel (chefe da equipe), aparelho usado | Domínio, auditada |
+| `field_devices` | Celular, rastreador ou comunicador: tipo, fornecedor, identificador, token, último contato | Domínio, auditada |
+| `field_positions` | Posição: missão, pessoa ou embarcação, latitude, longitude, precisão, hora do aparelho, hora recebida, fonte | Somente inclusão, retenção da política |
+| `field_checkins` | Contato manual, automático ou pânico | Somente inclusão |
+| `environmental_infractions` | Auto de infração: número, missão, tipo, autuado, descrição, posição, hora do aparelho e recebida, hash, retificação de | Somente inclusão |
+| `environmental_infraction_photos` | Foto do auto: arquivo, hash, hora e posição da foto | Somente inclusão |
+
+As posições **só são aceitas com missão aberta** e com o fiscal na equipe da missão: fora disso, a
+API recusa. A regra fica no banco e no teste, não só na tela.
+
+### 16.6 LGPD: rastrear a missão, não a pessoa
+
+A posição do fiscal é dado pessoal de servidor no trabalho, e às vezes revela onde ele está fora do
+prédio por horas. Por isso:
+
+- **Só durante a missão.** O fiscal liga e desliga no app; missão encerrada, posição desligada. Não
+  existe posição fora de missão, nem "onde está fulano agora" fora da coordenação.
+- **Finalidade escrita:** segurança da equipe e prova da fiscalização. Nenhum painel de
+  produtividade por pessoa (quilômetros andados, tempo parado) — o painel é da missão.
+- **Quem vê:** só a coordenação da fiscalização da organização, pela abrangência.
+- **Retenção:** as rotas ficam pelo prazo da política; posição ligada a um auto de infração segue o
+  prazo do auto.
+- **Antes de ligar:** relatório de impacto (RIPD), política de uso aprovada pelo encarregado de dados
+  e ciência dos servidores — na mesma linha da FP (seção 14.3).
+
+A regra "sem tela de localização de pessoas" da seção 11 continua valendo **no prédio**. Em campo,
+a exceção é a desta seção, com esses limites.
+
+**Portão F7:** na homologação, uma organização de teste com 2 embarcações e 2 equipes simuladas
+por 14 dias; contato não feito alarmado em até 2 min depois da tolerância; pânico alarmado em até
+30 s com sinal; um teste prova que posição fora de missão é recusada; auto de infração com hash
+conferível e retificação sem perder o original; app nativo enviando posição com a tela apagada;
+RIPD aprovado pelo DPO.
+
 ## Fontes
 
 - [GLPI — página de recursos (lista de módulos)](https://www.glpi-project.org/en/features/)
@@ -831,10 +987,17 @@ registrada; registro no inventário de dados aprovado pelo DPO.
 - AD Manager — repositório privado `lideratecnologiaegestao/ADManager` (código da Lidera; `ldap_client.py`, `inventario_service.py`, `seguranca_service.py`, `sincronizacao-google-ad/`)
 - [ldap3 — licença LGPLv3 (PyPI)](https://pypi.org/project/ldap3/)
 - [RFC 2696 — resultados paginados no LDAP (controle 1.2.840.113556.1.4.319)](https://www.rfc-editor.org/rfc/rfc2696)
+- [MapLibre GL JS — repositório (licença BSD de 3 cláusulas)](https://github.com/maplibre/maplibre-gl-js)
+- [Capacitor — repositório (licença MIT)](https://github.com/ionic-team/capacitor)
+- [OpenStreetMap — política de uso do servidor de mapas](https://operations.osmfoundation.org/policies/tiles/)
+- [MDN — API de geolocalização](https://developer.mozilla.org/en-US/docs/Web/API/Geolocation_API)
 - [Microsoft — `msDS-LogonTimeSyncInterval`, a folga do `lastLogonTimestamp` (padrão 14 dias)](https://learn.microsoft.com/en-us/windows/win32/adschema/a-msds-logontimesyncinterval)
 - [Microsoft — contas de serviço gerenciadas de grupo (gMSA)](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-managed-service-accounts/group-managed-service-accounts/group-managed-service-accounts-overview)
 
 **Não conferidos nesta versão:** os canais RFID permitidos pela Anatel, o LLRP como padrão GS1 (as
 páginas oficiais recusaram o acesso) e os títulos de cada salvaguarda na planilha oficial do CIS
 v8.1. As referências à Lei 4.320/64, às NBC TSP, ao MCASP e à Lei 14.133/21 vêm do conhecimento do
-setor e devem ser revistas pela contabilidade antes da proposta.
+setor e devem ser revistas pela contabilidade antes da proposta. Da F7 (seção 16): a Lei 9.605/98, o
+Decreto 6.514/08 e a LGPD (o site do Planalto não respondeu na conferência), as normas da Marinha
+(NORMAM) sobre inscrição de embarcação e habilitação náutica, e o comportamento da geolocalização
+em segundo plano em cada sistema do celular — tudo isso é conferido na F7-01.
