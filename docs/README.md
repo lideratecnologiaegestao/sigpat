@@ -31,6 +31,8 @@ fonte (`src/conteudo/manual/`), regenerada por `npm run docs:manual`.
 | [13](13-frota.md) | Frota | Viagens, custos e manutenção veicular |
 | [14](14-listas-cadastraveis.md) | Listas cadastráveis | Por que não há lista fixa no código |
 | [15](15-testes.md) | Testes | O que é coberto e como o banco de teste funciona |
+| [16](16-plano-rfid-ti-frota.md) | Plano RFID, ativos de TI e frota | Catálogo, mercado, RFID, roteiro e as frentes paralelas |
+| [19](19-campo-embarcacoes-fiscalizacao.md) | Campo: embarcações e fiscalização | Estudo da F7: normas da Marinha, auto de infração, posição, satélite, mapa e modelo com PostGIS |
 
 ## Diagramas
 

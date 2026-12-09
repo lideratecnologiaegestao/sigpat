@@ -851,7 +851,7 @@ O barco **não ganha tabela própria**: é um registro de `vehicles`, com o que 
 
 | O que muda | Carro (hoje) | Embarcação (F7) |
 | --- | --- | --- |
-| Identificação | Placa, Renavam, chassi | Número de inscrição na Marinha no campo `plate`; casco e motor (série) |
+| Identificação | Placa, Renavam, chassi | Número de inscrição na Marinha (coluna própria; a placa fica vazia); casco e motor (série) |
 | Medidor | Hodômetro em km (`odometer`) | Horímetro em horas, com uma casa decimal |
 | Manutenção | Próxima troca por km ou data | Próxima revisão por horas de motor ou data |
 | Condutor | CNH com categoria (`cnhCategoriaExigida`) | Habilitação náutica com categoria e validade; vencida barra a saída |
@@ -860,8 +860,9 @@ O barco **não ganha tabela própria**: é um registro de `vehicles`, com o que 
 | Posição | Rastreador já contratado, por integração (seção 4) | O mesmo, com satélite onde não há celular (16.4) |
 
 As categorias de habilitação, os documentos obrigatórios e quem precisa de qual habilitação para
-conduzir embarcação de órgão público **serão conferidos na norma da Marinha (NORMAM) na F7-01**:
-este plano não afirma nenhuma categoria.
+conduzir embarcação de órgão público foram levantados na F7-01: ver
+[`docs/19`, seção 1](19-campo-embarcacoes-fiscalizacao.md#1-embarcação-o-que-a-marinha-exige). O SIGPAT
+não decide qual habilitação vale: a organização diz quais tipos cada embarcação aceita.
 
 ### 16.2 Missão de fiscalização
 
@@ -922,7 +923,8 @@ rastreador é guardado igual; o que muda é a fonte.
 
 **O mapa** usa o MapLibre GL (licença BSD de 3 cláusulas, sem modificação). A base cartográfica
 precisa de um provedor: o servidor público de mapas do OpenStreetMap **não pode** ser usado para
-volume de produção (política de uso). Provedor e mapa offline no app são decisões da F7-01.
+volume de produção (política de uso). Provedores comparados e recomendação em
+[`docs/19`, seção 5](19-campo-embarcacoes-fiscalizacao.md#5-mapa-e-base-cartográfica).
 
 ### 16.5 Dados
 
@@ -934,13 +936,19 @@ volume de produção (política de uso). Provedor e mapa offline no app são dec
 | `field_missions` | Missão: tipo (lista cadastrável), unidade, área (polígono), início e fim previstos, intervalo de contato, tolerância, situação, coordenação | Domínio, auditada |
 | `field_mission_members` | Quem está na missão, papel (chefe da equipe), aparelho usado | Domínio, auditada |
 | `field_devices` | Celular, rastreador ou comunicador: tipo, fornecedor, identificador, token, último contato | Domínio, auditada |
-| `field_positions` | Posição: missão, pessoa ou embarcação, latitude, longitude, precisão, hora do aparelho, hora recebida, fonte | Somente inclusão, retenção da política |
+| `field_positions` | Posição: missão, pessoa ou embarcação, latitude, longitude, precisão, hora do aparelho, hora recebida, fonte | Somente inclusão, guardada para sempre e auditada |
 | `field_checkins` | Contato manual, automático ou pânico | Somente inclusão |
 | `environmental_infractions` | Auto de infração: número, missão, tipo, autuado, descrição, posição, hora do aparelho e recebida, hash, retificação de | Somente inclusão |
 | `environmental_infraction_photos` | Foto do auto: arquivo, hash, hora e posição da foto | Somente inclusão |
 
 As posições **só são aceitas com missão aberta** e com o fiscal na equipe da missão: fora disso, a
 API recusa. A regra fica no banco e no teste, não só na tela.
+
+**Detalhe das colunas, índices e PostGIS:** [`docs/19`, seção 6](19-campo-embarcacoes-fiscalizacao.md#6-modelo-de-dados).
+Mudanças em relação a esta tabela: `field_devices` fica sem "último contato" (geraria uma linha de
+auditoria por posição); entra `environmental_measures` (termos de apreensão, embargo etc.); a regra
+da missão vale para o **momento da captura**, então a posição gravada sem sinal e enviada depois do
+fim da missão é aceita.
 
 ### 16.6 LGPD: rastrear a missão, não a pessoa
 
@@ -952,8 +960,8 @@ prédio por horas. Por isso:
 - **Finalidade escrita:** segurança da equipe e prova da fiscalização. Nenhum painel de
   produtividade por pessoa (quilômetros andados, tempo parado) — o painel é da missão.
 - **Quem vê:** só a coordenação da fiscalização da organização, pela abrangência.
-- **Retenção:** as rotas ficam pelo prazo da política; posição ligada a um auto de infração segue o
-  prazo do auto.
+- **Guarda:** as rotas ficam guardadas para sempre e vão para a auditoria, num banco separado do
+  principal (decisão de 09/12/2026; `docs/19`, seção 7.2). A base legal fica no RIPD.
 - **Antes de ligar:** relatório de impacto (RIPD), política de uso aprovada pelo encarregado de dados
   e ciência dos servidores — na mesma linha da FP (seção 14.3).
 

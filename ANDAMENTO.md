@@ -174,22 +174,23 @@ no AD sem aprovação registrada; DPO aprovou o registro.
 `docs/16` respondidas. O barco é registro de `vehicles`, não tabela nova. A posição do fiscal só
 existe com missão aberta.*
 
-- [ ] **F7-01 · Estudo e modelo de dados** 🟢 — livre (não depende de ninguém, sem código)
+- [ ] **F7-01 · Estudo e modelo de dados** 🟢 — PARCIAL: estudo mesclado em 09/12/2026 (PR #10); falta só o teste em aparelho real, que precisa de uma pessoa (roteiro no `docs/19`, seção 3.2)
   - Branch: `docs/f7-01-estudo-campo`
   - Onde: `docs/19-campo-embarcacoes-fiscalizacao.md`.
   - Pronto quando:
-    - [ ] as normas da Marinha (NORMAM) conferidas: inscrição da embarcação, documentos obrigatórios, categorias de habilitação náutica e qual vale para conduzir embarcação de órgão público — com a fonte;
-    - [ ] o auto de infração ambiental conferido (Lei 9.605/98, Decreto 6.514/08): campos obrigatórios e o que é configuração de cada organização — com a fonte;
-    - [ ] geolocalização em segundo plano testada num Android e num iPhone: PWA × app nativo (Capacitor), com tela apagada, e o consumo de bateria em 4 horas;
-    - [ ] dois ou três rastreadores e comunicadores por satélite comparados pela forma de integração (API, webhook, protocolo) e pelo custo mensal, sem escolher fornecedor;
-    - [ ] provedores de base cartográfica comparados (custo, licença, mapa sem sinal);
-    - [ ] o esquema da seção 16.5 revisado com o `dba-postgres`, com as colunas e os índices de cada tabela.
+    - [x] as normas da Marinha (NORMAM) conferidas: inscrição da embarcação, documentos obrigatórios, categorias de habilitação náutica e qual vale para conduzir embarcação de órgão público — com a fonte (`docs/19` seção 1; o site da Marinha recusou acesso, então o texto veio de cópias de 2024 e há pontos para confirmar com a Capitania, listados na seção 9);
+    - [x] o auto de infração ambiental conferido (Lei 9.605/98, Decreto 6.514/08): campos obrigatórios e o que é configuração de cada organização — com a fonte (`docs/19` seção 2);
+    - [ ] geolocalização em segundo plano testada num Android e num iPhone: PWA × app nativo (Capacitor), com tela apagada, e o consumo de bateria em 4 horas — **pesquisa feita** (`docs/19` seção 3.1: PWA não serve, pela norma do W3C); **o teste em aparelho real falta** e precisa de uma pessoa (roteiro na seção 3.2);
+    - [x] dois ou três rastreadores e comunicadores por satélite comparados pela forma de integração (API, webhook, protocolo) e pelo custo mensal, sem escolher fornecedor (`docs/19` seção 4);
+    - [x] provedores de base cartográfica comparados (custo, licença, mapa sem sinal) (`docs/19` seção 5);
+    - [x] o esquema da seção 16.5 revisado com o `dba-postgres`, com as colunas e os índices de cada tabela (`docs/19` seção 6; a 6.0 traz quatro limites do código que a F7-04 precisa respeitar: SRID ignorado pelo Drizzle, partição invisível ao drizzle-kit, `search_path` dos testes e migrações numa transação só).
+  - Falta só o teste em aparelho real; as decisões da seção 7 do `docs/19` (bloqueio de UPDATE e numeração do auto) vão à equipe antes da F7-04. **Decidido em 09/12/2026:** tudo guardado para sempre e auditado, em banco de auditoria separado (AUD-01, que vem antes da F7-04).
 - [ ] **F7-02 · Embarcação na frota** — livre (depende de F7-01)
   - Branch: `feature/f7-02-embarcacao`
   - Pronto quando: `vehicles` ganha o tipo de medidor (km ou horas) e o horímetro; formulário e ficha mostram "inscrição" e "horímetro" quando é embarcação; `vehicle_trips` guarda horímetro de saída e de retorno com a mesma regra do hodômetro (não volta para trás); próxima revisão por horas de motor ou data; tipos de documento da embarcação em `vehicle_doc_type` (via `db:tipos`); teste de integração.
 - [ ] **F7-03 · Habilitação náutica** — livre (depende de F7-02)
   - Pronto quando: `people` guarda número, categoria e validade da habilitação náutica; a categoria exigida pela embarcação é conferida na saída; vencida ou incompatível **barra a saída** e o motivo aparece; copiada na viagem como a CNH.
-- [ ] **F7-04 · Missões** — livre (depende de F7-01)
+- [ ] **F7-04 · Missões** — livre (depende de F7-01 e da AUD-01)
   - Pronto quando: `field_missions` e `field_mission_members` em `DOMAIN_TABLES`; tipo de missão cadastrável; área de patrulha desenhada no mapa (polígono); equipe com chefe; intervalo de contato e tolerância; viagens de embarcação e veículo ligadas à missão; abrir, encerrar e cancelar com a trilha; respeita a abrangência.
 - [ ] **F7-05 · Entrada de posições na API** — livre (depende de F7-04 e do módulo de token de coletor da FP-02/FD-02)
   - Onde: `src/app/api/v1/field/positions`.
@@ -209,7 +210,7 @@ existe com missão aberta.*
 - [ ] **F7-12 · Relatórios da fiscalização** — livre (depende de F7-08)
   - Pronto quando: missões por período e área, autos por tipo e por local, horas de motor e custo por hora por embarcação; exporta CSV, XLSX e PDF com o código de verificação.
 - [ ] **F7-13 · LGPD da posição em campo** — direção + DPO
-  - Pronto quando: relatório de impacto (RIPD) e política de uso aprovados; ciência dos servidores; registro no inventário de dados com finalidade (segurança da equipe e prova da fiscalização) e retenção das rotas.
+  - Pronto quando: relatório de impacto (RIPD) e política de uso aprovados; ciência dos servidores; registro no inventário de dados com finalidade (segurança da equipe e prova da fiscalização), com a base legal da guarda permanente das rotas.
 
 **Portão F7:** na homologação, 2 embarcações e 2 equipes simuladas por 14 dias; contato não feito
 alarmado em até 2 min depois da tolerância; pânico em até 30 s com sinal; posição fora de missão
