@@ -167,6 +167,57 @@ no AD sem aprovação registrada; DPO aprovou o registro.
 
 ---
 
+## F7 · Frente paralela: embarcações e fiscalização em campo (desde 09/12/2026)
+
+*Corre ao lado da F1, da F2, da FP e da FD. Plano em `docs/16`, seção 16. Começa pelo estudo
+(F7-01, sem código); o código só entra depois do estudo revisado e das perguntas da seção 12 do
+`docs/16` respondidas. O barco é registro de `vehicles`, não tabela nova. A posição do fiscal só
+existe com missão aberta.*
+
+- [ ] **F7-01 · Estudo e modelo de dados** 🟢 — livre (não depende de ninguém, sem código)
+  - Branch: `docs/f7-01-estudo-campo`
+  - Onde: `docs/19-campo-embarcacoes-fiscalizacao.md`.
+  - Pronto quando:
+    - [ ] as normas da Marinha (NORMAM) conferidas: inscrição da embarcação, documentos obrigatórios, categorias de habilitação náutica e qual vale para conduzir embarcação de órgão público — com a fonte;
+    - [ ] o auto de infração ambiental conferido (Lei 9.605/98, Decreto 6.514/08): campos obrigatórios e o que é configuração de cada organização — com a fonte;
+    - [ ] geolocalização em segundo plano testada num Android e num iPhone: PWA × app nativo (Capacitor), com tela apagada, e o consumo de bateria em 4 horas;
+    - [ ] dois ou três rastreadores e comunicadores por satélite comparados pela forma de integração (API, webhook, protocolo) e pelo custo mensal, sem escolher fornecedor;
+    - [ ] provedores de base cartográfica comparados (custo, licença, mapa sem sinal);
+    - [ ] o esquema da seção 16.5 revisado com o `dba-postgres`, com as colunas e os índices de cada tabela.
+- [ ] **F7-02 · Embarcação na frota** — livre (depende de F7-01)
+  - Branch: `feature/f7-02-embarcacao`
+  - Pronto quando: `vehicles` ganha o tipo de medidor (km ou horas) e o horímetro; formulário e ficha mostram "inscrição" e "horímetro" quando é embarcação; `vehicle_trips` guarda horímetro de saída e de retorno com a mesma regra do hodômetro (não volta para trás); próxima revisão por horas de motor ou data; tipos de documento da embarcação em `vehicle_doc_type` (via `db:tipos`); teste de integração.
+- [ ] **F7-03 · Habilitação náutica** — livre (depende de F7-02)
+  - Pronto quando: `people` guarda número, categoria e validade da habilitação náutica; a categoria exigida pela embarcação é conferida na saída; vencida ou incompatível **barra a saída** e o motivo aparece; copiada na viagem como a CNH.
+- [ ] **F7-04 · Missões** — livre (depende de F7-01)
+  - Pronto quando: `field_missions` e `field_mission_members` em `DOMAIN_TABLES`; tipo de missão cadastrável; área de patrulha desenhada no mapa (polígono); equipe com chefe; intervalo de contato e tolerância; viagens de embarcação e veículo ligadas à missão; abrir, encerrar e cancelar com a trilha; respeita a abrangência.
+- [ ] **F7-05 · Entrada de posições na API** — livre (depende de F7-04 e do módulo de token de coletor da FP-02/FD-02)
+  - Onde: `src/app/api/v1/field/positions`.
+  - Pronto quando: token por aparelho ou fornecedor; limite de taxa; corpo validado; `field_devices` em `DOMAIN_TABLES`; `field_positions` e `field_checkins` em `APPEND_ONLY_TABLES`; **posição sem missão aberta, ou de quem não está na equipe, é recusada** (teste de integração); aparelho de uma organização não grava em outra.
+- [ ] **F7-06 · App de campo nativo com a missão** — livre (depende de F7-05 e da decisão da F7-01)
+  - Pronto quando: o fiscal vê a missão, liga e desliga a posição; contato manual com um toque; botão de pânico; sem sinal, posições e contatos ficam guardados e sobem depois; envia posição com a tela apagada (o Portão F7 mede); missão encerrada desliga a posição sozinha.
+- [ ] **F7-07 · Contato combinado e alertas de segurança** — livre (depende de F7-05)
+  - Pronto quando: contato não feito, pânico, fora da área, missão vencida e saída sem missão viram alarme (seção 16.2), com a última posição conhecida; limites cadastráveis; notificação no sistema e por e-mail; reconhecer e fechar com motivo; usa `alarms` (cria se a F2 ainda não criou).
+- [ ] **F7-08 · Auto de infração no app** — livre (depende de F7-04)
+  - Pronto quando: `environmental_infractions` e `environmental_infraction_photos` em `APPEND_ONLY_TABLES`; tipo de infração cadastrável com o enquadramento da organização; posição e hora do aparelho e do servidor; hash do auto e de cada foto, conferível por um código no documento impresso; retificação aponta para o original, nunca edita; funciona sem sinal.
+- [ ] **F7-09 · Painel "Embarcações e fiscalização"** — livre (depende de F7-07; a biblioteca de mapa é dependência nova de produção — pergunte antes)
+  - Pronto quando: mapa com a área da missão, embarcações, equipes, rota do dia e autos; segurança das equipes; embarcações com horas de motor e saída barrada; modo TV; respeita a abrangência; **nenhum indicador de produtividade por pessoa**.
+- [ ] **F7-10 · Portal RFID no píer** — livre (depende de F2 e F3)
+  - Pronto quando: a passagem da embarcação no píer ou na rampa abre e fecha a viagem como o portão da garagem; saída sem missão vira alarme.
+- [ ] **F7-11 · Integração com rastreador e comunicador por satélite** — livre (depende de F7-05 e do fornecedor escolhido pela direção)
+  - Pronto quando: um fornecedor integrado de ponta a ponta (posição e SOS), com o token do fornecedor; SOS do comunicador vira alarme de pânico.
+- [ ] **F7-12 · Relatórios da fiscalização** — livre (depende de F7-08)
+  - Pronto quando: missões por período e área, autos por tipo e por local, horas de motor e custo por hora por embarcação; exporta CSV, XLSX e PDF com o código de verificação.
+- [ ] **F7-13 · LGPD da posição em campo** — direção + DPO
+  - Pronto quando: relatório de impacto (RIPD) e política de uso aprovados; ciência dos servidores; registro no inventário de dados com finalidade (segurança da equipe e prova da fiscalização) e retenção das rotas.
+
+**Portão F7:** na homologação, 2 embarcações e 2 equipes simuladas por 14 dias; contato não feito
+alarmado em até 2 min depois da tolerância; pânico em até 30 s com sinal; posição fora de missão
+recusada (teste); auto com hash conferível e retificação sem perder o original; app nativo enviando
+com a tela apagada; RIPD aprovado pelo DPO.
+
+---
+
 ## F1 · Fundação pública (semanas 1–6)
 
 - [ ] **F1-01 · Naturezas jurídicas do setor público** 🟢 — livre
