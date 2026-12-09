@@ -174,7 +174,7 @@ no AD sem aprovação registrada; DPO aprovou o registro.
 `docs/16` respondidas. O barco é registro de `vehicles`, não tabela nova. A posição do fiscal só
 existe com missão aberta.*
 
-- [ ] **F7-01 · Estudo e modelo de dados** 🟢 — livre (não depende de ninguém, sem código)
+- [ ] **F7-01 · Estudo e modelo de dados** 🟢 — EM ANDAMENTO: Claude Code (Opus 5.5), branch `docs/f7-01-estudo-campo`
   - Branch: `docs/f7-01-estudo-campo`
   - Onde: `docs/19-campo-embarcacoes-fiscalizacao.md`.
   - Pronto quando:
