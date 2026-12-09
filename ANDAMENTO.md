@@ -116,6 +116,57 @@ política aprovada pelo DPO.
 
 ---
 
+## FD · Frente paralela: diretório — o AD Manager no SIGPAT (desde 09/12/2026)
+
+*Corre ao lado da F1, da F2 e da FP. Plano em `docs/16`, seção 15. O AD Manager
+(`lideratecnologiaegestao/ADManager`) é código da Lidera: pode ser reaproveitado. A coleta fica num
+conector na rede do cliente (Python, a partir do `ldap_client.py`); a análise, as telas e os
+relatórios são escritos no SIGPAT. Leitura primeiro; escrita no AD só na FD-09 em diante, desligada
+por padrão.*
+
+- [ ] **FD-01 · Laboratório de domínio e conector só de leitura** 🟢 — livre (não depende de ninguém)
+  - Branch: `feature/fd-01-conector-diretorio`
+  - Onde: `conector-diretorio/` (o `ldap_client.py` e o `config` do AD Manager, sem o Flask) + `docs/18-conector-diretorio.md`.
+  - Pronto quando:
+    - [ ] um controlador de domínio de laboratório (Samba AD em contêiner) sobe com um script e recebe uma carga sintética de mais de 1.000 contas, computadores, grupos e OUs — nenhum dado de cliente;
+    - [ ] o conector lê tudo por LDAPS, iterando a paginação, e grava um JSON local (sem enviar a lugar nenhum);
+    - [ ] um teste prova que os 1.000+ objetos vieram (a armadilha da paginação, seção 15.6);
+    - [ ] datas convertidas certo (`whenCreated` em texto, `lastLogonTimestamp` e `pwdLastSet` em número do Windows);
+    - [ ] só os atributos do catálogo são lidos; LAPS e BitLocker nunca.
+- [ ] **FD-02 · Entrada do diretório na API** — livre (depende de FD-01)
+  - Onde: `src/app/api/v1/directory/`. Mesmo modelo de token da FP-02: quem chegar primeiro cria o módulo comum de token de coletor, o outro reaproveita.
+  - Pronto quando: token por conector com escopo; limite de taxa; corpo validado antes de gravar; conector de uma organização não grava em outra (teste de integração).
+- [ ] **FD-03 · Espelho do diretório e sincronização** — livre (depende de FD-02)
+  - Pronto quando: `dir_connectors`, `dir_ous`, `dir_computers`, `dir_accounts`, `dir_groups`, `dir_memberships` em `DOMAIN_TABLES`; `dir_changes` em `APPEND_ONLY_TABLES`; leitura completa diária e incremental por `uSNChanged` a cada 15 min; objeto que some do AD fica marcado como removido, nunca apagado; 14 dias sem diferença contra uma exportação direta do laboratório.
+- [ ] **FD-04 · Conciliação bem × computador do domínio × agente** — livre (depende de FD-03; usa a FP-03 quando existir)
+  - Pronto quando: casamento série → MAC → hostname → fila de revisão; as situações da tabela 15.3 aparecem como divergência na ficha do bem e num painel; nada vira bem sem decisão humana.
+- [ ] **FD-05 · De-para OU ↔ unidade e setor** — livre (depende de FD-03)
+  - Pronto quando: cada OU pode ser ligada a uma unidade ou setor; bem lotado num setor e com computador em OU de outro gera divergência de lotação.
+- [ ] **FD-06 · Contas ↔ pessoas e devolução pendente** — livre (depende de FD-03)
+  - Pronto quando: conta casada com a pessoa por matrícula (`employeeID`) → e-mail → nome único (homônimo só com uma conta ativa); caixa funcional não casa com pessoa; conta desativada com bens sob responsabilidade gera **alerta de devolução pendente** com o termo; `employeeID` nunca exibido como CPF.
+- [ ] **FD-07 · Relatórios de inventário do diretório** — livre (depende de FD-03)
+  - Pronto quando: computadores por SO (com SO sem suporte), inativos por 30/90/180/365 dias (nunca menos de 30), por OU, matriz grupos × membros, grupos e OUs vazios, pontuação de inventário; exporta CSV, XLSX e PDF com o código de verificação.
+- [ ] **FD-08 · Saúde do diretório** — livre (depende de FD-03)
+  - Antecipa a F5-04. Pronto quando: administradores (adminCount), grupos privilegiados, administrador com senha antiga, rotação da krbtgt, SPN sujeito a kerberoasting, delegações em OU e relações de confiança viram achados em `dir_findings` com pontuação e recomendação; os achados entram como evidência do painel CIS (F5-05).
+- [ ] **FD-09 · Operações no diretório com aprovação (opcional)** — livre (depende de FD-03 e de decisão da direção)
+  - Pronto quando: desligado por padrão; ativar, desativar, mover para OU, entrar e sair de grupo, "copiar grupos e OU de outro usuário"; outra pessoa aprova (duas, se a conta for privilegiada); o conector busca a fila, guarda o antes, executa e devolve; `dir_operations` somente inclusão; conta de escrita separada da de leitura.
+- [ ] **FD-10 · Redefinição de senha (opcional)** — livre (depende de FD-09)
+  - Pronto quando: senha cifrada no navegador com a chave pública do conector, nunca gravada nem lida pelo SIGPAT; troca obrigatória no próximo logon; teste prova que a senha não aparece em log, banco nem trilha.
+- [ ] **FD-11 · Conciliação de cadastro: planilha, RH ou Google → AD (opcional)** — livre (depende de FD-09)
+  - Pronto quando: assistente com as quatro fases (cópia de segurança, simulação, aplicação num setor-piloto e em lotes por risco, revisão humana); as sete regras de decisão do AD Manager viram configuração; `employeeID` preenchido é preservado.
+- [ ] **FD-12 · Instalador do conector** — livre (depende de FD-01)
+  - Pronto quando: serviço Windows com conta gMSA (ou conta só de leitura com senha no cofre do Windows); `ldap3` (LGPLv3) sem modificação, como pacote separado, com o aviso de licença; desinstala limpo; só conexão de saída.
+- [ ] **FD-13 · Migração de quem usa o AD Manager** — direção (depende de FD-07 e FD-08)
+  - Pronto quando: lista de paridade recurso a recurso conferida; clientes do AD Manager passam ao SIGPAT; o repositório do AD Manager é arquivado.
+- [ ] **FD-14 · LGPD das contas do diretório** — direção + DPO
+  - Pronto quando: registro no inventário de dados (finalidade: gestão de ativos e segurança da informação), atributos mínimos e retenção aprovados.
+
+**Portão FD:** laboratório com mais de 1.000 objetos sincronizado por 14 dias sem diferença; todos
+os computadores do domínio de teste casados ou na fila; devolução pendente provada; nenhuma escrita
+no AD sem aprovação registrada; DPO aprovou o registro.
+
+---
+
 ## F1 · Fundação pública (semanas 1–6)
 
 - [ ] **F1-01 · Naturezas jurídicas do setor público** 🟢 — livre
@@ -243,7 +294,7 @@ política aprovada pelo DPO.
 - [ ] **F4-09 · Contratos de bens e serviços**
 - [ ] **F4-10 · Certificados digitais e domínios**
 - [ ] **F4-11 · Regras automáticas e dicionários**
-- [ ] **F4-12 · LDAP/Active Directory e SAML/OIDC**
+- [ ] **F4-12 · LDAP/Active Directory e SAML/OIDC** — a leitura do AD foi antecipada na FD (FD-01 a FD-08); aqui fica o login pelo AD e por SAML/OIDC
 
 **Portão 4:** rede da Lidera toda casada ou decidida, agentes reportando por 7 dias.
 
@@ -256,7 +307,7 @@ política aprovada pelo DPO.
 - [ ] **F5-01 · Chamado aberto pelo QR da etiqueta**
 - [ ] **F5-02 · Catálogo de serviços e SLA**
 - [ ] **F5-03 · Base de conhecimento por modelo de ativo**
-- [ ] **F5-04 · Inventário de contas e MFA**
+- [ ] **F5-04 · Inventário de contas e MFA** — contas do AD antecipadas na FD-06 e FD-08; aqui ficam as contas fora do AD e o MFA
 - [ ] **F5-05 · Painel CIS IG1 com evidências**
 - [ ] **F5-06 · Políticas e registro de treinamentos**
 - [ ] **F5-07 · Incidentes de segurança**

@@ -30,6 +30,11 @@ componentes internos — memória que some, pendrive não autorizado, disco ench
 comunicação exagerada entre máquinas — começa já, ao lado da F1 e da F2, com o osquery como base
 do Agente SIGPAT. Ver a [seção 14](#14-frente-paralela--o-agente-sigpat-na-estação-fp-desde-07122026).
 
+**Diretório (FD, desde 09/12/2026):** os recursos do AD Manager (código da própria Lidera) entram
+no SIGPAT. Um conector na rede do cliente lê o Active Directory e o SIGPAT cruza computadores,
+contas e OUs com os bens — computador sem patrimônio, máquina fantasma, servidor desligado que não
+devolveu o equipamento. Ver a [seção 15](#15-diretório-active-directory--o-ad-manager-dentro-do-sigpat-fd-desde-09122026).
+
 ---
 
 ## 1. Catálogo do GLPI → SIGPAT
@@ -441,10 +446,13 @@ flowchart TB
     P5{{"Portão 5 · gateway do prédio piloto estável há 30 dias e painel CIS em uso"}}
     F6["<b>F6 · Monitoramento de ativos</b> — semanas 33–40<br/>disponibilidade, SNMP (impressora, nobreak, switch), métricas das máquinas,<br/>problemas com dependência e manutenção programada; saúde da TI na planta"]
     FP["<b>FP · Frente paralela: Agente SIGPAT na estação</b> — desde 07/12/2026, ao lado de F1 e F2<br/>componentes internos, pendrive não autorizado, disco, memória, processador e rede;<br/>comunicação exagerada entre máquinas · antecipa partes da F4 e da F6"]
+    FD["<b>FD · Frente paralela: diretório (o AD Manager no SIGPAT)</b> — desde 09/12/2026<br/>conector de diretório, espelho do AD, conciliação bem × domínio × agente,<br/>devolução pendente, saúde do diretório · antecipa a F4-12 e a F5-04"]
     P0 --> F1 --> P1 --> F2 --> P2 --> F3 --> P3 --> F4 --> P4 --> F5 --> P5 --> F6
     P0 -.-> FP -.-> F4
+    P0 -.-> FD -.-> F4
     style F2 fill:#e7f1fb,stroke:#1565c0,stroke-width:2px
     style FP stroke-dasharray: 5 5
+    style FD stroke-dasharray: 5 5
 ```
 
 O RFID vem logo depois da base do setor público, porque é ele que vende o produto; ativos de TI e
@@ -470,6 +478,9 @@ da F2.
 | Crachá RFID vira rastreio de pessoas | Tratamento de dado pessoal sem base, desgaste com servidores | Só associação pessoa e bem; sem tela de localização de pessoas; avaliação com o DPO |
 | O servidor de produção já é compartilhado por dezenas de sistemas | Eventos em tempo real concorrendo com a produção | Medir no piloto; para secretaria de estado, servidor próprio |
 | Compra pública de hardware | O cliente público compra por licitação, com prazo próprio | Termo de referência de hardware pronto junto com a proposta do sistema |
+| Escrita no AD errada (desativar ou mover a conta errada) | O AD não tem desfazer; pessoa sem acesso no dia | Escrita desligada por padrão, aprovação de outra pessoa, valor de antes guardado, piloto num setor (seção 15.4) |
+| Conector de diretório comprometido | Leitura do diretório inteiro por terceiro | Só leitura por padrão, gMSA sem senha em arquivo, token revogável, só conexão de saída, nunca lê LAPS nem BitLocker |
+| Duas frentes paralelas (FP e FD) com uma pessoa | F1 e F2 atrasam | FD começa pelo conector (FD-01, sem depender de ninguém); se faltar gente, a FD espera a FP chegar ao portão |
 | Promessa de "conformidade CIS" | O sistema apoia; quem cumpre é a organização | Material comercial fala em apoio às 56 salvaguardas, nunca em certificação |
 
 ## 12. Perguntas para decidir antes da F1
@@ -483,6 +494,9 @@ da F2.
 - [ ] E-mail e rotinas agendadas do SIGPAT em produção — resolver antes da F1.
 - [ ] Monitoramento (F6): vem junto com ativos de TI ou é módulo vendido à parte? (decidir antes da F6, não da F1)
 - [ ] Política de uso de estação e de mídia removível da Lidera, para o piloto da frente paralela: quem redige e quando o DPO aprova?
+- [ ] Diretório (FD): em que domínio real o conector é testado depois do laboratório — a Lidera tem AD próprio, ou o primeiro é um cliente que já usa o AD Manager?
+- [ ] Diretório (FD): a escrita no AD (ativar, desativar, mover, grupos, senha) entra no produto ou o SIGPAT fica só na leitura?
+- [ ] Diretório (FD): o AD Manager continua como produto à parte até a paridade, ou para de receber recurso novo desde já?
 
 ---
 
@@ -637,6 +651,165 @@ de dados (DPO). Nenhuma tela mostra histórico de uso por pessoa — o alerta é
 em menos de 1 minuto; pente de memória retirado alarmado no boot seguinte; menos de 5% de alertas
 falsos; política de uso aprovada pelo DPO.
 
+## 15. Diretório (Active Directory) — o AD Manager dentro do SIGPAT (FD, desde 09/12/2026)
+
+**Decisão (09/12/2026):** os recursos do **AD Manager** (repositório
+`lideratecnologiaegestao/ADManager`, Python/Flask, da própria Lidera) passam a fazer parte do SIGPAT
+para **completar o inventário e a gestão de ativos**. O AD já sabe quais computadores existem no
+domínio, quem são as pessoas e em que unidade (OU) cada um está; o SIGPAT sabe o que é cada bem,
+onde está e quem responde por ele. Cruzando os dois, aparece o que nenhum dos dois vê sozinho:
+computador ligado ao domínio sem patrimônio, bem que sumiu do domínio, servidor exonerado que
+ainda responde por notebook.
+
+A leitura (inventário e conciliação) começa como **segunda frente paralela (FD)**, ao lado da FP:
+não depende de hardware nem do gateway e é testada num laboratório de domínio. A escrita no AD
+(ativar, desativar, mover, grupos, senha) vem depois, desligada por padrão, opcional por organização.
+
+**O código é nosso, então pode ser reaproveitado** — a regra do GLPI e do Zabbix não se aplica.
+O AD Manager já foi testado contra um domínio real de órgão estadual (8.570 computadores, 13.962
+contas), e as armadilhas que ele resolveu (seção 15.6) valem ouro. O que muda é onde cada parte
+roda: **a coleta fica perto do controlador de domínio, a análise vai para o SIGPAT.**
+
+### 15.1 Catálogo: o AD Manager → o SIGPAT
+
+| No AD Manager | No SIGPAT | Fase |
+| --- | --- | --- |
+| Computadores do domínio (nome, DNS, SO e versão, criado, último logon, OU, desativado) | Espelho no SIGPAT, casado com o bem e com o Agente SIGPAT (15.3) | FD |
+| Inventário por SO, com SO sem suporte (XP, 7, 8) | Painel e relatório; evidência da salvaguarda CIS 2.2 | FD |
+| Computadores inativos (envelhecimento 30/90/180/365 dias) | Candidato a recolhimento ou baixa, cruzado com a sala do bem | FD |
+| Computadores por OU e árvore de OUs | De-para OU ↔ unidade e setor do SIGPAT; divergência de lotação | FD |
+| Usuários (nome, login, e-mail, setor, cargo, matrícula, ativo, último logon, OU) | Conta casada com a pessoa responsável por bens | FD |
+| Grupos, membros e matriz grupos × membros; grupos e OUs vazios | Relatórios de higiene do diretório; inventário de contas e acessos (CIS 5 e 6) | FD |
+| Pontuação de inventário e relatório executivo (DOCX/PDF) | Pontuação no painel; relatório no leiaute do SIGPAT, com o código de verificação | FD |
+| Segurança: administradores (adminCount), grupos privilegiados, administrador com senha antiga, rotação da krbtgt, SPN sujeito a kerberoasting, delegações em OU, relações de confiança, pontuação e recomendações | Painel "Saúde do diretório" e evidências do painel CIS IG1 (F5-05) | FD |
+| Exportação XLSX, CSV, JSON, PDF com hash de verificação | Exportação do SIGPAT, com o mesmo hash | FD |
+| Auditoria em SQLite | Trilha por gatilho do SIGPAT (já existe) | FD |
+| Ativar, desativar, mover para OU por caminho, adicionar e remover de grupo, "copiar grupos e OU de outro usuário" | Operação pedida no SIGPAT, aprovada e **executada pelo conector** (15.4) | FD, opcional |
+| Redefinir senha | Idem, com a senha cifrada só para o conector (15.4) | FD, opcional |
+| Sincronização Google Workspace → AD (backup, simulação, aplicação em piloto, revisão) | Conciliação de cadastro: planilha, RH ou Google → AD, com as mesmas quatro fases | FD, opcional |
+| Login SSO pelo Windows (Kerberos) | Fica na F4-12 (login pelo AD e SAML/OIDC) | F4 |
+
+### 15.2 O conector de diretório
+
+O AD Manager fala direto com o controlador de domínio pela rede interna. O SIGPAT está na nuvem e
+**nunca abre conexão para dentro do cliente**. A ponte é o **Conector de Diretório SIGPAT**, um
+serviço pequeno numa máquina do domínio:
+
+```mermaid
+flowchart LR
+    subgraph C["Rede do cliente"]
+        DC["Controlador de domínio"] -- "LDAPS 636 · só leitura" --> K["Conector de Diretório<br/><small>serviço Windows · conta gMSA</small>"]
+    end
+    subgraph S["SIGPAT (nuvem)"]
+        I["Entrada do diretório<br/><small>token por conector</small>"] --> E["Espelho do diretório"]
+        E --> R["Conciliação<br/><small>bem × domínio × agente</small>"]
+        O["Fila de operações<br/><small>aprovadas</small>"]
+    end
+    K -- "HTTPS de saída: mudanças" --> I
+    O -. "busca e executa (opcional)" .-> K
+```
+
+- **Base:** o `ldap_client.py` e as regras do AD Manager, sem o Flask, empacotados como serviço
+  Windows. A pontuação, os relatórios e as telas são reescritos no SIGPAT (TypeScript) sobre o
+  espelho no banco — mais rápido que consultar o LDAP a cada tela, que é o que o AD Manager faz
+  hoje (com cache de 5 minutos).
+- **Credencial:** conta de serviço gerenciada do AD (gMSA), sem senha em arquivo; na falta dela,
+  conta comum só de leitura, com a senha no cofre do Windows. Escrita só com uma segunda conta,
+  delegada por OU, e só se a organização ligar.
+- **Sincronização:** leitura completa uma vez por dia (pega o que foi apagado) e incremental por
+  `uSNChanged` a cada 15 minutos, sempre no mesmo controlador. Objeto que some do AD é marcado como
+  removido no espelho, nunca apagado.
+- **Atributos mínimos:** só o que o catálogo usa. O conector **nunca lê** a senha local do LAPS nem a
+  chave de recuperação do BitLocker; se a máquina está cifrada, quem diz é o Agente SIGPAT.
+- **Dependências:** `ldap3` é **LGPLv3** — vai sem modificação, como pacote separado dentro do
+  instalador, com o aviso de licença (a LGPL permite assim). `pyspnego` (MIT), `winkerberos`
+  (Apache 2.0) e `pywin32` (PSF) sem restrição.
+
+### 15.3 Conciliação: bem × computador do domínio × Agente SIGPAT
+
+É aqui que o diretório completa o inventário. Cada computador do AD é casado com o bem
+(nome e DNS da máquina contra o hostname da ficha) e com o Agente SIGPAT da FP (que traz a série).
+O casamento segue a regra da casa: série → MAC → hostname → fila de revisão; nada vira bem sem
+decisão humana.
+
+| Situação | O que significa | O que o SIGPAT faz |
+| --- | --- | --- |
+| No domínio, sem bem | Computador sem patrimônio (comprado por fora, doado, emprestado, pessoal) | Fila de revisão: cadastrar como bem ou justificar |
+| Bem de TI ativo, fora do domínio | Máquina não ingressada, ou bem que já devia ter baixa | Divergência na ficha do bem |
+| No domínio, sem logon há mais de 90 dias | Máquina fantasma: guardada, quebrada ou sumida | Pede conferência física (ou o RFID diz onde está, F2) e sugere desativar a conta |
+| Conta do computador desativada, bem em uso | AD e patrimônio desencontrados | Divergência na ficha do bem |
+| OU do computador ≠ unidade do bem | Bem lotado num setor e usado em outro | Divergência de lotação, pelo de-para OU ↔ unidade |
+| SO sem suporte (XP, 7, 8, 2008…) | Risco de segurança | Lista para substituição; evidência CIS 2.2 |
+| Conta de pessoa desativada com bens sob responsabilidade | Servidor exonerado, aposentado ou transferido que não devolveu o equipamento | **Alerta de devolução pendente** para o patrimônio, com o termo de responsabilidade |
+| Responsável pelo bem sem conta no domínio | Cadastro de pessoas desatualizado | Divergência no cadastro de pessoas |
+
+A conta é casada com a pessoa por **matrícula** (`employeeID`) → e-mail institucional → nome
+completo único — a mesma ordem de confiança da sincronização Google → AD. O alerta de devolução
+pendente é o recurso mais forte para o setor público: no órgão, a exoneração chega ao AD antes de
+chegar ao patrimônio.
+
+### 15.4 Operações no diretório (opcional, desligado por padrão)
+
+O AD não tem desfazer. Por isso a escrita só existe se a organização ligar, e nunca sai direto do
+SIGPAT para o controlador:
+
+1. Quem pede registra a operação no SIGPAT (ativar, desativar, mover para OU, entrar ou sair de
+   grupo, "copiar grupos e OU de outro usuário" para um servidor novo, redefinir senha).
+2. Outra pessoa aprova (operação em conta privilegiada exige duas aprovações).
+3. O conector busca a fila, guarda o valor de antes, executa e devolve o resultado.
+4. Tudo vai para a trilha: quem pediu, quem aprovou, o antes e o depois.
+
+**Senha:** a nova senha é cifrada no navegador com a chave pública do conector, nunca é gravada
+nem lida pelo SIGPAT, e a conta fica obrigada a trocar no próximo logon.
+
+**Conciliação de cadastro** (a sincronização Google → AD generalizada): as quatro fases do AD
+Manager viram um assistente — cópia de segurança dos atributos de todos, simulação com a planilha
+do que muda, aplicação primeiro num setor-piloto e depois em lotes separados por risco (preencher
+vazio antes de substituir), e revisão humana dos casos ambíguos. As sete regras de decisão viram
+configuração da organização.
+
+### 15.5 Dados
+
+| Tabela | O que guarda | Tipo |
+| --- | --- | --- |
+| `dir_connectors` | Conector: domínio, versão, token, controlador usado, última sincronização | Domínio, auditada |
+| `dir_ous` | Árvore de OUs e o de-para com unidade e setor | Domínio, auditada |
+| `dir_computers` | Computador do domínio: nome, DNS, SO, versão, criado, último logon, OU, desativado, bem casado | Domínio, auditada |
+| `dir_accounts` | Conta de pessoa: login, nome, e-mail, matrícula, setor, cargo, ativo, último logon, OU, pessoa casada | Domínio, auditada |
+| `dir_groups` / `dir_memberships` | Grupos e quem é membro | Domínio, auditada |
+| `dir_changes` | Cada mudança vista no AD (entrou, saiu, mudou de OU, desativou) | Somente inclusão |
+| `dir_operations` | Operação pedida, aprovações, valor de antes, resultado | Somente inclusão |
+| `dir_findings` | Achados de saúde do diretório por varredura, com pontuação | Somente inclusão |
+
+### 15.6 O que o AD Manager já aprendeu (e o SIGPAT não pode esquecer)
+
+- **Paginação:** sem iterar o cookie de resultados paginados (OID `1.2.840.113556.1.4.319`), o AD
+  devolve os primeiros 1.000 objetos e **o resto some sem erro**. Teste obrigatório com mais de
+  1.000 objetos.
+- **`lastLogonTimestamp` atrasa até 14 dias** (é replicado de propósito com folga). "Inativo" nunca
+  com menos de 30 dias; o envelhecimento começa em 30.
+- **Datas em dois formatos:** `whenCreated` é texto (GeneralizedTime); `lastLogonTimestamp` e
+  `pwdLastSet` são números do Windows (100 ns desde 1601). Filtro com o formato errado volta vazio.
+- **Filtro de grupo:** o filtro por bit de `groupType` não funcionou em todo controlador; a
+  igualdade simples funcionou.
+- **`employeeID` guarda a matrícula, não o CPF.** Nunca sobrescrever, nunca exibir como CPF.
+- **Caixa funcional de setor** cadastrada com o CPF de quem administra não é a pessoa: casar por
+  ela ligaria um setor a uma pessoa.
+- **Homônimo** só casa se houver exatamente uma conta ativa com aquele nome.
+
+### 15.7 LGPD e segurança
+
+As contas do AD são dados pessoais de servidores e empregados. O espelho guarda só os atributos do
+catálogo; o registro no inventário de dados traz finalidade (gestão de ativos e segurança da
+informação) e retenção. As telas de conta respeitam a abrangência: o patrimônio de uma secretaria
+não vê as contas de outra. O conector é ativo crítico: token próprio, revogável, e só faz conexão
+de saída.
+
+**Portão FD:** um laboratório de domínio com mais de 1.000 objetos sincronizado por 14 dias sem
+diferença contra uma exportação direta do AD; todos os computadores do domínio de teste casados ou
+na fila de revisão; o alerta de devolução pendente provado; nenhuma escrita no AD sem aprovação
+registrada; registro no inventário de dados aprovado pelo DPO.
+
 ## Fontes
 
 - [GLPI — página de recursos (lista de módulos)](https://www.glpi-project.org/en/features/)
@@ -655,6 +828,11 @@ falsos; política de uso aprovada pelo DPO.
 - [osquery — repositório (licença dupla Apache 2.0 ou GPLv2)](https://github.com/osquery/osquery)
 - [Microsoft — evento 6416, dispositivo externo reconhecido](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-6416)
 - [Microsoft — auditoria de atividade PnP](https://learn.microsoft.com/fr-fr/windows/security/threat-protection/auditing/audit-pnp-activity)
+- AD Manager — repositório privado `lideratecnologiaegestao/ADManager` (código da Lidera; `ldap_client.py`, `inventario_service.py`, `seguranca_service.py`, `sincronizacao-google-ad/`)
+- [ldap3 — licença LGPLv3 (PyPI)](https://pypi.org/project/ldap3/)
+- [RFC 2696 — resultados paginados no LDAP (controle 1.2.840.113556.1.4.319)](https://www.rfc-editor.org/rfc/rfc2696)
+- [Microsoft — `msDS-LogonTimeSyncInterval`, a folga do `lastLogonTimestamp` (padrão 14 dias)](https://learn.microsoft.com/en-us/windows/win32/adschema/a-msds-logontimesyncinterval)
+- [Microsoft — contas de serviço gerenciadas de grupo (gMSA)](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-managed-service-accounts/group-managed-service-accounts/group-managed-service-accounts-overview)
 
 **Não conferidos nesta versão:** os canais RFID permitidos pela Anatel, o LLRP como padrão GS1 (as
 páginas oficiais recusaram o acesso) e os títulos de cada salvaguarda na planilha oficial do CIS

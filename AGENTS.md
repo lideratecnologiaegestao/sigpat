@@ -53,6 +53,13 @@ e por quê — não declare sucesso sem a saída.
    (templates) dele. Modelos de monitoramento são escritos do zero a partir das MIBs dos
    fabricantes. Coletores de métricas abertos e permissivos (node_exporter, Apache 2.0;
    windows_exporter, MIT) podem ser usados sem modificação.
+   **AD Manager: o código é da Lidera e pode ser reaproveitado** (repositório privado
+   `lideratecnologiaegestao/ADManager`, base do `conector-diretorio/`). Só a dependência `ldap3` é
+   **LGPLv3**: vai sem modificação, como pacote separado, com o aviso de licença — nunca copie
+   trecho dela para o nosso código. O conector **nunca lê** a senha do LAPS nem a chave do
+   BitLocker, e **nunca escreve no AD sem uma operação aprovada** na fila do SIGPAT (`docs/16`,
+   seção 15.4). Teste do diretório usa só o laboratório com dados sintéticos — dado de domínio de
+   cliente (exportação, CSV, nome de servidor) não entra no git.
 6. **Os nomes "GLPI" e "Zabbix" não aparecem** em tela, mensagem, manual, relatório ou material
    para cliente. Para o usuário, o coletor é o "Agente de Inventário SIGPAT". Comentário de código
    pode citar.

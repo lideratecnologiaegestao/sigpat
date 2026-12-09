@@ -48,6 +48,7 @@ aqui está o fluxo.
 - [ ] Tem teste que prova o comportamento novo (e o bug, se for correção)?
 - [ ] Nenhum segredo, dump ou dado pessoal no diff?
 - [ ] Nenhum código (nem modelo) vindo do GLPI ou do Zabbix, e os nomes deles fora das telas?
+- [ ] Mexeu no diretório (FD)? Nenhum dado de domínio de cliente no git, e nenhuma escrita no AD fora da fila aprovada?
 - [ ] Migração nova em vez de migração editada?
 - [ ] O manual precisa mudar?
 
