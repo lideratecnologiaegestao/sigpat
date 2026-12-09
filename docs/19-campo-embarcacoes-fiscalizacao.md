@@ -15,15 +15,16 @@
 | Posição em segundo plano | **Página web não envia posição com a tela apagada** (norma do W3C). Caminho: Capacitor + plugin de geolocalização em segundo plano (MIT) e fila em SQLite. O teste em aparelho real **ainda não foi feito** | 3 |
 | Satélite | Garmin inReach (plano Professional), ZOLEO e RockFLEET **empurram** posição e SOS ao servidor. SPOT só deixa consultar a cada 2,5 min e os termos no Brasil proíbem rastreamento comercial | 4 |
 | Mapa | MapLibre + react-map-gl + terra-draw. Base: OpenFreeMap para começar e recorte PMTiles da região no MinIO para produção e uso sem sinal | 5 |
-| Banco | PostGIS 3.6 ativo em HML e produção desde 09/12/2026. Posições em `geometry(Point, 4326)`, particionadas por mês; área da missão em `geometry(MultiPolygon, 4326)`. Esquema revisado no papel do `dba-postgres`: o `geometry` do Drizzle ignora o SRID e o drizzle-kit não enxerga tabela particionada, e o modelo contorna os dois | 6 |
+| Banco | PostGIS 3.6 ativo em HML e produção desde 09/12/2026. Posições em `geometry(Point, 4326)`; área da missão em `geometry(MultiPolygon, 4326)`. Esquema revisado no papel do `dba-postgres`: o `geometry` do Drizzle ignora o SRID e o drizzle-kit não enxerga tabela particionada; o modelo contorna os dois | 6 |
 
-**Decisões que não são do código** (seção 7). Pedem aprovação antes da F7-04:
+**Decidido em 09/12/2026:** tudo fica guardado para sempre e tudo vai para a auditoria, num **banco
+de auditoria separado** do principal, alimentado por uma fila local (seção 7.2; tarefa AUD-01).
+
+**Ainda pedem decisão** antes da F7-04 (seção 7):
 
 1. **Bloquear UPDATE** no auto de infração, nas fotos, nas posições e nos contatos. Hoje o "somente
    inclusão" bloqueia só DELETE. Mexe em auditoria e muda o jeito de fazer migração nessas tabelas.
-2. **Retenção das posições** × "nada se apaga". Proposta: partição mensal, com descarte da partição
-   inteira no prazo que a direção e o DPO definirem. Até lá, nada é descartado.
-3. **Numeração do auto sem sinal e na retificação**: talão de números por aparelho; o jurídico diz
+2. **Numeração do auto sem sinal e na retificação**: talão de números por aparelho; o jurídico diz
    se o número pode ter buracos e se a retificação mantém o número.
 
 ## 1. Embarcação: o que a Marinha exige
@@ -286,14 +287,11 @@ Convenções:
      `ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON($1), 4326))`;
    - a leitura em GeoJSON é **explícita** na consulta (`sql\`ST_AsGeoJSON(area)::json\``). Sem ela,
      o `customType` recebe o binário EWKB em hexadecimal.
-2. **O drizzle-kit 0.30 não enxerga tabela particionada.** A introspecção só lê tabelas comuns, views
-   e views materializadas. O pai particionado fica invisível e as partições aparecem como tabelas
-   soltas. Se `field_positions` estiver no esquema lido pelo `drizzle.config.ts`, o `db:push` tenta
-   criar o pai de novo e apagar as partições. O `generate --custom` também não atualiza o snapshot,
-   então o próximo `db:generate` criaria a tabela sem partição. **Solução:**
-   - declarar `field_positions` (e `field_positions_retidas`) num arquivo **fora** de `src/db/schema/index.ts`, importado só pela aplicação;
-   - criar a tabela em migração SQL escrita à mão (`drizzle-kit generate --custom`);
-   - `tablesFilter: ["!field_positions*"]` e `extensionsFilters: ["postgis"]` no `drizzle.config.ts`. Sem o segundo, o `db:push` tenta apagar a `spatial_ref_sys` do PostGIS. Os dois filtros só valem para o `push`; o deploy usa o `db:migrate`.
+2. **O drizzle-kit 0.30 não enxerga tabela particionada.** A introspecção só lê tabelas comuns,
+   views e views materializadas. Esse foi um dos motivos para **não particionar** `field_positions`
+   (6.4). No `drizzle.config.ts` entra `extensionsFilters: ["postgis"]`: sem ele, o `db:push` tenta
+   apagar a tabela `spatial_ref_sys` do PostGIS. O filtro só vale para o `push`; o deploy usa o
+   `db:migrate`.
 3. **Os testes não acham o PostGIS.** `tests/preparar-banco.ts` e `tests/ambiente.ts` usam
    `search_path=sigpat_test`, e o tipo `geometry` e as funções `ST_*` moram em `public`. Na F7-04:
    - `search_path=sigpat_test,public` nos dois arquivos;
@@ -409,28 +407,28 @@ copiam o polígono para o `audit_log`. É aceitável neste volume.
 - No celular, o `identificador` é um código gerado pelo app na instalação, **não o IMEI**. O IMEI do
   celular do servidor é dado pessoal, e o SIGPAT não precisa dele.
 
-### 6.4 Posições (somente inclusão, particionada)
+### 6.4 Posições (somente inclusão)
 
-**`field_positions`**, particionada por mês em `capturada_em`. A partição precisa ser pela hora de
-captura: particionar pela hora de chegada quebraria a idempotência, porque o reenvio muda essa hora.
+**`field_positions`**, tabela comum, **sem partição**. Como tudo fica guardado para sempre (decisão
+de 09/12/2026, seção 7.2), não há partição a descartar. Com isso desaparecem os problemas do
+drizzle-kit com tabela particionada (6.0, item 2).
 
 | Coluna | Tipo | Regra |
 | --- | --- | --- |
+| `id` | `pk()` (bigserial) | — |
 | `organization_id`, `mission_id`, `device_id` | `bigint NOT NULL` | FK composta `(mission_id, organization_id)` → `field_missions (id, organization_id)`: posição de uma organização não cai em missão de outra |
 | `user_id`, `vehicle_id` | `bigint`, nulos | `CHECK (user_id IS NOT NULL OR vehicle_id IS NOT NULL)` |
 | `geom` | `geometry(Point, 4326) NOT NULL` | `CHECK (ST_X(geom) BETWEEN -180 AND 180 AND ST_Y(geom) BETWEEN -90 AND 90)` |
 | `precisao_m`, `altitude_m`, `velocidade_ms`, `rumo_graus` | `real` | `precisao_m >= 0`, `velocidade_ms >= 0`, `rumo_graus >= 0 AND rumo_graus < 360` |
 | `bateria_pct` | `smallint` | `BETWEEN 0 AND 100` |
-| `capturada_em` | `timestamptz NOT NULL`, em milissegundos inteiros | Hora do aparelho corrigida (ver relógio); **chave da partição** |
+| `capturada_em` | `timestamptz NOT NULL`, em milissegundos inteiros | Hora do aparelho corrigida (ver relógio) |
 | `relogio_desvio_s` | `integer` | Diferença entre o relógio do aparelho e o do servidor no envio |
 | `created_at` | `timestamptz NOT NULL DEFAULT now()` | Hora de chegada (sem uma segunda coluna `recebida_em`) |
 | `fonte` | enum `posicao_fonte`: `app`, `rastreador`, `satelite` | — |
 | `origem_id` | `varchar(64) NOT NULL` | Código da mensagem, gerado no app ou vindo do fornecedor |
 
-- **Chave primária `(device_id, capturada_em, origem_id)`, sem coluna `id`.** Numa tabela
-  particionada, a PK precisa conter a chave da partição. Nada aponta para uma posição por id, e a
-  mesma chave serve à idempotência (`ON CONFLICT DO NOTHING`) e ao "último contato do aparelho".
-- **Idempotência exige a mesma hora no reenvio.** O app guarda `capturada_em` em milissegundos
+- **Idempotência**: `UNIQUE (device_id, capturada_em, origem_id)`, com `ON CONFLICT DO NOTHING`. O
+  mesmo índice responde "último contato do aparelho". O app guarda `capturada_em` em milissegundos
   inteiros no SQLite e reenvia o mesmo valor; a API aplica `date_trunc('milliseconds', ...)`. Hora
   com outra precisão geraria uma segunda linha.
 - **Relógio errado é problema de segurança.** Com a hora errada, todas as posições do aparelho seriam
@@ -441,19 +439,16 @@ captura: particionar pela hora de chegada quebraria a idempotência, porque o re
   missão e enviada depois que ela fechou (fila sem sinal): **aceita**. Capturada fora: recusada.
   O banco também recusa captura mais de 5 min no futuro: `CHECK (capturada_em <= created_at + interval '5 minutes')`.
   Teste de integração para os três casos.
-- **Partições**: a migração cria 12 meses à frente, e uma rotina mensal mantém pelo menos 3. A
-  partição `DEFAULT` existe só como rede de segurança: **qualquer linha nela gera alarme**. Criar a
-  partição de um mês com linhas desse mês na DEFAULT falha, e mover essas linhas esbarraria na guarda.
 - **Índices**: `(mission_id, user_id, capturada_em DESC) WHERE user_id IS NOT NULL` e
-  `(mission_id, vehicle_id, capturada_em DESC) WHERE vehicle_id IS NOT NULL`. Toda consulta leva
-  `capturada_em >= missao.aberta_em`; sem isso não há poda de partição e a consulta varre todos os
-  meses. Sem índice GIST: a consulta é sempre por missão e tempo.
-- **FK**: da particionada para as outras tabelas, sim. **Para** a particionada, nunca.
-- **Identidade e gatilhos no PG 17**: gatilho por linha no pai é clonado nas partições futuras;
-  conferir no teste da F7-04.
+  `(mission_id, vehicle_id, capturada_em DESC) WHERE vehicle_id IS NOT NULL`. Sem índice GIST: a
+  consulta é sempre por missão e tempo.
 - **Volume**: uma posição a cada 2 min, 8 h por dia, dá 240 por aparelho por dia. Com 20 aparelhos em
-  250 dias, são ~1,2 milhão de linhas e **~400 MB por ano** com os índices. Não é problema de tamanho;
-  a retenção é questão de LGPD (7.2).
+  250 dias, são ~1,2 milhão de linhas e ~400 MB por ano no banco principal, com os índices. Cada
+  posição também gera uma linha no banco de auditoria (seção 7.2), mais ~1 GB por ano. Isso é pouco
+  para o Postgres. **Se o volume passar de ~100 milhões de linhas** (centenas de aparelhos, ou
+  rastreadores a cada poucos segundos), a tabela pode virar partição de uma tabela nova sem ser
+  reescrita: anexa-se a tabela atual com um CHECK validado antes. A decisão fica para quando o
+  volume aparecer.
 
 ### 6.5 Contatos e pânico (somente inclusão)
 
@@ -496,8 +491,8 @@ dispositivos legais e sanção cabível, conferidos pelo jurídico da organizaç
   com o tempo, porque `real`, microssegundos, fuso e geometria mudam na ida e volta.
 - **Reenvio divergente**: mesmo `origem_id` com outro hash → a API responde 409, não ignora.
 - Índices: `GIST (geom)` (mapa de autos), `(organization_id, lavrado_em_aparelho DESC)` e `(mission_id)`.
-- Esta tabela, as fotos, as ciências e os termos **mantêm a auditoria do INSERT** (`trg_audit`). O
-  volume é baixo, e o registro de quem enviou, de que endereço e em qual requisição importa para um
+- Esta tabela, as fotos, as ciências e os termos são **auditados no INSERT**, como todas as tabelas
+  da F7 (seção 7.2). O registro de quem enviou, de que endereço e em qual requisição importa para um
   documento com valor de prova.
 
 **`environmental_infraction_ciencias`**: um evento por tentativa de dar ciência ao autuado.
@@ -544,8 +539,7 @@ O que vem junto, e precisa estar claro antes de aprovar:
   migração. Coluna nova nessas tabelas vem sempre com `DEFAULT` constante. Senão, o UPDATE falha e,
   como o lote de migrações é uma transação só, aborta o deploy inteiro.
 - **`DROP`, `DETACH` e `TRUNCATE` passam por cima de qualquer gatilho de linha.** O mínimo é um
-  gatilho `BEFORE TRUNCATE` por comando nas tabelas protegidas. Ele não é copiado para as
-  partições. A garantia contra `DROP` exige um *event trigger*, que pede superusuário.
+  gatilho `BEFORE TRUNCATE` por comando nas tabelas protegidas. A garantia contra `DROP` exige um *event trigger*, que pede superusuário.
 - **O gatilho não é a garantia final.** A aplicação conecta ao banco como dona das tabelas, e o dono
   não perde privilégio; o `REVOKE ... FROM PUBLIC` de hoje não o atinge. A defesa de verdade é
   separar o papel das migrações do papel da aplicação, que ficaria só com INSERT e SELECT nessas
@@ -553,19 +547,29 @@ O que vem junto, e precisa estar claro antes de aprovar:
 
 Mexe em auditoria: **precisa de aprovação** antes da F7-04 (regra do `AGENTS.md`).
 
-### 7.2 Retenção das posições
+### 7.2 Guarda e auditoria: decidido em 09/12/2026
 
-"Nada se apaga" e a LGPD (necessidade e prazo) puxam em sentidos opostos. Proposta:
+**Decisão da direção: tudo fica guardado para sempre e tudo vai para a auditoria.** Isso vale para
+posições, contatos, autos, fotos, ciências e termos.
 
-- `field_positions` particionada por mês desde o começo. Particionar depois é possível, mas dá mais
-  trabalho;
-- **até a direção e o DPO decidirem o prazo, nada é descartado**;
-- decidido o prazo, o descarte é da **partição inteira** (`DETACH` e `DROP`), nunca linha a linha, por
-  um procedimento que grava `PURGE` na trilha de auditoria (período, linhas e quem autorizou);
-- antes do descarte, as posições das **missões com auto de infração** são copiadas para
-  `field_positions_retidas` (somente inclusão, mesma chave), porque seguem o prazo do auto.
+- **Nada é descartado.** Não há prazo de retenção para as rotas, nem partição para descartar (6.4).
+- **Toda tabela da F7 é auditada.** Isso inclui as de somente inclusão, que hoje ficam fora do
+  gatilho de auditoria: nelas, o gatilho audita o INSERT.
+- **O banco de auditoria é separado do banco principal**, o que muda o SIGPAT inteiro, não só a F7.
+  Desenho escolhido:
+  - **fila local**: o gatilho grava a alteração numa fila dentro do banco principal, na mesma
+    transação, e nada se perde;
+  - **envio**: um processo copia a fila, em ordem, para o banco `sigpat_auditoria`, no mesmo
+    servidor e com usuário próprio. A aplicação só insere e lê ali; nunca altera nem apaga;
+  - **se o banco de auditoria cair**, o SIGPAT continua funcionando, e a fila esvazia quando ele
+    voltar. A fila só é esvaziada depois que o banco de auditoria confirma o recebimento.
 
-É exceção à regra do projeto: **decisão da direção e do DPO** (F7-13).
+  É a tarefa **AUD-01** do `ANDAMENTO.md`, que vem **antes** da F7-04: as tabelas da F7 já nascem
+  auditadas no banco separado. Nesse desenho, auditar as posições não dobra o banco principal.
+- **LGPD**: guardar para sempre precisa de base legal escrita. No setor público, a guarda de
+  documentos e registros segue a legislação de arquivos e a tabela de temporalidade do órgão. O DPO
+  registra a base e a finalidade no RIPD (F7-13). A regra de **quem vê** a rota continua a da seção
+  16.6 do plano: só a coordenação da fiscalização.
 
 ### 7.3 Número do auto sem sinal e na retificação
 

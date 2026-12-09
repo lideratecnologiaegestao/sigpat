@@ -936,7 +936,7 @@ volume de produção (política de uso). Provedores comparados e recomendação 
 | `field_missions` | Missão: tipo (lista cadastrável), unidade, área (polígono), início e fim previstos, intervalo de contato, tolerância, situação, coordenação | Domínio, auditada |
 | `field_mission_members` | Quem está na missão, papel (chefe da equipe), aparelho usado | Domínio, auditada |
 | `field_devices` | Celular, rastreador ou comunicador: tipo, fornecedor, identificador, token, último contato | Domínio, auditada |
-| `field_positions` | Posição: missão, pessoa ou embarcação, latitude, longitude, precisão, hora do aparelho, hora recebida, fonte | Somente inclusão, retenção da política |
+| `field_positions` | Posição: missão, pessoa ou embarcação, latitude, longitude, precisão, hora do aparelho, hora recebida, fonte | Somente inclusão, guardada para sempre e auditada |
 | `field_checkins` | Contato manual, automático ou pânico | Somente inclusão |
 | `environmental_infractions` | Auto de infração: número, missão, tipo, autuado, descrição, posição, hora do aparelho e recebida, hash, retificação de | Somente inclusão |
 | `environmental_infraction_photos` | Foto do auto: arquivo, hash, hora e posição da foto | Somente inclusão |
@@ -960,8 +960,8 @@ prédio por horas. Por isso:
 - **Finalidade escrita:** segurança da equipe e prova da fiscalização. Nenhum painel de
   produtividade por pessoa (quilômetros andados, tempo parado) — o painel é da missão.
 - **Quem vê:** só a coordenação da fiscalização da organização, pela abrangência.
-- **Retenção:** as rotas ficam pelo prazo da política; posição ligada a um auto de infração segue o
-  prazo do auto.
+- **Guarda:** as rotas ficam guardadas para sempre e vão para a auditoria, num banco separado do
+  principal (decisão de 09/12/2026; `docs/19`, seção 7.2). A base legal fica no RIPD.
 - **Antes de ligar:** relatório de impacto (RIPD), política de uso aprovada pelo encarregado de dados
   e ciência dos servidores — na mesma linha da FP (seção 14.3).
 
