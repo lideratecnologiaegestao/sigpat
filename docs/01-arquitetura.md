@@ -5,7 +5,7 @@
 
 ## Visão em uma frase
 
-Aplicação **full-stack Next.js 15 (App Router)** em TypeScript estrito, sobre **PostgreSQL 18 +
+Aplicação **full-stack Next.js 15 (App Router)** em TypeScript estrito, sobre **PostgreSQL 17/18 +
 Drizzle ORM**, com UI em **Tailwind + Radix**, sessão e RBAC próprios, e **auditoria garantida por
 gatilho no banco**.
 
@@ -15,7 +15,7 @@ gatilho no banco**.
 |--------|-----------|
 | **Framework** | Next.js 15 — App Router, React Server Components, Server Actions |
 | **Linguagem** | TypeScript estrito |
-| **Banco** | PostgreSQL 18 |
+| **Banco** | PostgreSQL 17 ou 18 com a extensão **PostGIS 3.6** (mapas e posições da F7) |
 | **ORM** | Drizzle ORM + drizzle-kit, migrações versionadas em `src/db/migrations/` |
 | **Driver** | `postgres` (postgres.js) |
 | **UI** | TailwindCSS + Radix Slot + `class-variance-authority` + `lucide-react` |
@@ -112,9 +112,15 @@ Resumo; o detalhe está em [04](04-seguranca-auditoria.md).
 
 ## Deploy
 
-Instalação direta: Node.js 20+ e PostgreSQL 18. `npm run build && npm start`, com as migrações e
-os gatilhos aplicados antes. **HTTPS é requisito de funcionalidade**, não só de segurança: sem
+Instalação direta: Node.js 20+ e PostgreSQL 17 ou 18 com PostGIS 3.6. `npm run build && npm start`,
+com as migrações e os gatilhos aplicados antes. **HTTPS é requisito de funcionalidade**, não só de segurança: sem
 ele o navegador bloqueia câmera e NFC, e a leitura de etiquetas pelo celular deixa de funcionar.
 
 Backup por `pg_dump` (`npm run db:backup`), com `PG_BIN_DIR` apontando para a pasta dos binários
 quando eles não estiverem no PATH. Passo a passo em [COMO-RODAR](../COMO-RODAR.md).
+
+**PostGIS.** O superusuário criou a extensão em HML (`sigpat_hml`) e em produção (`sigpat`) em
+09/12/2026 (versão 3.6.4). O papel da aplicação usa os tipos e as funções, mas não cria extensões.
+Dev e CI usam a imagem `postgis/postgis:17-3.6`. As migrações que dependem dela começam com
+`CREATE EXTENSION IF NOT EXISTS postgis`, que não faz nada onde ela já existe. Como o `pg_dump`
+leva a extensão, **restaurar um backup exige um servidor com PostGIS instalado**.

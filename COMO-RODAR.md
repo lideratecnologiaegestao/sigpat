@@ -7,11 +7,16 @@ Quem vai **usar** o SIGPAT procura o [Manual do SIGPAT](docs/manual/README.md).
 
 - **Node.js 20+**
 - **PostgreSQL 18** (no Windows, o serviço `postgresql-x64-18`)
-- Um banco e um usuário para a aplicação. O usuário precisa poder criar funções e gatilhos:
+- **PostGIS 3.6** para o PostgreSQL instalado. No Windows, ele vem pelo Stack Builder, em
+  *Spatial Extensions*. No Docker, use a imagem `postgis/postgis:17-3.6`.
+- Um banco e um usuário para a aplicação. O usuário precisa poder criar funções e gatilhos.
+  A extensão é criada pelo **superusuário** (`postgres`), dentro do banco da aplicação:
 
 ```sql
 CREATE USER sigpat WITH PASSWORD 'defina-uma-senha';
 CREATE DATABASE sigpat OWNER sigpat;
+\c sigpat
+CREATE EXTENSION IF NOT EXISTS postgis;
 ```
 
 ## Primeira instalação
