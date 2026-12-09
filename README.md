@@ -241,6 +241,7 @@ da mesma fonte (`src/conteudo/manual/`) e são regenerados com `npm run docs:man
 | 14 | [Listas cadastráveis](docs/14-listas-cadastraveis.md) | Como não existe lista fixa no código |
 | 15 | [Testes](docs/15-testes.md) | O que é coberto e como o banco de teste funciona |
 | **16** | **[Plano RFID, ativos de TI e frota](docs/16-plano-rfid-ti-frota.md)** | **Próxima frente: catálogo, mercado, RFID, CIS IG1, roteiro** |
+| 19 | [Campo: embarcações e fiscalização](docs/19-campo-embarcacoes-fiscalizacao.md) | Estudo da F7: Marinha, auto de infração, posição em campo, satélite, mapa, PostGIS |
 
 Diagramas em Mermaid: [arquitetura](docs/diagramas/arquitetura.md) · [ER](docs/diagramas/er-diagram.md) · [check-out/check-in](docs/diagramas/fluxo-checkout.md) · [auditoria](docs/diagramas/fluxo-auditoria.md) · [inventário](docs/diagramas/fluxo-inventario.md) · [estados do ativo](docs/diagramas/estados-ativo.md)
 

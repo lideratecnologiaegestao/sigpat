@@ -178,12 +178,13 @@ existe com missão aberta.*
   - Branch: `docs/f7-01-estudo-campo`
   - Onde: `docs/19-campo-embarcacoes-fiscalizacao.md`.
   - Pronto quando:
-    - [ ] as normas da Marinha (NORMAM) conferidas: inscrição da embarcação, documentos obrigatórios, categorias de habilitação náutica e qual vale para conduzir embarcação de órgão público — com a fonte;
-    - [ ] o auto de infração ambiental conferido (Lei 9.605/98, Decreto 6.514/08): campos obrigatórios e o que é configuração de cada organização — com a fonte;
-    - [ ] geolocalização em segundo plano testada num Android e num iPhone: PWA × app nativo (Capacitor), com tela apagada, e o consumo de bateria em 4 horas;
-    - [ ] dois ou três rastreadores e comunicadores por satélite comparados pela forma de integração (API, webhook, protocolo) e pelo custo mensal, sem escolher fornecedor;
-    - [ ] provedores de base cartográfica comparados (custo, licença, mapa sem sinal);
-    - [ ] o esquema da seção 16.5 revisado com o `dba-postgres`, com as colunas e os índices de cada tabela.
+    - [x] as normas da Marinha (NORMAM) conferidas: inscrição da embarcação, documentos obrigatórios, categorias de habilitação náutica e qual vale para conduzir embarcação de órgão público — com a fonte (`docs/19` seção 1; o site da Marinha recusou acesso, então o texto veio de cópias de 2024 e há pontos para confirmar com a Capitania, listados na seção 9);
+    - [x] o auto de infração ambiental conferido (Lei 9.605/98, Decreto 6.514/08): campos obrigatórios e o que é configuração de cada organização — com a fonte (`docs/19` seção 2);
+    - [ ] geolocalização em segundo plano testada num Android e num iPhone: PWA × app nativo (Capacitor), com tela apagada, e o consumo de bateria em 4 horas — **pesquisa feita** (`docs/19` seção 3.1: PWA não serve, pela norma do W3C); **o teste em aparelho real falta** e precisa de uma pessoa (roteiro na seção 3.2);
+    - [x] dois ou três rastreadores e comunicadores por satélite comparados pela forma de integração (API, webhook, protocolo) e pelo custo mensal, sem escolher fornecedor (`docs/19` seção 4);
+    - [x] provedores de base cartográfica comparados (custo, licença, mapa sem sinal) (`docs/19` seção 5);
+    - [x] o esquema da seção 16.5 revisado com o `dba-postgres`, com as colunas e os índices de cada tabela (`docs/19` seção 6; a 6.0 traz quatro limites do código que a F7-04 precisa respeitar: SRID ignorado pelo Drizzle, partição invisível ao drizzle-kit, `search_path` dos testes e migrações numa transação só).
+  - Falta só o teste em aparelho real; as decisões da seção 7 do `docs/19` (bloqueio de UPDATE, retenção, numeração do auto) vão à equipe antes da F7-04.
 - [ ] **F7-02 · Embarcação na frota** — livre (depende de F7-01)
   - Branch: `feature/f7-02-embarcacao`
   - Pronto quando: `vehicles` ganha o tipo de medidor (km ou horas) e o horímetro; formulário e ficha mostram "inscrição" e "horímetro" quando é embarcação; `vehicle_trips` guarda horímetro de saída e de retorno com a mesma regra do hodômetro (não volta para trás); próxima revisão por horas de motor ou data; tipos de documento da embarcação em `vehicle_doc_type` (via `db:tipos`); teste de integração.

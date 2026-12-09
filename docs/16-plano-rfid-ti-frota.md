@@ -851,7 +851,7 @@ O barco **não ganha tabela própria**: é um registro de `vehicles`, com o que 
 
 | O que muda | Carro (hoje) | Embarcação (F7) |
 | --- | --- | --- |
-| Identificação | Placa, Renavam, chassi | Número de inscrição na Marinha no campo `plate`; casco e motor (série) |
+| Identificação | Placa, Renavam, chassi | Número de inscrição na Marinha (coluna própria; a placa fica vazia); casco e motor (série) |
 | Medidor | Hodômetro em km (`odometer`) | Horímetro em horas, com uma casa decimal |
 | Manutenção | Próxima troca por km ou data | Próxima revisão por horas de motor ou data |
 | Condutor | CNH com categoria (`cnhCategoriaExigida`) | Habilitação náutica com categoria e validade; vencida barra a saída |
@@ -860,8 +860,9 @@ O barco **não ganha tabela própria**: é um registro de `vehicles`, com o que 
 | Posição | Rastreador já contratado, por integração (seção 4) | O mesmo, com satélite onde não há celular (16.4) |
 
 As categorias de habilitação, os documentos obrigatórios e quem precisa de qual habilitação para
-conduzir embarcação de órgão público **serão conferidos na norma da Marinha (NORMAM) na F7-01**:
-este plano não afirma nenhuma categoria.
+conduzir embarcação de órgão público foram levantados na F7-01: ver
+[`docs/19`, seção 1](19-campo-embarcacoes-fiscalizacao.md#1-embarcação-o-que-a-marinha-exige). O SIGPAT
+não decide qual habilitação vale: a organização diz quais tipos cada embarcação aceita.
 
 ### 16.2 Missão de fiscalização
 
@@ -922,7 +923,8 @@ rastreador é guardado igual; o que muda é a fonte.
 
 **O mapa** usa o MapLibre GL (licença BSD de 3 cláusulas, sem modificação). A base cartográfica
 precisa de um provedor: o servidor público de mapas do OpenStreetMap **não pode** ser usado para
-volume de produção (política de uso). Provedor e mapa offline no app são decisões da F7-01.
+volume de produção (política de uso). Provedores comparados e recomendação em
+[`docs/19`, seção 5](19-campo-embarcacoes-fiscalizacao.md#5-mapa-e-base-cartográfica).
 
 ### 16.5 Dados
 
@@ -941,6 +943,12 @@ volume de produção (política de uso). Provedor e mapa offline no app são dec
 
 As posições **só são aceitas com missão aberta** e com o fiscal na equipe da missão: fora disso, a
 API recusa. A regra fica no banco e no teste, não só na tela.
+
+**Detalhe das colunas, índices e PostGIS:** [`docs/19`, seção 6](19-campo-embarcacoes-fiscalizacao.md#6-modelo-de-dados).
+Mudanças em relação a esta tabela: `field_devices` fica sem "último contato" (geraria uma linha de
+auditoria por posição); entra `environmental_measures` (termos de apreensão, embargo etc.); a regra
+da missão vale para o **momento da captura**, então a posição gravada sem sinal e enviada depois do
+fim da missão é aceita.
 
 ### 16.6 LGPD: rastrear a missão, não a pessoa
 
