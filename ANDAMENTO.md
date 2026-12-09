@@ -167,6 +167,55 @@ no AD sem aprovação registrada; DPO aprovou o registro.
 
 ---
 
+## AUD · Auditoria em banco separado (desde 09/12/2026)
+
+*Decisão da direção: tudo fica guardado para sempre e tudo vai para a auditoria, num **banco de
+auditoria separado** do principal (`sigpat_auditoria`, no mesmo servidor), alimentado por uma **fila
+local + envio**. Desenho em `docs/20`. Vem **antes** da F7-04 e mexe em auditoria em todo o
+SIGPAT: cada PR passa pelo `seguranca-auditoria`. Implantação: HML primeiro, 7 dias, depois
+produção.*
+
+- [x] **AUD-01 · Desenho** — feito em 09/12/2026, PR #11
+  - Onde: `docs/20-auditoria-banco-separado.md`.
+  - Pronto quando: o desenho foi revisado pela equipe. A pergunta da seção 6 (bruto do RFID e das medições) segue com a direção e não trava a AUD-02 a AUD-06; precisa de resposta antes da F2-03 e da FP-06.
+- [ ] **AUD-02 · Banco de auditoria e papéis** — livre (depende de AUD-01)
+  - Pronto quando:
+    - `sigpat_auditoria_hml` e `sigpat_auditoria` criados pelo superusuário, com o papel dono e o `sigpat_auditoria_app` (só `INSERT` e `SELECT`);
+    - `audit_log` com `recebido_em`, `hash` e `hash_anterior`, e gatilhos que recusam `UPDATE`, `DELETE` e `TRUNCATE`;
+    - migrações próprias do banco de auditoria (pasta separada) e `AUDIT_DATABASE_URL`, sem a qual a aplicação não sobe;
+    - CI e `docker-compose.dev.yml` criam o segundo banco;
+    - teste prova que o papel da aplicação não altera nem apaga a trilha.
+- [ ] **AUD-03 · Fila e envio** — livre (depende de AUD-02)
+  - Pronto quando:
+    - `audit_outbox` no banco principal; `fn_audit_log_change()` grava na fila;
+    - `registrarEvento()` substitui as cinco gravações diretas;
+    - tabelas somente inclusão auditadas no `INSERT`;
+    - `npm run auditoria:envio` com lote em ordem, `ON CONFLICT (id) DO NOTHING` e retirada da fila só depois da confirmação;
+    - testes: transação desfeita não deixa nada na fila; o mesmo lote enviado duas vezes não duplica; uma queda entre os passos não perde registro.
+- [ ] **AUD-04 · Leitura pelo banco de auditoria** — livre (depende de AUD-03)
+  - Pronto quando:
+    - as telas de auditoria, o relatório, o histórico do bem e as consultas recentes leem do banco de auditoria;
+    - a abrangência em dois passos devolve o mesmo que a consulta de hoje (teste na rede de exemplo);
+    - os nomes dos atores vêm por segunda consulta;
+    - aviso "N alterações a caminho";
+    - o bloqueio de login passa a usar `login_failures`, com teste.
+- [ ] **AUD-05 · Migração e implantação** — livre (depende de AUD-04; mexe em `deploy/` e na produção: pergunte antes)
+  - Pronto quando:
+    - os registros de hoje foram copiados com os mesmos ids, com quantidade e `md5` conferidos;
+    - a tabela antiga foi renomeada para `audit_log_ate_AAAAMMDD` e não foi apagada;
+    - o serviço de envio está no `docker-compose.yml`, e o `publicar.sh` aplica as migrações dos dois bancos;
+    - o backup diário cobre os dois bancos, e a ordem de restauração está no `deploy/LEIA-ME.md`;
+    - painel e alarme da fila (5 min) funcionando;
+    - 7 dias em HML sem fila parada, depois produção.
+- [ ] **AUD-06 · Cadeia de hash** — livre (depende de AUD-05)
+  - Pronto quando: rotina recalcula a cadeia e acusa registro alterado ou removido, com teste.
+
+**Portão AUD:** em HML, 7 dias com a fila nunca acima de 5 min; derrubar o banco de auditoria por
+30 min não impede nenhuma gravação no SIGPAT, e a fila esvazia sozinha quando ele volta; contagem e
+`md5` da trilha antiga conferem; o papel da aplicação não consegue alterar a trilha.
+
+---
+
 ## F7 · Frente paralela: embarcações e fiscalização em campo (desde 09/12/2026)
 
 *Corre ao lado da F1, da F2, da FP e da FD. Plano em `docs/16`, seção 16. Começa pelo estudo

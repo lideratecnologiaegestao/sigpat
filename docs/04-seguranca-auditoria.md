@@ -93,6 +93,10 @@ CREATE POLICY org_isolation ON assets USING (
 
 **Previsto e não implementado:** particionamento mensal de `audit_log`.
 
+**Decidido em 09/12/2026:** a trilha vai para um **banco de auditoria separado** do principal, por
+uma fila local com envio, e tudo fica guardado para sempre. Enquanto as tarefas AUD não estiverem
+prontas, vale o que está descrito acima. Desenho em [`docs/20`](20-auditoria-banco-separado.md).
+
 ## 5. Soft-delete universal — implementado
 
 - Toda tabela de domínio tem `deleted_at` e `deleted_by`; as listas filtram `deleted_at IS NULL`.
