@@ -131,10 +131,15 @@ versionada) · documento colaborativo com diagramas:
 - **Agente SIGPAT na estação (frente paralela, já).** Componentes internos em tempo real: pente de
   memória que some, pendrive não autorizado, disco enchendo, memória e processador altos, rede
   alta e comunicação exagerada entre máquinas da mesma rede.
+- **Diretório (frente paralela, já).** Os recursos do AD Manager entram no SIGPAT: um conector na
+  rede do cliente lê o Active Directory, e o SIGPAT cruza computadores, contas e OUs com os bens —
+  computador sem patrimônio, máquina fantasma, SO sem suporte, servidor desligado que não devolveu
+  o equipamento — além da saúde do diretório e, se a organização quiser, operações com aprovação.
 
 Roteiro: **F1** base pública → **F2** RFID em tempo real → **F3** frota RFID → **F4** ativos de TI
 → **F5** governança e CIS → **F6** monitoramento — 40 semanas, com critério de passagem entre fases.
-Em paralelo, desde 07/12/2026: **FP** Agente SIGPAT na estação.
+Em paralelo: **FP** Agente SIGPAT na estação (desde 07/12/2026) e **FD** diretório, o AD Manager
+no SIGPAT (desde 09/12/2026).
 O que já foi feito e o que está livre: **[ANDAMENTO.md](ANDAMENTO.md)**.
 
 > **Regra de licença (inegociável):** o GLPI é GPLv3. Nenhuma linha do código dele entra aqui —
