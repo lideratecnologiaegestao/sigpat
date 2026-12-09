@@ -9,7 +9,7 @@
 #   docker compose -f docker-compose.dev.yml down -v
 services:
   postgres:
-    image: postgres:17
+    image: postgis/postgis:17-3.6
     container_name: sigpat-dev-postgres
     environment:
       POSTGRES_USER: sigpat

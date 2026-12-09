@@ -16,7 +16,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17
+        image: postgis/postgis:17-3.6
         env:
           POSTGRES_USER: sigpat
           POSTGRES_PASSWORD: sigpat
