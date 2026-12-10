@@ -233,6 +233,33 @@ primeira vez e por um botão "Usar o painel do meu perfil".
 Os cartões que dependem de equipamento — computador ligado/desligado (FP), planta ao vivo e alarmes
 (F2), posição do veículo (F3) — entram com as frentes deles.
 
+**Como ficou (PERF-07, 10/12/2026):**
+
+- Treze cartões novos em `src/modules/painel-setores.ts`, todos com permissão e recorte:
+  - Patrimônio: movimentações agora, empréstimos atrasados, bens sem responsável (nem com alguém, nem
+    com setor), garantias vencendo em 60 dias; o de inventário passou a medir o % conferido certo.
+  - Frota: viagens atrasadas, documentos e seguro (vencidos ou em 30 dias; de cada documento só o mais
+    recente do veículo), consumo do mês (km, litros, custo/km, km/l) e multas sem condutor indicado; o
+    cartão Frota ganhou "disponíveis" e deixou de contar veículo baixado.
+  - TI: licenças (assentos em uso e vencimento) e saúde do sistema (fila da trilha **da própria
+    organização**, alarmes e webhooks com falha em 24 h, com `org:manage`).
+  - Contabilidade e executivo: posição contábil da última competência (valor contábil e depreciação,
+    somando só os bens alcançados), baixas e perdas (baixados e não encontrados no último inventário
+    encerrado) e bens por setor.
+- Conjunto pronto por perfil (`PAINEL_DO_PERFIL` em `src/modules/painel.ts`), pelo slug do papel. O
+  "Executivo" é o conjunto do Administrador, do Super-Admin e do Controle interno. Quem tem dois
+  perfis recebe a soma; o que a pessoa não pode ver cai fora; sem perfil conhecido, o padrão continua
+  sendo tudo o que ela pode ver. "Usar o painel do meu perfil" substitui "Voltar ao padrão".
+- Três cartões antigos somavam fora da área e foram corrigidos: movimentações por mês, custo de
+  manutenção (cartão Valores) e inventário (o total era a organização inteira e "contados" incluía os
+  não achados).
+- Limites do que existe hoje:
+  - "Computadores e periféricos" da TI usa os cartões por situação e por categoria da área inteira:
+    não há marca de "categoria de TI" no cadastro.
+  - A baixa não tem data própria (a situação muda no cadastro do bem), então não há "baixas do mês";
+    a lista mostra as mais recentes pela última alteração do bem.
+  - O consumo é de caixa: o combustível comprado no mês contra os km das viagens que voltaram no mês.
+
 ### 7.2 Atualização ao vivo
 
 Toda alteração no SIGPAT já passa pela fila da auditoria (`audit_outbox`, `docs/20`). Ela vira

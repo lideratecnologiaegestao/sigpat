@@ -258,9 +258,9 @@ com o que o sistema já tem (agente, RFID e rastreador entram com as frentes del
   - Pronto quando: `src/modules/perfis.ts` com os nove perfis; organização nova já nasce com eles;
     `npm run db:perfis` cria o que falta e completa só papel vazio; "Restaurar o modelo" na tela de
     papéis mostra a diferença e pede confirmação.
-- [ ] **PERF-06 · Colaborador** — em PR desde 10/12/2026 (`feature/perf-06-colaborador`)
+- [x] **PERF-06 · Colaborador** — feito em 10/12/2026 (#21)
   - Pronto quando: o colaborador vê o que está com ele, os termos e abre solicitação sem `asset:view`.
-- [ ] **PERF-07 · Cartões e painel por perfil** — depende de PERF-05
+- [ ] **PERF-07 · Cartões e painel por perfil** — em PR desde 10/12/2026 (`feature/perf-07-cartoes-por-perfil`)
   - Pronto quando: os cartões da seção 7.1 do `docs/21` existem, com permissão e recorte, e cada
     perfil tem o seu conjunto pronto ("Usar o painel do meu perfil").
 - [ ] **PERF-08 · Ao vivo** — depende de PERF-07

@@ -98,7 +98,7 @@ export const PRIMEIROS_PASSOS: Capitulo = {
         {
           t: "p",
           texto:
-            "O painel já vem montado conforme o seu acesso: quem cuida do estoque encontra estoque, quem cuida da frota encontra frota, quem responde pela contabilidade encontra a última competência fechada. Ninguém precisa configurar nada para começar a trabalhar.",
+            "O painel já vem montado conforme o seu **perfil**: o Gestor de Patrimônio encontra movimentações, empréstimos atrasados, inventário e bens sem responsável; o Gestor de Frota, viagens atrasadas, documentos vencendo, consumo do mês e multas sem condutor; a Equipe de TI, licenças, garantias e a saúde do sistema; o Contador, a posição contábil e as baixas; a administração e o controle interno, o valor do patrimônio, as baixas e perdas e o ranking por setor. Quem está em mais de um perfil recebe a soma. Ninguém precisa configurar nada para começar a trabalhar.",
         },
         {
           t: "p",
@@ -112,7 +112,7 @@ export const PRIMEIROS_PASSOS: Capitulo = {
             "**Remover** o que não interessa.",
             "**Mover** para cima ou para baixo, definindo a ordem.",
             "**Criar atalhos** para as telas que você mais usa; eles aparecem no cartão *Meus atalhos*.",
-            "**Voltar ao padrão** do seu grupo, quando quiser recomeçar.",
+            "**Usar o painel do meu perfil**, quando quiser recomeçar do conjunto pronto.",
           ],
         },
         {

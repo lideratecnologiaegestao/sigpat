@@ -3,12 +3,14 @@ import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   assets, statusLabels, categories, assetModels, movements, vehicles, vehicleTrips,
-  reservas, inventorySessions, users, consumables, realEstate, maintenances,
+  reservas, users, consumables, realEstate, maintenances, roles, userRoles,
 } from "@/db/schema";
+import { PERFIL_POR_SLUG } from "@/db/perfis";
 import { withAudit, type AuditContext } from "@/db/context";
 import type { SessionPayload } from "@/lib/session";
 import { can } from "@/lib/rbac";
-import { escopoDe_, condicaoReserva, type Escopo } from "./escopo";
+import { escopoDe_, condicaoReserva, condicaoManutencao, type Escopo } from "./escopo";
+import * as setores from "./painel-setores";
 import { computeAlerts } from "./alerts";
 import { getOrgSettings } from "./org-settings";
 
@@ -28,7 +30,11 @@ import { getOrgSettings } from "./org-settings";
 export type ChaveCartao =
   | "resumo" | "pendencias" | "meus-emprestimos" | "valores"
   | "por-categoria" | "por-situacao" | "movimentacoes"
-  | "frota" | "agenda" | "inventario" | "contabil" | "atalhos";
+  | "frota" | "agenda" | "inventario" | "contabil" | "atalhos"
+  // PERF-07: os cartões dos setores
+  | "movimentacoes-agora" | "emprestimos-atrasados" | "sem-responsavel" | "garantias"
+  | "viagens-atrasadas" | "documentos-vencendo" | "consumo-frota" | "multas-sem-condutor"
+  | "licencas" | "saude-sistema" | "contabil-posicao" | "baixas" | "por-setor";
 
 export type DefinicaoCartao = {
   chave: ChaveCartao;
@@ -41,6 +47,8 @@ export type DefinicaoCartao = {
   requer?: "contabil";
   /** Depende de a organização exibir valores. */
   exigeValores?: boolean;
+  /** Para onde o título do cartão leva. */
+  link?: { href: string; texto: string };
 };
 
 export const CARTOES: DefinicaoCartao[] = [
@@ -68,9 +76,95 @@ export const CARTOES: DefinicaoCartao[] = [
     descricao: "Última competência fechada e bens pendentes de dados contábeis." },
   { chave: "atalhos", titulo: "Meus atalhos", largura: "metade",
     descricao: "Links que você mesmo cria para as telas que mais usa." },
+
+  // ---- Patrimônio
+  { chave: "movimentacoes-agora", titulo: "Movimentações agora", largura: "metade", permissao: "movement:view",
+    link: { href: "/movimentacoes", texto: "Ver todas" },
+    descricao: "As últimas entregas, devoluções e transferências, mais recentes primeiro." },
+  { chave: "emprestimos-atrasados", titulo: "Empréstimos atrasados", largura: "metade", permissao: "asset:view",
+    link: { href: "/emprestimos", texto: "Empréstimos" },
+    descricao: "Bens que já deviam ter voltado, do atraso maior para o menor." },
+  { chave: "sem-responsavel", titulo: "Bens sem responsável", largura: "metade", permissao: "asset:view",
+    link: { href: "/ativos", texto: "Ver bens" },
+    descricao: "Bens que não estão com ninguém e não têm setor — ninguém responde por eles." },
+  { chave: "garantias", titulo: "Garantias vencendo", largura: "metade", permissao: "asset:view",
+    link: { href: "/ativos", texto: "Ver bens" },
+    descricao: "Garantias que terminam nos próximos 60 dias." },
+  // ---- Frota
+  { chave: "viagens-atrasadas", titulo: "Viagens atrasadas", largura: "metade", permissao: "trip:view",
+    link: { href: "/frota", texto: "Frota" },
+    descricao: "Veículos que passaram da hora prevista de voltar." },
+  { chave: "documentos-vencendo", titulo: "Documentos e seguro", largura: "metade", permissao: "vehicle:view",
+    link: { href: "/frota", texto: "Frota" },
+    descricao: "Licenciamento, seguro e documentos vencidos ou vencendo em 30 dias." },
+  { chave: "consumo-frota", titulo: "Consumo da frota no mês", largura: "metade", permissao: "vehicle:view",
+    exigeValores: true, link: { href: "/frota", texto: "Frota" },
+    descricao: "Km rodados, combustível, custo por km e km por litro do mês." },
+  { chave: "multas-sem-condutor", titulo: "Multas sem condutor indicado", largura: "metade", permissao: "fine:view",
+    link: { href: "/frota", texto: "Frota" },
+    descricao: "Multas cujo condutor ainda não foi indicado, pelo vencimento." },
+  // ---- TI
+  { chave: "licencas", titulo: "Licenças", largura: "metade", permissao: "license:view",
+    link: { href: "/licencas", texto: "Licenças" },
+    descricao: "Assentos em uso e licenças vencidas ou vencendo em 60 dias." },
+  { chave: "saude-sistema", titulo: "Saúde do sistema", largura: "metade", permissao: "org:manage",
+    descricao: "Fila da trilha de auditoria, alarmes e webhooks com falha nas últimas 24 horas." },
+  // ---- Contabilidade e executivo
+  { chave: "contabil-posicao", titulo: "Posição contábil", largura: "metade", permissao: "contabil:view",
+    requer: "contabil", exigeValores: true, link: { href: "/contabil", texto: "Painel contábil" },
+    descricao: "Valor contábil e depreciação da última competência fechada." },
+  { chave: "baixas", titulo: "Baixas e perdas", largura: "metade", permissao: "asset:view",
+    link: { href: "/ativos", texto: "Ver bens" },
+    descricao: "Bens baixados e os não encontrados no último inventário encerrado." },
+  { chave: "por-setor", titulo: "Bens por setor", largura: "metade", permissao: "asset:view",
+    link: { href: "/ativos", texto: "Ver bens" },
+    descricao: "Os setores com mais bens — o ranking do patrimônio em uso." },
 ];
 
 export const CARTAO_POR_CHAVE = new Map(CARTOES.map((c) => [c.chave, c]));
+
+/**
+ * O conjunto pronto de cada perfil (`docs/21` §7.1). Quem tem mais de um perfil
+ * recebe a união, na ordem desta tabela; o que a pessoa não pode ver cai fora
+ * na leitura, como em qualquer painel.
+ */
+const EXECUTIVO: ChaveCartao[] = ["valores", "baixas", "frota", "por-setor", "resumo", "pendencias"];
+export const PAINEL_DO_PERFIL: Record<string, ChaveCartao[]> = {
+  ti: ["por-situacao", "por-categoria", "licencas", "garantias", "saude-sistema", "pendencias"],
+  gestor: ["resumo", "pendencias", "movimentacoes-agora", "emprestimos-atrasados", "inventario",
+    "sem-responsavel", "garantias", "valores"],
+  operador: ["resumo", "pendencias", "movimentacoes-agora", "emprestimos-atrasados", "inventario",
+    "sem-responsavel", "agenda"],
+  "comissao-inventario": ["inventario", "sem-responsavel", "resumo", "por-situacao"],
+  "gestor-frota": ["frota", "viagens-atrasadas", "documentos-vencendo", "consumo-frota",
+    "multas-sem-condutor", "agenda"],
+  contador: ["valores", "contabil-posicao", "contabil", "baixas"],
+  auditor: EXECUTIVO,
+  admin: EXECUTIVO,
+  "super-admin": EXECUTIVO,
+  condutor: ["frota", "agenda", "meus-emprestimos"],
+  colaborador: ["meus-emprestimos", "agenda", "atalhos"],
+};
+const ORDEM_DOS_PERFIS = Object.keys(PAINEL_DO_PERFIL);
+const NOME_DE_SISTEMA: Record<string, string> = { admin: "Administrador", "super-admin": "Super-Admin" };
+
+/** Os perfis da pessoa nesta organização (pelo slug do papel), na ordem da tabela. */
+export async function perfisDe(s: SessionPayload): Promise<string[]> {
+  const linhas = await db.selectDistinct({ slug: roles.slug }).from(userRoles)
+    .innerJoin(roles, eq(roles.id, userRoles.roleId))
+    .where(and(eq(userRoles.userId, s.userId), eq(roles.organizationId, s.orgId), isNull(roles.deletedAt)));
+  const slugs = new Set(linhas.map((l) => l.slug));
+  if (s.isSuperAdmin) slugs.add("super-admin");
+  return ORDEM_DOS_PERFIS.filter((p) => slugs.has(p));
+}
+
+export const nomeDoPerfil = (slug: string) => PERFIL_POR_SLUG.get(slug)?.nome ?? NOME_DE_SISTEMA[slug] ?? slug;
+
+/** O conjunto dos perfis, sem repetir, limitado ao que a pessoa pode ver. */
+export function conjuntoDosPerfis(perfis: string[], permitidos: ChaveCartao[]): ChaveCartao[] {
+  const pode = new Set(permitidos);
+  return [...new Set(perfis.flatMap((p) => PAINEL_DO_PERFIL[p] ?? []))].filter((c) => pode.has(c));
+}
 
 export type Atalho = { rotulo: string; href: string };
 export type PreferenciaPainel = { cartoes: ChaveCartao[]; atalhos: Atalho[] };
@@ -95,18 +189,23 @@ export async function cartoesPermitidos(s: SessionPayload): Promise<DefinicaoCar
  * perdeu um acesso depois de montar o painel não continua vendo o cartão só
  * porque ele está na preferência salva.
  */
-export async function painelDe(s: SessionPayload): Promise<PreferenciaPainel & { padrao: boolean }> {
-  const [permitidos, [linha]] = await Promise.all([
+export async function painelDe(s: SessionPayload): Promise<PreferenciaPainel & { padrao: boolean; perfis: string[] }> {
+  const [permitidos, perfis, [linha]] = await Promise.all([
     cartoesPermitidos(s),
+    perfisDe(s),
     db.select({ painel: users.painel }).from(users).where(eq(users.id, s.userId)),
   ]);
-  const disponiveis = new Set(permitidos.map((c) => c.chave));
+  const chaves = permitidos.map((c) => c.chave);
+  const disponiveis = new Set(chaves);
   const escolha = linha?.painel?.cartoes?.filter((c) => disponiveis.has(c as ChaveCartao)) as ChaveCartao[] | undefined;
+  // Sem escolha própria: o conjunto do perfil; sem perfil conhecido, tudo o que pode ver.
+  const doPerfil = conjuntoDosPerfis(perfis, chaves);
 
   return {
-    cartoes: escolha?.length ? escolha : permitidos.map((c) => c.chave),
+    cartoes: escolha?.length ? escolha : doPerfil.length ? doPerfil : chaves,
     atalhos: linha?.painel?.atalhos ?? [],
     padrao: !escolha?.length,
+    perfis: doPerfil.length ? perfis : [],
   };
 }
 
@@ -120,7 +219,7 @@ export async function salvarPainel(ctx: AuditContext, userId: number, pref: Part
   });
 }
 
-/** Volta ao painel padrão do grupo — apaga a escolha, preserva os atalhos. */
+/** "Usar o painel do meu perfil": apaga a escolha (o padrão volta a ser o do perfil), preserva os atalhos. */
 export async function restaurarPainel(ctx: AuditContext, userId: number) {
   return withAudit(ctx, async (tx) => {
     const [atual] = await tx.select({ painel: users.painel }).from(users).where(eq(users.id, userId));
@@ -140,11 +239,12 @@ export type DadosCartao =
   | { tipo: "meus-emprestimos"; itens: { id: number; nome: string; etiqueta: string | null; ate: Date | null }[] }
   | { tipo: "valores"; patrimonio: number; imoveis: number; manutencao: number }
   | { tipo: "barras"; dados: Barra[] }
-  | { tipo: "frota"; total: number; emViagem: number; manutencao: number; documentosVencidos: number }
+  | { tipo: "frota"; total: number; disponiveis: number; emViagem: number; manutencao: number; documentosVencidos: number }
   | { tipo: "agenda"; itens: { id: number; item: string; inicio: Date; situacao: string }[] }
   | { tipo: "inventario"; itens: { id: number; nome: string; contados: number; total: number }[] }
   | { tipo: "contabil"; competencia: string | null; pendentes: number }
   | { tipo: "atalhos"; itens: Atalho[] }
+  | setores.Lista
   | { tipo: "vazio" };
 
 /**
@@ -210,7 +310,8 @@ export async function carregarCartao(
         .where(and(eq(realEstate.organizationId, org), isNull(realEstate.deletedAt), escopoDe_.realEstate(escopo)));
       const [m] = await db.select({
         custo: sql<string>`coalesce(sum(${maintenances.cost}), 0)`,
-      }).from(maintenances).where(and(eq(maintenances.organizationId, org), isNull(maintenances.deletedAt)));
+      }).from(maintenances)
+        .where(and(eq(maintenances.organizationId, org), isNull(maintenances.deletedAt), condicaoManutencao(escopo)));
       return {
         tipo: "valores",
         patrimonio: Number(r?.patrimonio ?? 0),
@@ -247,9 +348,11 @@ export async function carregarCartao(
         label: sql<string>`to_char(date_trunc('month', ${movements.performedAt}), 'MM/YYYY')`,
         value: sql<number>`count(*)::int`,
       }).from(movements)
+        .leftJoin(assets, and(eq(movements.itemType, "asset"), eq(assets.id, movements.itemId)))
         .where(and(
           eq(movements.organizationId, org), isNull(movements.deletedAt),
           sql`${movements.performedAt} > now() - interval '6 months'`,
+          setores.condicaoMovimentacoes(escopo),
         ))
         .groupBy(sql`date_trunc('month', ${movements.performedAt})`)
         .orderBy(sql`date_trunc('month', ${movements.performedAt})`);
@@ -261,8 +364,10 @@ export async function carregarCartao(
       const [r] = await db.select({
         total: sql<number>`count(*)::int`,
         manutencao: sql<number>`count(*) filter (where ${vehicles.situacao} = 'manutencao')::int`,
+        disponiveis: sql<number>`count(*) filter (where ${vehicles.situacao} = 'disponivel')::int`,
         docs: sql<number>`count(*) filter (where ${vehicles.crlvExpiry} < now() or ${vehicles.insuranceExpiry} < now())::int`,
-      }).from(vehicles).where(and(eq(vehicles.organizationId, org), isNull(vehicles.deletedAt), recV));
+      }).from(vehicles)
+        .where(and(eq(vehicles.organizationId, org), isNull(vehicles.deletedAt), sql`${vehicles.situacao} <> 'baixado'`, recV));
       const [v] = await db.select({ n: sql<number>`count(*)::int` })
         .from(vehicleTrips)
         .innerJoin(vehicles, eq(vehicles.id, vehicleTrips.vehicleId))
@@ -273,6 +378,7 @@ export async function carregarCartao(
       return {
         tipo: "frota",
         total: Number(r?.total ?? 0),
+        disponiveis: Number(r?.disponiveis ?? 0),
         emViagem: Number(v?.n ?? 0),
         manutencao: Number(r?.manutencao ?? 0),
         documentosVencidos: Number(r?.docs ?? 0),
@@ -312,21 +418,8 @@ export async function carregarCartao(
       };
     }
 
-    case "inventario": {
-      const linhas = await db.select({
-        id: inventorySessions.id, nome: inventorySessions.name,
-        contados: sql<number>`(select count(*)::int from inventory_counts c where c.session_id = ${inventorySessions.id} and c.deleted_at is null)`,
-        total: sql<number>`(select count(*)::int from assets a where a.organization_id = ${org} and a.deleted_at is null)`,
-      }).from(inventorySessions)
-        .where(and(
-          eq(inventorySessions.organizationId, org), isNull(inventorySessions.deletedAt),
-          // "aberta" abrange contagem em campo e conciliação: as duas ainda
-          // pedem trabalho de alguém.
-          inArray(inventorySessions.status, ["counting", "reconciling"]),
-        ))
-        .orderBy(desc(inventorySessions.id)).limit(5);
-      return { tipo: "inventario", itens: linhas.map((l) => ({ ...l, contados: Number(l.contados), total: Number(l.total) })) };
-    }
+    case "inventario":
+      return { tipo: "inventario", itens: await setores.inventariosEmAndamento(org, escopo) };
 
     case "contabil": {
       const [ultima] = await db.select({ competencia: sql<string>`max(competencia)` })
@@ -341,6 +434,20 @@ export async function carregarCartao(
 
     case "atalhos":
       return { tipo: "atalhos", itens: atalhos };
+
+    case "movimentacoes-agora": return setores.movimentacoesAgora(org, escopo);
+    case "emprestimos-atrasados": return setores.emprestimosAtrasados(org, escopo);
+    case "sem-responsavel": return setores.semResponsavel(org, escopo);
+    case "garantias": return setores.garantiasVencendo(org, escopo);
+    case "viagens-atrasadas": return setores.viagensAtrasadas(org, escopo);
+    case "documentos-vencendo": return setores.documentosVencendo(org, escopo);
+    case "consumo-frota": return setores.consumoDaFrota(org, escopo);
+    case "multas-sem-condutor": return setores.multasSemCondutor(org, escopo);
+    case "licencas": return setores.licencasEmUso(org);
+    case "saude-sistema": return setores.saudeDoSistema(org);
+    case "contabil-posicao": return setores.posicaoContabil(org, escopo);
+    case "baixas": return setores.baixasEPerdas(org, escopo);
+    case "por-setor": return setores.bensPorSetor(org, escopo);
 
     default:
       return { tipo: "vazio" };
