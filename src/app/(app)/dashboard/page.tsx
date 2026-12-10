@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SlidersHorizontal } from "lucide-react";
 import { requireUserComEscopo } from "@/lib/auth";
-import { painelDe, carregarCartao, CARTAO_POR_CHAVE } from "@/modules/painel";
+import { painelDe, carregarCartao, CARTAO_POR_CHAVE, nomeDoPerfil } from "@/modules/painel";
 import { CartaoView } from "@/components/painel-cartoes";
 import { Button } from "@/components/ui";
 
@@ -26,9 +26,11 @@ export default async function DashboardPage() {
         <div>
           <h1 className="text-xl font-bold">Olá, {s.name.split(" ")[0]}</h1>
           <p className="text-sm text-muted-foreground">
-            {painel.padrao
-              ? "Este é o painel do seu grupo. Você pode montar o seu."
-              : "Seu painel, do seu jeito."}
+            {!painel.padrao
+              ? "Seu painel, do seu jeito."
+              : painel.perfis.length
+                ? `Painel pronto do seu perfil (${painel.perfis.map(nomeDoPerfil).join(", ")}). Você pode montar o seu.`
+                : "Este é o painel do seu grupo. Você pode montar o seu."}
           </p>
         </div>
         <Button asChild variant="outline" size="sm">

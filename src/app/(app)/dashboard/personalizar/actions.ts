@@ -59,7 +59,7 @@ export async function restaurarPainelAction() {
   await restaurarPainel(ctx, s.userId);
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/personalizar");
-  volta("Painel restaurado ao padrão do seu grupo.");
+  volta("Pronto: o painel voltou a ser o do seu perfil.");
 }
 
 // ---------------------------------------------------------------- atalhos

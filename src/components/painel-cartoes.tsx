@@ -3,6 +3,7 @@ import {
   AlertTriangle, ArrowRight, CalendarDays, Car, ClipboardList, HandCoins, Landmark, Link2,
 } from "lucide-react";
 import { Card, StatCard, Badge } from "@/components/ui";
+import type { Lista } from "@/modules/painel-setores";
 import { formatDate, formatBRL, formatInteiro } from "@/lib/utils";
 import type { DadosCartao, DefinicaoCartao, Barra } from "@/modules/painel";
 
@@ -64,8 +65,54 @@ function Moldura({ def, children, acao }: {
   );
 }
 
+/** O formato genérico dos cartões dos setores: alguns números em cima, uma lista curta embaixo. */
+function ListaView({ def, dados }: { def: DefinicaoCartao; dados: Lista }) {
+  return (
+    <Moldura def={def} acao={def.link}>
+      {dados.resumo && (
+        <div className={`grid grid-cols-2 gap-3 ${dados.itens.length ? "mb-3" : ""}`}>
+          {dados.resumo.map((n) => (
+            <div key={n.rotulo} className="rounded-md border p-2">
+              <p className="text-xs text-muted-foreground">{n.rotulo}</p>
+              <p className={`text-lg font-bold tabular-nums ${n.alerta ? "text-destructive" : ""}`}>{n.valor}</p>
+              {n.dica && <p className="text-xs text-muted-foreground">{n.dica}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+      {dados.itens.length === 0 ? (
+        dados.vazio ? <Nada texto={dados.vazio} /> : null
+      ) : (
+        <>
+          <ul className="divide-y text-sm">
+            {dados.itens.map((i, n) => (
+              <li key={`${i.href ?? ""}-${n}`} className="flex items-start gap-2 py-2">
+                {i.alerta && <AlertTriangle size={14} className="mt-0.5 shrink-0 text-destructive" aria-label="Atenção" />}
+                <span className="min-w-0 flex-1">
+                  {i.href
+                    ? <Link href={i.href} className="block truncate font-medium hover:underline">{i.titulo}</Link>
+                    : <span className="block truncate font-medium">{i.titulo}</span>}
+                  {i.detalhe && <span className="block text-xs text-muted-foreground">{i.detalhe}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {dados.total > dados.itens.length && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              e mais {formatInteiro(dados.total - dados.itens.length)}.
+            </p>
+          )}
+        </>
+      )}
+    </Moldura>
+  );
+}
+
 export function CartaoView({ def, dados }: { def: DefinicaoCartao; dados: DadosCartao }) {
   switch (dados.tipo) {
+    case "lista":
+      return <ListaView def={def} dados={dados} />;
+
     case "resumo":
       return (
         <div className="grid grid-cols-2 gap-4 lg:col-span-2 lg:grid-cols-4">
@@ -142,7 +189,7 @@ export function CartaoView({ def, dados }: { def: DefinicaoCartao; dados: DadosC
 
     case "barras":
       return (
-        <Moldura def={def} acao={def.chave === "movimentacoes" ? { href: "/movimentacoes", texto: "Ver" } : { href: "/ativos", texto: "Ver bens" }}>
+        <Moldura def={def} acao={def.link ?? (def.chave === "movimentacoes" ? { href: "/movimentacoes", texto: "Ver" } : { href: "/ativos", texto: "Ver bens" })}>
           <Barras dados={dados.dados} />
         </Moldura>
       );
@@ -156,6 +203,8 @@ export function CartaoView({ def, dados }: { def: DefinicaoCartao; dados: DadosC
             <div className="grid grid-cols-2 gap-3 text-sm">
               <p className="flex items-center gap-2"><Car size={15} className="text-muted-foreground" />
                 <span><strong className="text-lg tabular-nums">{dados.total}</strong> veículo(s)</span></p>
+              <p className="flex items-center gap-2"><Car size={15} className="text-green-600" />
+                <span><strong className="text-lg tabular-nums">{dados.disponiveis}</strong> disponível(is)</span></p>
               <p className="flex items-center gap-2"><ArrowRight size={15} className="text-muted-foreground" />
                 <span><strong className="text-lg tabular-nums">{dados.emViagem}</strong> em viagem</span></p>
               <p className="flex items-center gap-2"><ClipboardList size={15} className="text-muted-foreground" />

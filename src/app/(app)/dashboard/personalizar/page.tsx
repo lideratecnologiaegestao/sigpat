@@ -51,7 +51,7 @@ export default async function PersonalizarPage({ searchParams }: { searchParams:
         <h2 className="mb-1 text-sm font-bold">No seu painel</h2>
         <p className="mb-3 text-xs text-muted-foreground">
           {painel.padrao
-            ? "Você ainda não mexeu: esta é a lista padrão do seu grupo. Qualquer ajuste passa a valer só para você."
+            ? "Você ainda não mexeu: esta é a lista pronta do seu perfil. Qualquer ajuste passa a valer só para você."
             : `${noPainel.length} cartão(ões) escolhido(s) por você.`}
         </p>
 
@@ -173,7 +173,7 @@ export default async function PersonalizarPage({ searchParams }: { searchParams:
       </Card>
 
       <form action={restaurarPainelAction}>
-        <Button type="submit" variant="outline"><RotateCcw size={15} /> Voltar ao painel padrão do meu grupo</Button>
+        <Button type="submit" variant="outline"><RotateCcw size={15} /> Usar o painel do meu perfil</Button>
       </form>
     </div>
   );
