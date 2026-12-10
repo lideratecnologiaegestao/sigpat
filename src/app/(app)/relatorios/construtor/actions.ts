@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { assertCan, can } from "@/lib/rbac";
 import { withAudit } from "@/db/context";
 import { reportTemplates } from "@/db/schema";
 
@@ -31,10 +31,15 @@ export async function deleteTemplateAction(formData: FormData) {
   await assertCan(s, "report:create");
   const id = Number(formData.get("id"));
   if (!id) return;
+  // apaga o próprio modelo; o dos outros, só quem gerencia relatórios
+  const deTodos = await can(s, "report:manage");
   const ctx = await auditContextFrom(s);
   await withAudit(ctx, async (tx) => {
     await tx.update(reportTemplates).set({ deletedAt: new Date(), deletedBy: ctx.userId ?? null })
-      .where(and(eq(reportTemplates.id, id), eq(reportTemplates.organizationId, ctx.orgId!)));
+      .where(and(
+        eq(reportTemplates.id, id), eq(reportTemplates.organizationId, ctx.orgId!),
+        deTodos ? undefined : eq(reportTemplates.createdBy, s.userId),
+      ));
   });
   revalidatePath("/relatorios");
 }

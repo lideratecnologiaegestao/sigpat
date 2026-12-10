@@ -7,7 +7,8 @@ import { requireUser } from "@/lib/auth";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Select } from "@/components/form";
 import { recortesDoGrupo } from "@/modules/escopo";
-import { savePermissionsAction, adicionarRecorteAction, removerRecorteAction } from "../actions";
+import { savePermissionsAction, adicionarRecorteAction, removerRecorteAction, restaurarModeloAction } from "../actions";
+import { PERFIL_POR_SLUG, diferencaDoModelo } from "@/db/perfis";
 import { ChevronLeft, Globe, MapPin, Trash2, Eye } from "lucide-react";
 
 const ACTION_LABEL: Record<string, string> = {
@@ -52,6 +53,15 @@ export default async function PapelPermissoesPage({
   ]);
   const checked = new Set(current.map((c) => c.pid));
 
+  // Papel que nasceu de um modelo de perfil (PERF-05): a diferença para o modelo
+  const perfil = PERFIL_POR_SLUG.get(role.slug);
+  const diferenca = perfil ? await diferencaDoModelo(db, roleId, perfil) : null;
+  const rotulo = (k: string) => {
+    const [r, a] = k.split(":");
+    return `${RECURSO_LABEL[r] ?? r} · ${ACTION_LABEL[a] ?? a}`;
+  };
+  const igualAoModelo = diferenca && !diferenca.faltam.length && !diferenca.sobram.length && !diferenca.recusas.length;
+
   // agrupa por recurso
   const byResource = new Map<string, typeof allPerms>();
   for (const p of allPerms) {
@@ -73,6 +83,40 @@ export default async function PapelPermissoesPage({
 
       {sp.ok && <Alert tone="success">{sp.ok}</Alert>}
       {sp.erro && <Alert>{sp.erro}</Alert>}
+
+      {/* ----------------------------------------------- modelo do perfil */}
+      {perfil && diferenca && (
+        <Card className="p-4">
+          <h2 className="font-semibold">Modelo: {perfil.nome}</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">{perfil.descricao}</p>
+          {igualAoModelo ? (
+            <p className="mt-2 text-sm">As permissões deste grupo estão iguais às do modelo.</p>
+          ) : (
+            <form action={restaurarModeloAction} className="mt-3 flex flex-col gap-2 text-sm">
+              <input type="hidden" name="roleId" value={roleId} />
+              <p>Este grupo foi ajustado e difere do modelo. Restaurar deixa as permissões iguais às do modelo:</p>
+              {diferenca.faltam.length > 0 && (
+                <p><b>Ganha ({diferenca.faltam.length}):</b> {diferenca.faltam.map(rotulo).join(", ")}</p>
+              )}
+              {diferenca.sobram.length > 0 && (
+                <p><b>Perde ({diferenca.sobram.length}):</b> {diferenca.sobram.map(rotulo).join(", ")}</p>
+              )}
+              {diferenca.recusas.length > 0 && (
+                <p><b>Deixa de recusar ({diferenca.recusas.length}):</b> {diferenca.recusas.map(rotulo).join(", ")}</p>
+              )}
+              <p className="text-muted-foreground">
+                As áreas (recortes) do grupo continuam como estão; só as do modelo são repostas.
+                Isso muda o acesso de todos os membros do grupo agora.
+              </p>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" name="confirmar" value="1" required />
+                Entendi e quero restaurar o modelo
+              </label>
+              <div><Button type="submit" variant="outline" size="sm">Restaurar o modelo</Button></div>
+            </form>
+          )}
+        </Card>
+      )}
 
       {/* ---------------------------------------------------- abrangência */}
       <Card className="overflow-hidden">

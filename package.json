@@ -20,6 +20,7 @@
     "db:seed": "tsx src/db/seed.ts",
     "db:seed-contabil": "tsx src/db/seed-contabil.ts",
     "db:permissoes": "tsx src/db/seed-permissoes.ts",
+    "db:perfis": "tsx src/db/seed-perfis.ts",
     "db:tipos": "tsx src/db/seed-tipos-cli.ts",
     "db:triggers": "tsx src/db/apply-triggers.ts",
     "db:backfill-terms": "tsx src/db/backfill-terms.ts",

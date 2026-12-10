@@ -3,7 +3,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { assertCan, permissoesQueFaltam } from "@/lib/rbac";
 import { createUser, setUserActivated, softDeleteUser, salvarVinculo, removerVinculo } from "@/modules/users";
 import { destinoDe } from "@/lib/acao";
 
@@ -37,6 +37,7 @@ export async function createUserAction(formData: FormData) {
   // E-mail repetido na mesma organização volta como mensagem, não como tela de erro.
   const destino = await destinoDe(
     async () => {
+      if (parsed.data.roleId) await naoAmplia(s, Number(parsed.data.roleId));
       await createUser(ctx, {
         name: parsed.data.name, email: parsed.data.email, username: parsed.data.username ?? null,
         password: parsed.data.password, roleId: parsed.data.roleId ? Number(parsed.data.roleId) : null,
@@ -78,6 +79,15 @@ export async function deactivateUserAction(formData: FormData) {
  * Ninguém mexe nos próprios papéis (salvo o super-admin): é como alguém se
  * daria mais acesso, ou se trancaria do lado de fora sem querer.
  */
+/** O papel não pode dar mais do que quem o atribui já tem (PERF-05). */
+async function naoAmplia(s: Parameters<typeof permissoesQueFaltam>[0], roleId: number) {
+  const faltam = await permissoesQueFaltam(s, roleId);
+  if (faltam.length) {
+    throw new Error(`Este papel dá permissões que você não tem (${faltam.slice(0, 5).join(", ")}`
+      + `${faltam.length > 5 ? ` e mais ${faltam.length - 5}` : ""}). Peça a quem tem esse acesso para atribuí-lo.`);
+  }
+}
+
 function naoEhOProprio(alvo: number, s: { userId: number; isSuperAdmin: boolean }) {
   if (alvo === s.userId && !s.isSuperAdmin) {
     throw new Error("Seus próprios papéis são alterados por outro administrador.");
@@ -95,6 +105,7 @@ export async function salvarVinculoAction(formData: FormData) {
     async () => {
       if (!roleId) throw new Error("Escolha o papel.");
       naoEhOProprio(userId, s);
+      await naoAmplia(s, roleId);
       await salvarVinculo(ctx, userId, {
         roleId, locationId: idOuNulo(formData.get("locationId")), departmentId: idOuNulo(formData.get("departmentId")),
       });
