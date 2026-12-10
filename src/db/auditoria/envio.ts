@@ -1,8 +1,7 @@
-import { asc, inArray, min, sql } from "drizzle-orm";
+import { min, sql } from "drizzle-orm";
 import { db } from "../index";
 import { auditOutbox } from "../schema";
-import { dbAuditoria } from "./index";
-import { auditLog } from "./schema";
+import { gravarNaAuditoria, literalDeIds, montarLote } from "./transporte";
 
 /**
  * Envio da fila (`audit_outbox`, banco principal) para o banco de auditoria
@@ -18,6 +17,9 @@ import { auditLog } from "./schema";
  * Se o processo cair entre 2 e 3, a transação do banco principal volta atrás,
  * as linhas continuam na fila e são reenviadas; o `ON CONFLICT` ignora o que já
  * tinha chegado. Nenhum registro se perde ou duplica.
+ *
+ * As linhas viajam como texto (`transporte.ts`): o JavaScript não toca no
+ * conteúdo, e a trilha chega idêntica ao que foi gravado na fila.
  */
 
 export const LOTE_PADRAO = 500;
@@ -31,20 +33,19 @@ export type OpcoesDoLote = {
 /** Envia um lote. Devolve quantas linhas saíram da fila. */
 export async function enviarLote({ limite = LOTE_PADRAO, depoisDeGravarNaAuditoria }: OpcoesDoLote = {}) {
   return db.transaction(async (tx) => {
-    const lote = await tx.select().from(auditOutbox)
-      .orderBy(asc(auditOutbox.id))
-      .limit(limite)
-      .for("update", { skipLocked: true });
-    if (!lote.length) return 0;
+    const travadas = await tx.execute<{ id: string }>(sql`
+      select id::text as id from audit_outbox
+      order by id limit ${limite}
+      for update skip locked`);
+    if (!travadas.length) return 0;
+    const ids = travadas.map((l) => l.id);
 
-    await dbAuditoria().insert(auditLog)
-      .values(lote.map(({ enfileiradoEm: _enfileiradoEm, ...linha }) => linha))
-      .onConflictDoNothing({ target: auditLog.id });
+    await gravarNaAuditoria(await montarLote(tx, "audit_outbox", ids));
 
     await depoisDeGravarNaAuditoria?.();
 
-    await tx.delete(auditOutbox).where(inArray(auditOutbox.id, lote.map((l) => l.id)));
-    return lote.length;
+    await tx.execute(sql`delete from audit_outbox where id = any(${literalDeIds(ids)}::bigint[])`);
+    return ids.length;
   });
 }
 

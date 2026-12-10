@@ -97,6 +97,7 @@ O passo a passo de cada tela está no [manual](docs/manual/README.md).
 | `npm run db:auditoria:migrate` | Aplica as migrações do banco de auditoria (`AUDIT_MIGRATION_URL`, ou `AUDIT_DATABASE_URL` no desenvolvimento) |
 | `npm run db:auditoria:generate` | Gera migração do banco de auditoria a partir de `src/db/auditoria/schema.ts` |
 | `npm run auditoria:envio` | Leva a fila da auditoria ao banco de auditoria, a cada 2 s; `-- --uma-vez` esvazia e sai |
+| `npm run db:auditoria:copiar-antiga` | Copia a trilha antiga (`audit_log` do banco principal) para o banco de auditoria com os mesmos ids, confere por `md5` e a renomeia para `audit_log_ate_AAAAMMDD`. Uma vez só; depois não faz nada |
 | `npm run db:push` | Sincroniza o esquema sem migração (só em desenvolvimento) |
 | `npm run db:triggers` | (Re)aplica os gatilhos de auditoria e a guarda de exclusão |
 | `npm run db:seed` | Dados iniciais — idempotente |

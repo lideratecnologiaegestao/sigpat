@@ -7,8 +7,14 @@
  * Em produção roda como um serviço a mais no docker-compose, com a mesma
  * imagem (AUD-05). Com o banco de auditoria fora do ar, a fila só cresce: o
  * envio espera cada vez mais (até 60 s) e retoma sozinho quando ele volta.
+ *
+ * Sinal de vida: a cada rodada bem-sucedida, o arquivo `SINAL_DE_VIDA` é
+ * reescrito. O `healthcheck` do compose acusa o contêiner como `unhealthy` se
+ * ele ficar mais de 5 min sem mudar — envio parado ou banco de auditoria fora.
  */
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
+
+const SINAL_DE_VIDA = process.env.AUDIT_ENVIO_SINAL ?? "/tmp/auditoria-envio.ok";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
@@ -38,6 +44,12 @@ async function main() {
         const enviados = await esvaziarFila();
         if (enviados) console.log(`${agora()} auditoria: ${enviados} registro(s) enviados`);
         espera = INTERVALO_MS;
+        if (!umaVez) {
+          // Sem o sinal o healthcheck acusa o contêiner, mas o log diz por quê.
+          try { writeFileSync(SINAL_DE_VIDA, agora()); } catch (e) {
+            console.error(`${agora()} auditoria: sinal de vida não gravado em ${SINAL_DE_VIDA} (${(e as Error).message})`);
+          }
+        }
       } catch (e) {
         if (umaVez) throw e;
         const fila = await estadoDaFila().catch(() => null);

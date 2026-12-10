@@ -79,8 +79,11 @@ export async function aplicarTriggers(url: string, { silencioso = false } = {}) 
     registrar(`  ✓ auditoria do INSERT + guard (append-only) em ${t}`);
   }
 
-  // Revoga UPDATE/DELETE do journal para o dono da aplicação (defesa extra).
-  await sql.unsafe(`REVOKE UPDATE, DELETE ON audit_log FROM PUBLIC;`);
+  // Revoga UPDATE/DELETE do journal (defesa extra). Desde a AUD-05 a audit_log
+  // pode já ter sido copiada e renomeada (audit_log_ate_AAAAMMDD).
+  await sql.unsafe(`DO $$ BEGIN
+    IF to_regclass('audit_log') IS NOT NULL THEN REVOKE UPDATE, DELETE ON audit_log FROM PUBLIC; END IF;
+  END $$;`);
 
   await sql.end();
   registrar("✔ auditoria e soft-delete guard prontos.");

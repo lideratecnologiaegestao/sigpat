@@ -200,7 +200,13 @@ produção.*
     - os nomes dos atores vêm por segunda consulta;
     - aviso "N alterações a caminho";
     - o bloqueio de login passa a usar `login_failures`, com teste.
-- [ ] **AUD-05 · Migração e implantação** — livre (depende de AUD-04; mexe em `deploy/` e na produção: pergunte antes)
+- [ ] **AUD-05 · Migração e implantação** — em andamento desde 10/12/2026 (autorizada para o HML; **a produção pede nova autorização** depois dos 7 dias)
+  - Código (PR da AUD-05): transporte sem perda (`transporte.ts`), `db:auditoria:copiar-antiga`,
+    serviços `auditoria-envio` e `auditoria-migracao` nos dois compose, publicação aplicando as
+    migrações dos dois bancos, vigia a cada 5 min (`/api/cron/auditoria` + timer), painel em
+    `/auditoria`, ordem de restauração no `deploy/LEIA-ME.md`.
+  - Produção, quando autorizada: criar `sigpat_auditoria` + papéis, `env/auditoria.env` e
+    `env/auditoria-migracao.env`, instalar o vigia (`@sigpat`), dump antes, publicar.
   - Pronto quando:
     - os registros de hoje foram copiados com os mesmos ids, com quantidade e `md5` conferidos;
     - a tabela antiga foi renomeada para `audit_log_ate_AAAAMMDD` e não foi apagada;

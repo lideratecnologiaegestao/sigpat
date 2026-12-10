@@ -22,10 +22,43 @@ services:
     image: sigpat:hml
     container_name: sigpat-hml-app
     restart: unless-stopped
-    env_file: ./env/sigpat.env
+    # auditoria.env: só AUDIT_DATABASE_URL, o papel que pode INSERT e SELECT no
+    # banco de auditoria (docs/20). Sem ela a aplicação não sobe.
+    env_file: [./env/sigpat.env, ./env/auditoria.env]
     volumes:
       - storage:/app/storage
     networks: [interna, lidera]
+    logging: *log
+
+  # Leva a fila da auditoria (audit_outbox, banco principal) ao banco de
+  # auditoria, a cada 2 s. Parado, nada se perde: a fila guarda e esvazia
+  # sozinha quando ele volta. O healthcheck acusa 5 min sem rodada boa.
+  auditoria-envio:
+    image: sigpat:hml
+    container_name: sigpat-hml-auditoria-envio
+    restart: unless-stopped
+    env_file: [./env/sigpat.env, ./env/auditoria.env]
+    command: ["node_modules/.bin/tsx", "src/db/auditoria/envio-cli.ts"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(Date.now() - require('fs').statSync('/tmp/auditoria-envio.ok').mtimeMs < 300000 ? 0 : 1)"]
+      interval: 60s
+      timeout: 10s
+      start_period: 60s
+      start_interval: 5s
+      retries: 1
+    networks: [lidera]
+    logging: *log
+
+  # Só para as migrações do banco de auditoria, com o papel DONO
+  # (auditoria-migracao.env: AUDIT_MIGRATION_URL). Não sobe com o `up`:
+  #   docker compose run --rm -T auditoria-migracao
+  # A aplicação e o envio nunca recebem essa credencial.
+  auditoria-migracao:
+    image: sigpat:hml
+    profiles: [ferramentas]
+    env_file: [./env/auditoria-migracao.env]
+    command: ["npm", "run", "-s", "db:auditoria:migrate"]
+    networks: [lidera]
     logging: *log
 
   nginx:

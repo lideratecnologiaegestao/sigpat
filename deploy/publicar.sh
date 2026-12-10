@@ -5,8 +5,10 @@
 #
 # O que faz: envia o código, gera a imagem `sigpat:local` (e uma etiqueta com a
 # data, para voltar atrás), aplica migrações + gatilhos + catálogo de
-# permissões e recria os contêineres. NÃO toca no arquivo de ambiente
-# (/opt/lidera/sigpat/env), que guarda os segredos e é criado uma vez só.
+# permissões, as migrações do banco de auditoria, recria os contêineres (com o
+# envio da auditoria) e, na primeira vez, copia a trilha antiga para o banco de
+# auditoria. NÃO toca nos arquivos de ambiente (/opt/lidera/sigpat/env), que
+# guardam os segredos e são criados uma vez só.
 #
 # Voltar para a versão anterior:
 #   ssh lidera@192.168.130.4 'docker images sigpat'          # escolha a etiqueta
@@ -17,12 +19,13 @@ set -euo pipefail
 HOST=lidera@192.168.130.4
 DESTINO=/opt/lidera/sigpat
 FONTE=/opt/lidera/build/SIGPAT
+ENVIO=sigpat-auditoria-envio
 VERSAO=$(date +%Y%m%d-%H%M%S)
 RAIZ=$(cd "$(dirname "$0")/.." && pwd)
 cd "$RAIZ"
 
-ssh "$HOST" "test -f $DESTINO/env/sigpat.env && test -f $DESTINO/env/cloudflared.env" \
-  || { echo "ERRO: falta $DESTINO/env/{sigpat,cloudflared}.env no servidor (ver deploy/LEIA-ME.md)."; exit 1; }
+ssh "$HOST" "test -f $DESTINO/env/sigpat.env && test -f $DESTINO/env/cloudflared.env && test -f $DESTINO/env/auditoria.env && test -f $DESTINO/env/auditoria-migracao.env" \
+  || { echo "ERRO: falta $DESTINO/env/{sigpat,cloudflared,auditoria,auditoria-migracao}.env no servidor (ver deploy/LEIA-ME.md)."; exit 1; }
 
 echo "→ enviando o código ($VERSAO)"
 # storage/ fica de fora: tem dumps e planilhas de acesso de demonstração.
@@ -45,8 +48,26 @@ ssh "$HOST" "cd $DESTINO \
   && docker compose run --rm -T app npm run -s db:triggers > /dev/null \
   && docker compose run --rm -T app npm run -s db:permissoes"
 
+echo "→ banco de auditoria: migrações (papel dono, só neste passo)"
+ssh "$HOST" "cd $DESTINO && docker compose run --rm -T auditoria-migracao"
+
 echo "→ subindo"
 ssh "$HOST" "cd $DESTINO && docker compose up -d && docker compose ps --format 'table {{.Name}}\t{{.Status}}'"
+
+# Uma vez só, na primeira publicação com a AUD-05; depois diz onde a trilha
+# antiga ficou e não faz nada. Se a conferência falhar, a tabela antiga só não
+# é renomeada: a trilha nova já corre pela fila.
+echo "→ trilha antiga: cópia para o banco de auditoria e conferência"
+ssh "$HOST" "cd $DESTINO && docker compose run --rm -T app npm run -s db:auditoria:copiar-antiga"
+
+echo "→ envio da auditoria"
+SAUDE=
+for i in $(seq 1 24); do
+  SAUDE=$(ssh "$HOST" "docker inspect --format '{{.State.Health.Status}}' $ENVIO" 2>/dev/null || true)
+  [ "$SAUDE" = "healthy" ] && { echo "  ✔ $ENVIO saudável"; break; }
+  sleep 5
+done
+[ "$SAUDE" = "healthy" ] || { echo "✖ $ENVIO está '$SAUDE' — ver: ssh $HOST 'docker logs --tail 50 $ENVIO'"; exit 1; }
 
 echo "→ conferindo pela internet"
 for i in $(seq 1 20); do

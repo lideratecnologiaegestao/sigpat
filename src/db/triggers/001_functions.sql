@@ -70,10 +70,18 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_audit_immutable ON audit_log;
-CREATE TRIGGER trg_audit_immutable
-  BEFORE UPDATE OR DELETE ON audit_log
-  FOR EACH ROW EXECUTE FUNCTION fn_audit_immutable();
+-- Desde a AUD-05 a audit_log pode não existir mais: a cópia para o banco de
+-- auditoria a renomeia para audit_log_ate_AAAAMMDD, e os gatilhos vão junto com
+-- ela. Os blocos abaixo só mexem na audit_log enquanto ela existir.
+DO $$
+BEGIN
+  IF to_regclass('audit_log') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS trg_audit_immutable ON audit_log;
+    CREATE TRIGGER trg_audit_immutable
+      BEFORE UPDATE OR DELETE ON audit_log
+      FOR EACH ROW EXECUTE FUNCTION fn_audit_immutable();
+  END IF;
+END $$;
 
 -- 4) A trilha antiga deixou de receber (AUD-04, docs/20).
 --    Até a AUD-03, um gatilho AFTER INSERT copiava cada linha da audit_log para
@@ -81,8 +89,14 @@ CREATE TRIGGER trg_audit_immutable
 --    INSERT é só a rede de segurança: qualquer INSERT que ainda chegue à
 --    audit_log (código antigo no meio de uma publicação, um script esquecido)
 --    é desviado para a fila com o mesmo id e não fica na tabela antiga. Nada se
---    perde, e a trilha antiga para de crescer até a cópia da AUD-05.
-DROP TRIGGER IF EXISTS trg_audit_enfileirar ON audit_log;
+--    perde, e a trilha antiga para de crescer até a cópia da AUD-05
+--    (`npm run db:auditoria:copiar-antiga`), que a renomeia.
+DO $$
+BEGIN
+  IF to_regclass('audit_log') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS trg_audit_enfileirar ON audit_log;
+  END IF;
+END $$;
 DROP FUNCTION IF EXISTS fn_audit_enfileirar();
 
 CREATE OR REPLACE FUNCTION fn_audit_desviar_para_fila() RETURNS trigger AS $$
@@ -96,7 +110,12 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_audit_desviar ON audit_log;
-CREATE TRIGGER trg_audit_desviar
-  BEFORE INSERT ON audit_log
-  FOR EACH ROW EXECUTE FUNCTION fn_audit_desviar_para_fila();
+DO $$
+BEGIN
+  IF to_regclass('audit_log') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS trg_audit_desviar ON audit_log;
+    CREATE TRIGGER trg_audit_desviar
+      BEFORE INSERT ON audit_log
+      FOR EACH ROW EXECUTE FUNCTION fn_audit_desviar_para_fila();
+  END IF;
+END $$;

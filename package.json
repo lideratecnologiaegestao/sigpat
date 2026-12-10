@@ -28,6 +28,7 @@
     "db:restore": "tsx src/db/restore.ts",
     "db:auditoria:generate": "drizzle-kit generate --config drizzle.auditoria.config.ts",
     "db:auditoria:migrate": "tsx src/db/auditoria/migrate.ts",
+    "db:auditoria:copiar-antiga": "tsx src/db/auditoria/copiar-trilha-antiga.ts",
     "auditoria:envio": "tsx src/db/auditoria/envio-cli.ts"
   },
   "dependencies": {
