@@ -178,23 +178,23 @@ produção.*
 - [x] **AUD-01 · Desenho** — feito em 09/12/2026, PR #11
   - Onde: `docs/20-auditoria-banco-separado.md`.
   - Pronto quando: o desenho foi revisado pela equipe. A pergunta da seção 6 (bruto do RFID e das medições) segue com a direção e não trava a AUD-02 a AUD-06; precisa de resposta antes da F2-03 e da FP-06.
-- [ ] **AUD-02 · Banco de auditoria e papéis** — EM ANDAMENTO: Claude Code (Opus 5.5), branch `feature/aud-02-banco-auditoria`
+- [x] **AUD-02 · Banco de auditoria e papéis** — feito em 09/12/2026, PR #12
   - Pronto quando:
     - `sigpat_auditoria_hml` e `sigpat_auditoria` criados pelo superusuário, com o papel dono e o `sigpat_auditoria_app` (só `INSERT` e `SELECT`) — o do HML foi criado em 09/12/2026 (`sigpat_auditoria_hml` + `sigpat_auditoria_hml_app`, URLs em `/opt/lidera/sigpat-hml/env/auditoria.env`); o de produção espera a AUD-05;
     - `audit_log` com `recebido_em`, `hash` e `hash_anterior`, e gatilhos que recusam `UPDATE`, `DELETE` e `TRUNCATE`;
-    - migrações próprias do banco de auditoria (pasta separada) e `AUDIT_DATABASE_URL` (a aplicação passa a **exigi-la na AUD-03**, quando começa a usar o banco; exigir antes travaria a publicação em produção);
+    - migrações próprias do banco de auditoria (pasta separada) e `AUDIT_DATABASE_URL` (a aplicação passa a **exigi-la na AUD-04**, quando as leituras mudam de banco; exigir antes travaria a publicação em produção);
     - CI e `docker-compose.dev.yml` criam o segundo banco;
     - teste prova que o papel da aplicação não altera nem apaga a trilha.
-- [ ] **AUD-03 · Fila e envio** — livre (depende de AUD-02)
+- [ ] **AUD-03 · Fila e envio** — EM ANDAMENTO: Claude Code (Opus 5.5), branch `feature/aud-03-fila-e-envio`
   - Pronto quando:
-    - `audit_outbox` no banco principal; `fn_audit_log_change()` grava na fila;
-    - `registrarEvento()` substitui as cinco gravações diretas;
+    - `audit_outbox` no banco principal. **Transição:** até a AUD-04, a `audit_log` local continua recebendo tudo, e um gatilho `AFTER INSERT` nela copia cada linha para a fila, com o mesmo id e na mesma transação. Assim as telas e o bloqueio de login seguem funcionando, e cada PR pode ser publicado sozinho;
     - tabelas somente inclusão auditadas no `INSERT`;
-    - a aplicação não sobe sem `AUDIT_DATABASE_URL`;
-    - `npm run auditoria:envio` com lote em ordem, `ON CONFLICT (id) DO NOTHING` e retirada da fila só depois da confirmação;
-    - testes: transação desfeita não deixa nada na fila; o mesmo lote enviado duas vezes não duplica; uma queda entre os passos não perde registro.
+    - `npm run auditoria:envio` com lote em ordem, `FOR UPDATE SKIP LOCKED`, `ON CONFLICT (id) DO NOTHING` e retirada da fila só depois da confirmação; `--uma-vez` para esvaziar a fila e sair;
+    - testes: toda linha da trilha entra na fila com o mesmo id; transação desfeita não deixa nada na fila; o envio esvazia a fila; uma queda entre gravar na auditoria e tirar da fila não perde nem duplica registro.
 - [ ] **AUD-04 · Leitura pelo banco de auditoria** — livre (depende de AUD-03)
   - Pronto quando:
+    - `fn_audit_log_change()` e `registrarEvento()` (no lugar das cinco gravações diretas) gravam direto na fila, e a `audit_log` local deixa de receber;
+    - a aplicação não sobe sem `AUDIT_DATABASE_URL` — por isso o banco de produção (parte da AUD-05) precisa existir **antes** de publicar a AUD-04 em produção;
     - as telas de auditoria, o relatório, o histórico do bem e as consultas recentes leem do banco de auditoria;
     - a abrangência em dois passos devolve o mesmo que a consulta de hoje (teste na rede de exemplo);
     - os nomes dos atores vêm por segunda consulta;
