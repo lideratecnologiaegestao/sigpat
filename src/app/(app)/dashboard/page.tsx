@@ -2,7 +2,7 @@ import Link from "next/link";
 import { SlidersHorizontal } from "lucide-react";
 import { requireUserComEscopo } from "@/lib/auth";
 import { painelDe, carregarCartao, CARTAO_POR_CHAVE, nomeDoPerfil } from "@/modules/painel";
-import { CartaoView } from "@/components/painel-cartoes";
+import { PainelAoVivo } from "@/components/painel-ao-vivo";
 import { Button } from "@/components/ui";
 
 export const metadata = { title: "Painel" };
@@ -44,9 +44,7 @@ export default async function DashboardPage() {
           escolher o que aparece aqui.
         </p>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {cartoes.map((c, i) => (c ? <CartaoView key={`${c.def.chave}-${i}`} def={c.def} dados={c.dados} /> : null))}
-        </div>
+        <PainelAoVivo inicial={cartoes.filter((c) => c !== null)} />
       )}
     </div>
   );

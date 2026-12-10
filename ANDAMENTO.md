@@ -260,10 +260,10 @@ com o que o sistema já tem (agente, RFID e rastreador entram com as frentes del
     papéis mostra a diferença e pede confirmação.
 - [x] **PERF-06 · Colaborador** — feito em 10/12/2026 (#21)
   - Pronto quando: o colaborador vê o que está com ele, os termos e abre solicitação sem `asset:view`.
-- [ ] **PERF-07 · Cartões e painel por perfil** — em PR desde 10/12/2026 (`feature/perf-07-cartoes-por-perfil`)
+- [x] **PERF-07 · Cartões e painel por perfil** — feito em 10/12/2026 (#22)
   - Pronto quando: os cartões da seção 7.1 do `docs/21` existem, com permissão e recorte, e cada
     perfil tem o seu conjunto pronto ("Usar o painel do meu perfil").
-- [ ] **PERF-08 · Ao vivo** — depende de PERF-07
+- [ ] **PERF-08 · Ao vivo** — em PR desde 10/12/2026 (`feature/perf-08-ao-vivo`)
   - Pronto quando: `pg_notify` no `audit_outbox`, uma conexão `LISTEN` por processo, SSE em
     `/api/painel/eventos` com avisos agrupados, recarga só dos cartões afetados, recuo para 60 s;
     teste de que o aviso não carrega dado.

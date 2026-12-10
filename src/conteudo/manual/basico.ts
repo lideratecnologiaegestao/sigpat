@@ -122,6 +122,11 @@ export const PRIMEIROS_PASSOS: Capitulo = {
             "A personalização é **sua**: não muda o painel de mais ninguém. E os números respeitam a sua área de atuação — o painel nunca soma bens de uma filial que você não administra.",
         },
         {
+          t: "p",
+          texto:
+            "O painel se atualiza **sozinho**: quando alguém registra uma entrega, uma viagem ou uma baixa, os cartões que dependem disso se refazem em poucos segundos, sem recarregar a página. O indicador **Ao vivo** fica abaixo do título; se a conexão cair, aparece **Atualiza a cada minuto** e o painel continua se atualizando nesse ritmo até a conexão voltar.",
+        },
+        {
           t: "nota",
           tom: "atencao",
           texto:
