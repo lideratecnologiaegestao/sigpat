@@ -185,7 +185,7 @@ produção.*
     - migrações próprias do banco de auditoria (pasta separada) e `AUDIT_DATABASE_URL` (a aplicação passa a **exigi-la na AUD-04**, quando as leituras mudam de banco; exigir antes travaria a publicação em produção);
     - CI e `docker-compose.dev.yml` criam o segundo banco;
     - teste prova que o papel da aplicação não altera nem apaga a trilha.
-- [ ] **AUD-03 · Fila e envio** — EM ANDAMENTO: Claude Code (Opus 5.5), branch `feature/aud-03-fila-e-envio`
+- [x] **AUD-03 · Fila e envio** — feito em 09/12/2026, PR #13
   - Pronto quando:
     - `audit_outbox` no banco principal. **Transição:** até a AUD-04, a `audit_log` local continua recebendo tudo, e um gatilho `AFTER INSERT` nela copia cada linha para a fila, com o mesmo id e na mesma transação. Assim as telas e o bloqueio de login seguem funcionando, e cada PR pode ser publicado sozinho;
     - tabelas somente inclusão auditadas no `INSERT`;
