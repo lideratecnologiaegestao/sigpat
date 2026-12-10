@@ -1,0 +1,210 @@
+# 21 — Perfis de acesso por setor e painéis ao vivo
+
+> Desenho da frente PERF. Continua o `docs/11` (controle de acesso), que segue valendo; aqui entra o
+> que muda. Tarefas no `ANDAMENTO.md` (PERF-01 a PERF-09).
+
+## 1. Decisão (10/12/2026)
+
+- **Perfis prontos por setor**, na primeira entrega: Patrimônio, Frotas, Contabilidade e controle,
+  Equipe de TI.
+- **A Equipe de TI administra tudo**: é o administrador do sistema (usuários, papéis, configuração e
+  todos os módulos).
+- **Cada setor vê tudo e altera só o seu.** Consultar o patrimônio inteiro ajuda a achar um bem
+  emprestado; emprestar, transferir, alterar e dar baixa ficam restritos ao próprio setor.
+- **Painéis em tempo real com o que o sistema já tem.** O agente nas estações (frente FP), o RFID
+  (F2) e o rastreador (F3) entram nos painéis quando as frentes deles existirem.
+
+## 2. Como é hoje
+
+| O quê | Situação |
+| --- | --- |
+| Permissões | 22 recursos × 10 ações (220). `deny` vence `allow`; `recurso:manage` vale por todas as ações do recurso |
+| Recorte por área | Funciona: unidade, setor, CNPJ e categoria, com subárvore, e o marcador `somenteLeitura` |
+| Papéis | Seis do sistema. **Gestor de Patrimônio, Operador e Colaborador nascem sem nenhuma permissão**: só Super-Admin, Administrador e Auditor recebem. Cada entidade monta o resto à mão, permissão por permissão |
+| Frota | Um recurso só (`vehicle`) para cadastro, viagem, abastecimento, pneu, seguro, peça, multa e documento. Não dá para separar o gestor de frota do condutor |
+| Painel | 11 cartões personalizáveis, cada um com permissão e recorte. **Não atualiza sozinho** |
+
+Dois defeitos achados no levantamento, que a decisão "altera só o seu" torna urgentes:
+
+1. **O "somente leitura" vale para o usuário inteiro, não para o recorte.** `exigirEscrita` só recusa
+   quando *todos* os recortes do usuário são de leitura. O `docs/11` diz outra coisa ("recusa quando
+   o recorte que alcança o registro é `somenteLeitura`"). Com um recorte de leitura amplo e um de
+   escrita estreito, a pessoa alteraria tudo o que enxerga.
+2. **Muitas alterações conferem a permissão e não a área.** Só 16 ações passam por `autorizar` /
+   `autorizarCriacao`. Na frota, abastecimento, pneu, seguro, peça, multa, documento e condutor
+   usam só `assertCan`: quem altera os veículos da filial A lança abastecimento num veículo da
+   filial B informando o número dele. O mesmo padrão aparece em agenda, empréstimos, licenças,
+   manutenção, lote, campo, importação, RFID e solicitações (seção 4.3).
+
+## 3. Perfis
+
+Cada perfil é um **modelo**: o sistema cria o papel com as permissões abaixo, e a entidade ajusta
+pela tela de papéis. Papel que a entidade já personalizou não é tocado (seção 5).
+
+| Perfil | Permissões | Área |
+| --- | --- | --- |
+| **Equipe de TI** | Todas, como o Administrador | Organização inteira |
+| **Gestor de Patrimônio** | `manage` em bens, movimentação, kits, etiquetas, imóveis, locais, categorias, fabricantes, fornecedores, modelos e situações; pessoas (ver, criar, alterar); relatórios (ver, exportar); contabilidade e frota (ver) | Organização inteira |
+| **Agente patrimonial setorial** (o papel Operador) | Bens e kits: ver, emprestar, devolver, alterar; movimentação (ver, criar: aceite de transferência); pessoas e relatórios (ver) | Vê tudo, altera o próprio setor |
+| **Comissão de inventário** | Bens: ver, conferir, exportar; movimentação, locais e relatórios: ver e exportar | Vê tudo, não altera cadastro |
+| **Gestor de Frota** | `manage` em veículos, viagens e multas; pessoas (ver, criar, alterar: os condutores); relatórios (ver, exportar); locais (ver) | Organização inteira, ou a filial pelo vínculo |
+| **Condutor** | Veículos (ver); viagens **só as próprias**: abrir, fechar, lançar abastecimento | As próprias viagens |
+| **Contador** | `manage` em contabilidade; bens, imóveis, frota e movimentação: ver e exportar; relatórios (ver, exportar) | Organização inteira |
+| **Controle interno** (o papel Auditor) | Ver, exportar e conferir em tudo, mais a trilha de auditoria | Organização inteira, nada altera |
+| **Colaborador** | Nenhuma de módulo. Vê o que está com ele, os termos que assinou, as notificações, e abre solicitação | O que é dele |
+
+**Equipe de TI × Administrador:** os dois têm todas as permissões. O perfil Equipe de TI existe para a
+tela de usuários dizer quem é quem, e para o painel de TI (seção 7) ser o padrão desse grupo.
+A marca de super-admin (`users.is_super_admin`, de quem opera a plataforma) continua separada e não
+faz parte de nenhum perfil.
+
+## 4. "Vê tudo, altera só o seu"
+
+### 4.1 Recorte de leitura e recorte de escrita
+
+O usuário passa a ter dois alcances, calculados dos mesmos recortes:
+
+- **alcance de leitura:** todos os recortes (como hoje);
+- **alcance de escrita:** só os recortes sem `somenteLeitura`.
+
+`alcanca()` continua valendo para listar e abrir; entra `alcancaParaAlterar()`, que usa só os
+recortes de escrita. `autorizar` e `autorizarCriacao` passam a usar `alcancaParaAlterar`, e
+`exigirEscrita` (a regra "todos de leitura") deixa de existir: ela é um caso particular da nova.
+O `docs/11` fica certo.
+
+### 4.2 O recorte "organização inteira, só leitura" e o setor da pessoa
+
+- O recorte **sem dimensão nenhuma e `somenteLeitura`** passa a ser aceito: é o "vê tudo". Hoje um
+  grupo sem recorte é irrestrito; um grupo com só esse recorte enxerga tudo e não altera nada.
+- O vínculo usuário × papel já carrega a **unidade** (um papel "Ministério de Louvor" serve a cem
+  igrejas). Ganha também o **setor** (`user_roles.department_id`): um papel só, "Agente patrimonial
+  setorial", serve a todos os setores, e é o vínculo que diz de qual setor a pessoa é. Sem isso,
+  cada setor precisaria de uma cópia do papel.
+- O perfil Agente setorial nasce com o recorte de leitura geral; o de escrita vem do setor do
+  vínculo.
+
+### 4.3 Fechar as alterações que não conferem a área
+
+Toda Server Action que altera algo passa por `autorizar` ou `autorizarCriacao`, sem exceção. O
+levantamento achou ações de escrita que conferem só a permissão (`assertCan`) nestes arquivos; cada
+ação será revista uma a uma:
+
+| Arquivo | Exemplos |
+| --- | --- |
+| `frota/actions.ts` | abastecimento, condutor, pneu, seguro, peça, multa, documento, retorno, cancelamento |
+| `agenda/`, `emprestimos/` | reservas, empréstimo e devolução |
+| `licencas/` | licenças e assentos |
+| `manutencao/`, `manutencao/preventiva/` | ordens e planos |
+| `ativos/`, `ativos/lote/`, `ativos/campo/` | alteração em lote, cadastro em campo |
+| `kits/`, `acessorios/`, `componentes/` | as ações que ainda não usam `autorizar` |
+| `importar/`, `lixeira/`, `rfid/`, `solicitacoes/`, `contabil/` | importação, restauração, etiquetas, pedidos, lançamentos |
+
+Algumas podem já conferir a área dentro do módulo que chamam (a manutenção tem
+`alcancaManutencao`); a revisão separa essas das que estão de fato abertas.
+
+As de configuração (`config/*`) não têm área: pedem `org:manage`, `user:*` ou `role:*`, que só a
+Equipe de TI e o Administrador têm.
+
+Um teste de integração percorre os arquivos `actions.ts` e falha se uma ação exportada chama
+`assertCan` com ação de escrita sem passar por `autorizar`/`autorizarCriacao` ou constar numa lista
+de exceções comentada. Sem isso, o próximo módulo reabre o buraco.
+
+## 5. Frota em três recursos e "só as próprias viagens"
+
+| Recurso | Cobre |
+| --- | --- |
+| `vehicle` | Cadastro do veículo, documentos, seguro, pneus, peças |
+| `trip` (novo) | Saída, retorno, cancelamento, abastecimento lançado na viagem |
+| `fine` (novo) | Multas e indicação do condutor |
+
+- **Sem quebrar quem já usa:** a migração dá `trip:*` e `fine:*` a todo papel que hoje tem a ação
+  correspondente em `vehicle` (`vehicle:checkout` → `trip:checkout`, `vehicle:update` →
+  `trip:update` e `fine:update`, e assim por diante).
+- **Só as próprias:** ação nova `trip:own`. Quem tem `trip:own` e não tem `trip:view` vê e mexe só nas
+  viagens em que é o condutor: `condutor_tipo = 'user'` com o próprio id, ou `condutor_tipo =
+  'person'` de uma pessoa com `people.user_id` igual ao dele. Na saída, o condutor já vem preenchido
+  com ele mesmo e não muda.
+
+## 6. Perfis como modelos
+
+- Os modelos ficam no código (`src/modules/perfis.ts`), com nome, slug e lista de permissões.
+- **Organização nova** recebe todos os perfis (`createOrganization`).
+- **Organização existente:** `npm run db:perfis` (e o `db:permissoes` o chama):
+  - cria o papel do perfil que falta, pelo slug;
+  - completa **só** os papéis do sistema que estão **vazios** (Gestor, Operador, Colaborador);
+  - **nunca** tira nem acrescenta permissão num papel que já tem alguma: ele foi montado pela
+    entidade, e mexer nele mudaria o acesso de gente que ninguém avisou.
+- A tela de papéis ganha "Restaurar o modelo", que mostra a diferença e só aplica com confirmação.
+
+## 7. Painéis ao vivo
+
+### 7.1 Painel por perfil
+
+O painel personalizável continua. Cada perfil traz um **conjunto pronto de cartões**, aplicado na
+primeira vez e por um botão "Usar o painel do meu perfil".
+
+| Perfil | Cartões |
+| --- | --- |
+| Patrimônio | Movimentações agora, empréstimos atrasados, inventário em andamento (% conferido), bens sem responsável, vencimentos (garantia) |
+| Frota | Veículos em viagem e disponíveis, viagens atrasadas, documentos e seguro vencendo, consumo e custo por km do mês, multas sem condutor indicado |
+| TI | Computadores e periféricos por situação, licenças (uso e vencimento), garantias vencendo, saúde do sistema (fila da auditoria, rotinas) |
+| Contabilidade | Valor do patrimônio, depreciação do mês, baixas, fechamento |
+| Executivo | Valor do patrimônio, perdas e baixas do mês, frota em uso, ranking por setor |
+
+Os cartões que dependem de equipamento — computador ligado/desligado (FP), planta ao vivo e alarmes
+(F2), posição do veículo (F3) — entram com as frentes deles.
+
+### 7.2 Atualização ao vivo
+
+Toda alteração no SIGPAT já passa pela fila da auditoria (`audit_outbox`, `docs/20`). Ela vira
+também o sinal dos painéis:
+
+1. Um gatilho por comando em `audit_outbox` faz `pg_notify('sigpat_mudanca', '<org>:<tabela>')`.
+   O aviso não leva dado nenhum, só "a tabela X da organização Y mudou".
+2. **Uma** conexão do servidor escuta o canal (`LISTEN`) e repassa aos navegadores com o painel
+   aberto, por Server-Sent Events (`/api/painel/eventos`), agrupando os avisos de 2 s.
+3. O navegador recarrega só os cartões afetados. Os dados vêm de novo do servidor, com a permissão
+   e o recorte de quem olha: o aviso não vaza nada, porque não carrega nada.
+4. Sem conexão aberta (rede caiu, proxy fechou), o painel volta a consultar a cada 60 s.
+
+Por que assim: o `.4` está saturado (`maquina-130-4`); consultar todos os cartões a cada poucos
+segundos, para cada tela aberta, pesaria mais do que uma conexão escutando e recargas só quando algo
+muda.
+
+### 7.3 Modo TV
+
+`/dashboard/tv`: tela cheia, sem menu, letras grandes, troca de cartões em rodízio. Usa sessão
+normal; para a TV da portaria, uma conta própria com perfil de só leitura. Quanto a sessão da TV
+dura é decisão da PERF-09 (hoje a sessão segue a regra geral de expiração).
+
+## 8. Tarefas
+
+| Tarefa | Entrega |
+| --- | --- |
+| PERF-01 | Este desenho |
+| PERF-02 | Leitura × escrita por recorte (`alcancaParaAlterar`), recorte "tudo, só leitura", setor no vínculo; `docs/11` corrigido |
+| PERF-03 | Todas as alterações com guarda de área (4.3) e o teste que impede regressão |
+| PERF-04 | Frota em `vehicle`/`trip`/`fine`, migração das concessões, `trip:own` |
+| PERF-05 | Modelos de perfil, `db:perfis`, papéis vazios completados, "Restaurar o modelo" |
+| PERF-06 | Colaborador: o que está com ele, termos e solicitação sem precisar de `asset:view` |
+| PERF-07 | Cartões novos e conjunto pronto por perfil |
+| PERF-08 | Ao vivo: `pg_notify` + SSE + recarga por cartão, com recuo para 60 s |
+| PERF-09 | Modo TV |
+
+## 9. Riscos
+
+| Risco | Medida |
+| --- | --- |
+| Fechar a área nas ações tranca quem trabalhava com acesso a mais | Antes de publicar, relatório no HML de quem perderia o quê; publicação com aviso às entidades |
+| A migração da frota dá ou tira acesso por engano | Concessão espelhada da `vehicle`, testada por papel; nada é revogado |
+| Modelo sobrescreve papel personalizado | Só completa papel vazio; o resto é botão com diferença e confirmação |
+| Conexões SSE abertas demais no `.4` | Uma conexão `LISTEN` por processo; avisos agrupados; recuo para consulta |
+| A TV da portaria mostra dado demais | Conta própria, perfil só leitura, cartões escolhidos |
+
+## 10. Perguntas em aberto
+
+1. **Comissão de inventário:** a comissão assina o inventário anual dentro do SIGPAT (termo com
+   assinatura de cada membro) ou só confere e exporta? Muda a PERF-07 do setor público.
+2. **Condutor sem login:** hoje pessoa sem conta já pode ser condutora, lançada pelo gestor. O perfil
+   Condutor é só para quem tem login — confirmar.
+3. **TV da portaria:** que cartões aparecem para quem passa na frente da tela.
