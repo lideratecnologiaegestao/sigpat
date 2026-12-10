@@ -4,6 +4,8 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { checkoutAcceptances, assets, people, organizations, movements } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { recusaDoTermo } from "@/lib/guarda";
+import { ehMeuTermo, identidadeDe } from "@/modules/comigo";
 import { Button, Card } from "@/components/ui";
 import { PrintButton } from "@/components/print-button";
 import { formatDateTime } from "@/lib/utils";
@@ -19,6 +21,9 @@ export default async function TermoPage({ params, searchParams }: { params: Prom
   const [acc] = await db.select().from(checkoutAcceptances)
     .where(and(eq(checkoutAcceptances.id, Number(id)), eq(checkoutAcceptances.organizationId, s.orgId)));
   if (!acc) notFound();
+  // só o dono do termo, ou quem enxerga o item (PERF-06): o termo traz documento e telefone
+  if (await recusaDoTermo(s, acc.id)) notFound();
+  const deOutro = !(await ehMeuTermo(s.orgId, acc.id, await identidadeDe(s.orgId, s.userId)));
 
   const [[asset], [person], [org], [mov]] = await Promise.all([
     db.select({ name: assets.name, tag: assets.assetTag, serial: assets.serial }).from(assets).where(eq(assets.id, acc.itemId)),
@@ -31,7 +36,7 @@ export default async function TermoPage({ params, searchParams }: { params: Prom
     <div className="mx-auto flex max-w-3xl flex-col gap-4 py-2">
       <div className="no-print flex items-center gap-3">
         <div>
-          <Link href={`/ativos/${acc.itemId}`} className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft size={14} /> Voltar</Link>
+          <Link href={deOutro ? `/ativos/${acc.itemId}` : "/comigo"} className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft size={14} /> Voltar</Link>
           <h1 className="text-xl font-bold">Termo de Responsabilidade</h1>
         </div>
         <div className="ml-auto flex gap-2">

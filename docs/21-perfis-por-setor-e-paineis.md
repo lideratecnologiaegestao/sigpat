@@ -199,6 +199,22 @@ de exceções comentada. Sem isso, o próximo módulo reabre o buraco.
   super-admin não tem essa trava.
 - De quebra: modelo de relatório só é apagado por quem o criou, ou por quem tem `report:manage`.
 
+**Como ficou (PERF-06, 10/12/2026):**
+
+- Tela **Comigo** (`/comigo`), livre para quem está logado e no menu de todos: os bens, conjuntos e
+  acessórios que estão com a pessoa, os termos dela e as solicitações que abriu, com o formulário de
+  pedido. Nada disso pede `asset:view`. Consultas em `src/modules/comigo.ts`.
+- A pessoa responde por um item como **usuário** do sistema ou como a **pessoa do cadastro** ligada
+  à conta (`people.user_id`) — quem recebeu o notebook antes de ter login continua vendo o notebook.
+- Termo é dela quando o aceite aponta para uma pessoa ligada a ela, ou quando a entrega que o gerou
+  foi para o próprio usuário (o aceite de entrega a usuário não guarda o responsável; a
+  movimentação guarda).
+- **Termo fechado:** a tela do termo, o PDF e a assinatura passam por `recusaDoTermo` (em
+  `src/lib/guarda.ts`): o próprio termo abre sempre; o de outra pessoa pede `asset:view` **e** a
+  área do bem. Antes, qualquer usuário logado abria qualquer termo pelo número.
+- Abrir solicitação é de todos (já era na prática: a ação não pedia permissão); quem pede pela tela
+  Comigo volta para ela.
+
 ## 7. Painéis ao vivo
 
 ### 7.1 Painel por perfil
