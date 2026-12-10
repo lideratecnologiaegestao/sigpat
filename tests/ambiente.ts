@@ -13,5 +13,14 @@ if (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes("search_path"
   process.env.DATABASE_URL = u.toString();
 }
 
+// O banco de auditoria dos testes vem do `preparar-banco.ts`, e vale por cima
+// do `.env` (o `loadEnvFile` não sobrescreve variável já definida, mas a do
+// `.env` poderia apontar para a auditoria de verdade de quem roda os testes).
+if (process.env.SIGPAT_TESTE_AUDITORIA_URL) {
+  process.env.AUDIT_DATABASE_URL = process.env.SIGPAT_TESTE_AUDITORIA_URL;
+} else {
+  delete process.env.AUDIT_DATABASE_URL;
+}
+
 // Chave fixa: os testes não devem depender do segredo real da instalação.
 process.env.AUTH_SECRET ??= "segredo-de-teste-sem-valor-em-producao";

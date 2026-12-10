@@ -38,6 +38,7 @@ Depois monte o banco:
 
 ```bash
 npm run db:migrate     # aplica as migrações (esquema completo)
+npm run db:auditoria:migrate   # banco de auditoria, separado do principal (docs/20)
 npm run db:triggers    # auditoria imutável + guarda contra exclusão física
 npm run db:seed        # organização, papéis, permissões e administrador inicial
 ```
@@ -87,6 +88,8 @@ O passo a passo de cada tela está no [manual](docs/manual/README.md).
 | `npm run docs:manual` | Regenera `docs/manual/` a partir de `src/conteudo/manual` |
 | `npm run db:generate` | Gera migração a partir do esquema Drizzle |
 | `npm run db:migrate` | Aplica as migrações pendentes |
+| `npm run db:auditoria:migrate` | Aplica as migrações do banco de auditoria (`AUDIT_MIGRATION_URL`, ou `AUDIT_DATABASE_URL` no desenvolvimento) |
+| `npm run db:auditoria:generate` | Gera migração do banco de auditoria a partir de `src/db/auditoria/schema.ts` |
 | `npm run db:push` | Sincroniza o esquema sem migração (só em desenvolvimento) |
 | `npm run db:triggers` | (Re)aplica os gatilhos de auditoria e a guarda de exclusão |
 | `npm run db:seed` | Dados iniciais — idempotente |

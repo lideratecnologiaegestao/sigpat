@@ -161,6 +161,7 @@ npm ci
 docker compose -f docker-compose.dev.yml up -d   # Postgres de desenvolvimento
 cp .env.example .env      # já aponta para esse Postgres; troque AUTH_SECRET e CRON_SECRET
 npm run db:migrate        # cria o esquema
+npm run db:auditoria:migrate  # banco de auditoria (docs/20)
 npm run db:triggers       # auditoria imutável + guarda contra exclusão física
 npm run db:permissoes     # catálogo de permissões
 npm run db:seed           # organização, papéis e administrador inicial
