@@ -251,10 +251,10 @@ com o que o sistema já tem (agente, RFID e rastreador entram com as frentes del
 - [x] **PERF-03 · Toda alteração confere a área** — feito em 10/12/2026 (#18)
   - Pronto quando: as ações da seção 4.3 do `docs/21` passam por `autorizar`/`autorizarCriacao` (ou
     têm a exceção comentada), e um teste percorre os `actions.ts` e falha se aparecer escrita sem guarda.
-- [ ] **PERF-04 · Frota em três recursos** — em PR desde 10/12/2026 (`feature/perf-04-frota-tres-recursos`)
+- [x] **PERF-04 · Frota em três recursos** — feito em 10/12/2026 (#19)
   - Pronto quando: `trip` e `fine` no catálogo, concessões espelhadas de `vehicle` sem revogar nada,
     `trip:own` (só as próprias viagens, condutor preenchido com o próprio usuário), com testes.
-- [ ] **PERF-05 · Perfis como modelos** — em PR desde 10/12/2026 (`feature/perf-05-perfis-modelo`, sobre a PERF-04)
+- [ ] **PERF-05 · Perfis como modelos** — em PR desde 10/12/2026 (`feature/perf-05-perfis-modelo`)
   - Pronto quando: `src/modules/perfis.ts` com os nove perfis; organização nova já nasce com eles;
     `npm run db:perfis` cria o que falta e completa só papel vazio; "Restaurar o modelo" na tela de
     papéis mostra a diferença e pede confirmação.
