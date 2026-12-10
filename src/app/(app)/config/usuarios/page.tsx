@@ -52,7 +52,7 @@ export default async function UsuariosPage() {
             <tbody>
               {rows.map((u) => (
                 <tr key={u.id} className="border-b last:border-0 hover:bg-muted/40">
-                  <td className="px-3 py-2 font-medium">{u.name}{u.isSuper && <span className="ml-1 text-xs text-primary">(super)</span>}</td>
+                  <td className="px-3 py-2 font-medium"><Link href={`/config/usuarios/${u.id}`} className="hover:underline">{u.name}</Link>{u.isSuper && <span className="ml-1 text-xs text-primary">(super)</span>}</td>
                   <td className="px-3 py-2 text-muted-foreground">{u.email}</td>
                   <td className="px-3 py-2 text-muted-foreground">{u.roleNames ?? "—"}</td>
                   <td className="px-3 py-2">

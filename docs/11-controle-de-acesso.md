@@ -44,6 +44,11 @@ Papéis de sistema: Super-Admin, Administrador, Gestor de Patrimônio, Operador,
   de quem nunca abriu essa tela.
 - As dimensões hierárquicas **descem a árvore**: dar a Filial A dá também a AA e a AB, e dar um
   departamento dá os seus subordinados.
+- **Cada recorte decide leitura ou escrita por si** (desde a PERF-02). Um recorte
+  `somenteLeitura` amplo ao lado de um de escrita estreito dá leitura em tudo e alteração só no
+  estreito. Antes, bastava um recorte de escrita para alterar tudo o que se via.
+- **Recorte vazio só existe como somente leitura**: é o "vê a organização inteira, não altera
+  nada". Recorte vazio de escrita é recusado — seria o mesmo que não ter recorte.
 
 ### Por que a expansão é por raiz, e não uma lista só
 
@@ -70,6 +75,24 @@ qual igreja é cada pessoa é o vínculo dela.
 A última linha é deliberada: vínculo apontando para fora do que o grupo alcança é cadastro torto,
 e a saída segura é não enxergar nada, não enxergar tudo.
 
+### O vínculo do usuário com o setor
+
+`user_roles.departmentId` (PERF-02, migração 0036) diz **onde a pessoa altera**, sem mexer no que
+ela vê — é o "vê tudo, altera só o seu" (docs/21, 4.2). A unidade do vínculo estreita leitura e
+escrita; o setor estreita **só a escrita**.
+
+| Recortes do grupo | Setor no vínculo | Efeito |
+|---|---|---|
+| nenhum | sim | recorte de escrita {unidade do vínculo, setor} — vê e altera só o setor |
+| só de leitura (ex.: o vazio "vê tudo") | sim | lê o que o grupo lê; ganha um recorte de escrita {unidade, setor} |
+| de escrita, sem departamento | sim | o recorte vira leitura; a escrita fica no setor dentro dele |
+| de escrita, com departamento que **contém** o setor | sim | idem |
+| de escrita, com departamento que **não** contém o setor | sim | só a leitura; o vínculo nunca alarga |
+
+O vínculo se edita na ficha do usuário (`/config/usuarios/[id]`), que mostra também a área
+efetiva — o que ele vê e o que ele altera. Ninguém edita os próprios vínculos, exceto o
+super-admin.
+
 Sem isso, uma rede com noventa congregações precisaria de noventa cópias de cada grupo — 1.080
 grupos e outras tantas linhas de recorte — e a tela de grupos viraria um paredão.
 
@@ -87,7 +110,13 @@ await autorizar("asset:update", { tipo: "asset", id });   // lê o registro e co
 await autorizarCriacao("asset:create", destino);          // confere o destino antes de gravar
 ```
 
-`autorizar` também recusa quando o recorte que alcança o registro é `somenteLeitura`.
+`autorizar` e `autorizarCriacao` conferem com `alcancaParaAlterar`, que só considera os recortes
+de escrita (`escritaDe`). Quando o registro é visível mas não alterável, a mensagem diz isso
+("você pode consultar, mas não alterar"), em vez de "fora da sua área". Listagem e ficha seguem
+com `condicaoDeEscopo` / `alcanca`, que consideram todos os recortes.
+
+**Atenção:** só as ações que passam por esses guardas respeitam a área na gravação. A lista das que
+ainda usam só `assertCan` está em docs/21, 4.3 — é a PERF-03.
 
 ### Dimensão ausente não recorta
 

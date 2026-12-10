@@ -253,6 +253,13 @@
       "when": 1796889878453,
       "tag": "0035_audit_fila_direta",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796905216298,
+      "tag": "0036_vinculo_com_setor",
+      "breakpoints": true
     }
   ]
 }

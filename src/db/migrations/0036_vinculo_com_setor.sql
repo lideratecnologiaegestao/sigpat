@@ -1,0 +1,2 @@
+ALTER TABLE "user_roles" ADD COLUMN "department_id" bigint;--> statement-breakpoint
+ALTER TABLE "user_roles" ADD CONSTRAINT "user_roles_department_id_departments_id_fk" FOREIGN KEY ("department_id") REFERENCES "public"."departments"("id") ON DELETE no action ON UPDATE no action;
