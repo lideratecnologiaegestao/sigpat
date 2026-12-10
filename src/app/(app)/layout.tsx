@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/db";
@@ -19,6 +20,8 @@ import { logoutAction } from "./actions";
 import { loadPermissions } from "@/lib/rbac";
 import { permissaoDaRota, podeAbrir } from "@/lib/rotas";
 import { SemPermissao } from "@/components/sem-permissao";
+import { ehContaDeTv } from "@/modules/painel";
+import { rotaLiberadaParaTv } from "@/lib/modo-tv";
 import { LogOut, Bell } from "lucide-react";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -59,6 +62,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
    */
   const permissoes = s.isSuperAdmin ? new Set<string>() : await loadPermissions(s.userId);
   const rota = (await headers()).get("x-sigpat-rota") ?? "/dashboard";
+  // A conta da TV da portaria (PERF-09) não passeia pelo sistema: volta à TV.
+  if (!rotaLiberadaParaTv(rota) && (await ehContaDeTv(s))) redirect("/dashboard/tv");
   const liberado = podeAbrir(rota, permissoes, s.isSuperAdmin);
   const exigida = permissaoDaRota(rota);
 

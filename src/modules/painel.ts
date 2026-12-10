@@ -6,6 +6,7 @@ import {
   reservas, users, consumables, realEstate, maintenances, roles, userRoles,
 } from "@/db/schema";
 import { PERFIL_POR_SLUG } from "@/db/perfis";
+import { PERFIL_TV } from "@/lib/modo-tv";
 import { withAudit, type AuditContext } from "@/db/context";
 import type { SessionPayload } from "@/lib/session";
 import { can } from "@/lib/rbac";
@@ -144,6 +145,8 @@ export const PAINEL_DO_PERFIL: Record<string, ChaveCartao[]> = {
   "super-admin": EXECUTIVO,
   condutor: ["frota", "agenda", "meus-emprestimos"],
   colaborador: ["meus-emprestimos", "agenda", "atalhos"],
+  // Só contagens: quem passa na frente da TV não vê nome, tombamento nem valor.
+  "painel-tv": ["resumo", "por-situacao", "por-categoria", "frota"],
 };
 const ORDEM_DOS_PERFIS = Object.keys(PAINEL_DO_PERFIL);
 const NOME_DE_SISTEMA: Record<string, string> = { admin: "Administrador", "super-admin": "Super-Admin" };
@@ -152,10 +155,25 @@ const NOME_DE_SISTEMA: Record<string, string> = { admin: "Administrador", "super
 export async function perfisDe(s: SessionPayload): Promise<string[]> {
   const linhas = await db.selectDistinct({ slug: roles.slug }).from(userRoles)
     .innerJoin(roles, eq(roles.id, userRoles.roleId))
-    .where(and(eq(userRoles.userId, s.userId), eq(roles.organizationId, s.orgId), isNull(roles.deletedAt)));
+    .where(and(eq(userRoles.userId, s.userId), isNull(userRoles.deletedAt),
+      eq(roles.organizationId, s.orgId), isNull(roles.deletedAt)));
   const slugs = new Set(linhas.map((l) => l.slug));
   if (s.isSuperAdmin) slugs.add("super-admin");
   return ORDEM_DOS_PERFIS.filter((p) => slugs.has(p));
+}
+
+/**
+ * É a conta de uma TV (PERF-09)? Basta ter o papel `painel-tv`: a conta da TV
+ * não é de uma pessoa, e quem a tem fica presa ao modo TV. Super-Admin nunca.
+ */
+export async function ehContaDeTv(s: SessionPayload): Promise<boolean> {
+  if (s.isSuperAdmin) return false;
+  const [linha] = await db.select({ id: userRoles.id }).from(userRoles)
+    .innerJoin(roles, eq(roles.id, userRoles.roleId))
+    .where(and(eq(userRoles.userId, s.userId), isNull(userRoles.deletedAt), eq(roles.organizationId, s.orgId),
+      eq(roles.slug, PERFIL_TV), isNull(roles.deletedAt)))
+    .limit(1);
+  return !!linha;
 }
 
 export const nomeDoPerfil = (slug: string) => PERFIL_POR_SLUG.get(slug)?.nome ?? NOME_DE_SISTEMA[slug] ?? slug;
@@ -251,6 +269,21 @@ export type DadosCartao =
  * Carrega um cartão. Tudo aqui respeita a abrangência: um número que soma
  * filial alheia não ajuda quem olha e ainda conta o que existe do outro lado.
  */
+/**
+ * Todos os cartões do painel, carregados juntos: um cartão lento não segura os
+ * outros. Usado pelo painel e pelo modo TV.
+ */
+export async function carregarPainel(s: SessionPayload, escopo: Escopo, painel: PreferenciaPainel) {
+  const cartoes = await Promise.all(
+    painel.cartoes.map(async (chave) => {
+      const def = CARTAO_POR_CHAVE.get(chave);
+      if (!def) return null;
+      return { def, dados: await carregarCartao(chave, s, escopo, painel.atalhos) };
+    }),
+  );
+  return cartoes.filter((c) => c !== null);
+}
+
 export async function carregarCartao(
   chave: ChaveCartao, s: SessionPayload, escopo: Escopo, atalhos: Atalho[],
 ): Promise<DadosCartao> {
