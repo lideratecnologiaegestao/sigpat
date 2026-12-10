@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq, desc } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, statusLabels, locations, departments, assetModels, auditLog, users, checkoutAcceptances, categories, manufacturers } from "@/db/schema";
+import { assets, statusLabels, locations, departments, assetModels, checkoutAcceptances, categories, manufacturers } from "@/db/schema";
 import { alias } from "drizzle-orm/pg-core";
 import { historicoDeInventario } from "@/modules/inventory-sessions";
 
@@ -11,6 +11,7 @@ const cat = alias(categories, "cat");
 const sub = alias(categories, "sub");
 import { requireUserComEscopo } from "@/lib/auth";
 import { alcanca } from "@/modules/escopo";
+import { historicoDoRegistro } from "@/modules/auditoria";
 import { checkoutTargets, activeCustomFields } from "@/modules/lookups";
 import { resolveTermForAsset } from "@/modules/term-service";
 import { getOrgSettings } from "@/modules/org-settings";
@@ -84,11 +85,12 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
   const invHistorico = await historicoDeInventario(s.orgId, assetId);
   const ultimoInv = invHistorico.find((h) => h.contadoEm) ?? null;
   const cval = (a.custom ?? {}) as Record<string, unknown>;
-  const history = await db
-    .select({ id: auditLog.id, action: auditLog.action, changed: auditLog.changedFields, actor: users.name, at: auditLog.occurredAt })
-    .from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId))
-    .where(and(eq(auditLog.tableName, "assets"), eq(auditLog.recordId, assetId)))
-    .orderBy(desc(auditLog.occurredAt)).limit(50);
+  // O histórico vem do banco de auditoria, separado (docs/20). Se ele estiver
+  // fora, a ficha abre do mesmo jeito e só o histórico avisa que não carregou.
+  const history = await historicoDoRegistro("assets", assetId).catch((e: unknown) => {
+    console.error(`[ficha do bem ${assetId}] histórico indisponível:`, e);
+    return null;
+  });
 
   // resolve nome do responsável atual
   let assignedName: string | null = null;
@@ -312,15 +314,21 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
       {/* Histórico / Auditoria do ativo */}
       <Card className="p-4">
         <h2 className="mb-3 text-sm font-semibold">Histórico (auditoria deste ativo)</h2>
-        <ul className="divide-y text-sm">
-          {history.map((h) => (
-            <li key={h.id} className="flex items-center gap-3 py-2">
-              <Badge color={ACTION_COLORS[h.action] ?? "#6b7280"}>{h.action}</Badge>
-              <span className="text-xs text-muted-foreground">{h.changed?.join(", ") ?? "—"}</span>
-              <span className="ml-auto text-xs text-muted-foreground">{h.actor ?? "sistema"} · {formatDateTime(h.at)}</span>
-            </li>
-          ))}
-        </ul>
+        {history === null ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            O histórico não pôde ser carregado agora. Nenhuma alteração se perde: tente de novo em instantes.
+          </p>
+        ) : (
+          <ul className="divide-y text-sm">
+            {history.map((h) => (
+              <li key={h.id} className="flex items-center gap-3 py-2">
+                <Badge color={ACTION_COLORS[h.action] ?? "#6b7280"}>{h.action}</Badge>
+                <span className="text-xs text-muted-foreground">{h.changed?.join(", ") ?? "—"}</span>
+                <span className="ml-auto text-xs text-muted-foreground">{h.ator ?? "sistema"} · {formatDateTime(h.at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
     </div>
   );

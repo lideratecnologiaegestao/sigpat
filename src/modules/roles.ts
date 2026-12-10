@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { roles, rolePermissions, auditLog } from "@/db/schema";
+import { roles, rolePermissions } from "@/db/schema";
+import { registrarEvento } from "@/db/evento";
 import { withAudit, type AuditContext } from "@/db/context";
 import { slugify } from "@/lib/utils";
 
@@ -62,7 +63,7 @@ export async function setRolePermissions(ctx: AuditContext, roleId: number, perm
     // toca o papel (gera trilha) + registra a mudança do conjunto, com o estado anterior
     await tx.update(roles).set({ updatedAt: now, updatedBy: ctx.userId ?? null })
       .where(and(eq(roles.id, roleId), eq(roles.organizationId, ctx.orgId!)));
-    await tx.insert(auditLog).values({
+    await registrarEvento(tx, {
       organizationId: ctx.orgId!, tableName: "role_permissions", recordId: roleId, action: "UPDATE",
       oldData: { permissionIds: before }, newData: { permissionIds: wanted }, actorId: ctx.userId ?? null,
     });

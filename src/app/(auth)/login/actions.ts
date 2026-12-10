@@ -1,11 +1,13 @@
 "use server";
 import { z } from "zod";
-import { and, eq, gt, inArray, sql } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { headers } from "next/headers";
 import { hash, verify } from "@node-rs/argon2";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { users, auditLog, organizations } from "@/db/schema";
+import { users, organizations } from "@/db/schema";
+import { registrarEvento } from "@/db/evento";
+import { MAX_FALHAS_CONTA, JANELA_CONTA_MIN, falhasRecentes, registrarFalha } from "@/modules/bloqueio-de-login";
 import { createSession } from "@/lib/session";
 import { consumir, liberar } from "@/lib/rate-limit";
 import { getOrgSettings } from "@/modules/org-settings";
@@ -27,9 +29,6 @@ export type LoginState = {
   organizacoes?: { id: number; nome: string }[];
 };
 
-/** Tentativas erradas na mesma conta antes de bloquear, e por quanto tempo. */
-const MAX_FALHAS_CONTA = 5;
-const JANELA_CONTA_MIN = 15;
 /** Teto por endereço, que também cobre tentativas contra e-mails inexistentes. */
 const MAX_POR_IP = 20;
 const JANELA_IP_MS = 15 * 60_000;
@@ -73,20 +72,8 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     return { error: "Credenciais inválidas." };
   }
 
-  // Bloqueio por conta: as falhas recentes já estão no journal imutável,
-  // então o limite sobrevive a reinícios sem precisar de tabela extra.
-  const desde = new Date(Date.now() - JANELA_CONTA_MIN * 60_000);
-  const falhasDe = async (userId: number) => {
-    const [{ falhas }] = await db
-      .select({ falhas: sql<number>`count(*)::int` })
-      .from(auditLog)
-      .where(and(
-        eq(auditLog.action, "LOGIN_FAIL"),
-        eq(auditLog.recordId, userId),
-        gt(auditLog.occurredAt, desde),
-      ));
-    return falhas;
-  };
+  // Bloqueio por conta, contado em `login_failures` no banco principal (ver o módulo).
+  const falhasDe = falhasRecentes;
 
   const liberadas = [];
   for (const c of alvo) {
@@ -106,10 +93,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 
   if (!acertos.length) {
     const primeira = liberadas[0];
-    await db.insert(auditLog).values({
-      organizationId: primeira.organizationId, tableName: "users", recordId: primeira.id, action: "LOGIN_FAIL",
-      actorId: primeira.id, actorIp: ip, actorUserAgent: h.get("user-agent") ?? null,
-    });
+    await registrarFalha(primeira, ip, h.get("user-agent") ?? null);
     const restantes = MAX_FALHAS_CONTA - (await falhasDe(primeira.id));
     return {
       error: restantes > 0
@@ -189,7 +173,7 @@ async function concluirLogin(
   userId: number, orgId: number, isSuperAdmin: boolean, name: string, email: string,
   ip: string, userAgent: string | null,
 ): Promise<never> {
-  await db.insert(auditLog).values({
+  await registrarEvento(db, {
     organizationId: orgId, tableName: "users", recordId: userId, action: "LOGIN",
     actorId: userId, actorIp: ip, actorUserAgent: userAgent,
   });

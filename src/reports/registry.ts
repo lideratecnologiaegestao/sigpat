@@ -3,9 +3,11 @@ import { and, eq, isNull, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   assets, statusLabels, locations, departments, users, consumables, licenses, licenseSeats,
-  maintenances, auditLog, people,
+  maintenances, people,
 } from "@/db/schema";
-import { escopoDe_, condicaoManutencao, condicaoAuditoria, type Escopo } from "@/modules/escopo";
+import { escopoDe_, condicaoManutencao, type Escopo } from "@/modules/escopo";
+import { dbAuditoria } from "@/db/auditoria";
+import { trilha, abrangenciaDaTrilha, condicoesDaConsulta, comNomes } from "@/modules/auditoria";
 
 export type Column = { key: string; label: string };
 export type ReportResult = { columns: Column[]; rows: Record<string, unknown>[] };
@@ -123,12 +125,17 @@ export const REPORTS: Record<string, ReportDef> = {
     key: "auditoria", label: "Auditoria", description: "Últimos 500 eventos da trilha.",
     permissao: "audit:view",
     run: async (org, escopo) => {
-      const rows = await db.select({
-        Quando: auditLog.occurredAt, Acao: auditLog.action, Tabela: auditLog.tableName,
-        Registro: auditLog.recordId, Ator: users.name, IP: auditLog.actorIp,
-      }).from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId))
-        .where(and(eq(auditLog.organizationId, org), escopo ? condicaoAuditoria(escopo) : undefined))
-        .orderBy(desc(auditLog.occurredAt)).limit(500);
+      // A trilha mora no banco de auditoria; o recorte e os nomes vêm do principal.
+      const ids = escopo ? await abrangenciaDaTrilha(org, escopo) : null;
+      const linhas = await comNomes(await dbAuditoria().select({
+        Quando: trilha.occurredAt, Acao: trilha.action, Tabela: trilha.tableName,
+        Registro: trilha.recordId, actorId: trilha.actorId, IP: trilha.actorIp,
+      }).from(trilha)
+        .where(condicoesDaConsulta(org, ids, {}))
+        .orderBy(desc(trilha.occurredAt), desc(trilha.id)).limit(500));
+      const rows = linhas.map((l) => ({
+        Quando: l.Quando, Acao: l.Acao, Tabela: l.Tabela, Registro: l.Registro, Ator: l.ator, IP: l.IP,
+      }));
       return { columns: [
         { key: "Quando", label: "Quando" }, { key: "Acao", label: "Ação" }, { key: "Tabela", label: "Tabela" },
         { key: "Registro", label: "Registro" }, { key: "Ator", label: "Ator" }, { key: "IP", label: "IP" },

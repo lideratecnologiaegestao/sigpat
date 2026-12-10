@@ -1,12 +1,19 @@
 import {
   pgTable, bigint, bigserial, varchar, text, jsonb, timestamp, index,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { auditActionEnum } from "./enums";
+import { pk, trail, orgId } from "./_shared";
+import { organizations, users } from "./org";
 
 /**
- * Journal imutável (append-only). Preenchido por TRIGGER no banco em toda
- * tabela de domínio — captura qualquer alteração, mesmo fora do app.
- * A aplicação recebe apenas INSERT/SELECT nesta tabela (sem UPDATE/DELETE).
+ * Trilha **antiga**, no banco principal. Desde a AUD-04 não recebe mais nada:
+ * a gravação vai para a `audit_outbox` e a leitura vem do banco de auditoria
+ * separado (`docs/20`). Fica até a AUD-05 copiar as linhas com os mesmos ids e
+ * renomeá-la para `audit_log_ate_AAAAMMDD` — nunca é apagada.
+ *
+ * A sequência dela (`audit_log_id_seq`) continua viva: é ela que numera a fila,
+ * para que os ids novos nunca colidam com os antigos no banco de auditoria.
  */
 export const auditLog = pgTable("audit_log", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
@@ -29,21 +36,25 @@ export const auditLog = pgTable("audit_log", {
 ]);
 
 /**
- * Fila para o **banco de auditoria separado** (`docs/20`, AUD-03).
+ * Fila para o **banco de auditoria separado** (`docs/20`).
  *
- * Toda linha que entra na `audit_log` entra aqui também, na mesma transação e
- * com o MESMO id (gatilho `trg_audit_enfileirar`, em `triggers/001_functions.sql`).
+ * Todo registro da trilha nasce aqui, na mesma transação da alteração: o
+ * gatilho `fn_audit_log_change()` e `registrarEvento()` gravam nesta tabela.
+ * Se a transação volta atrás, o registro some junto; se confirma, está na fila.
  * O processo `npm run auditoria:envio` copia a fila para o banco de auditoria e
  * só então tira as linhas daqui: o registro deixa a fila porque já está no
  * lugar definitivo, não porque foi descartado.
  *
  * Não é tabela de domínio nem é auditada — senão a auditoria da auditoria não
- * teria fim. Na AUD-04 a gravação passa a vir direto para cá, e a `audit_log`
- * local deixa de receber.
+ * teria fim.
  */
 export const auditOutbox = pgTable("audit_outbox", {
-  /** O id da linha da `audit_log`: no banco de auditoria, o reenvio não duplica. */
-  id: bigint("id", { mode: "number" }).primaryKey(),
+  /**
+   * Da mesma sequência da `audit_log` antiga: os ids novos continuam depois dos
+   * antigos, e a cópia da AUD-05 não colide. No banco de auditoria, o mesmo id
+   * faz o reenvio não duplicar.
+   */
+  id: bigint("id", { mode: "number" }).primaryKey().default(sql`nextval('audit_log_id_seq')`),
   organizationId: bigint("organization_id", { mode: "number" }),
   tableName: varchar("table_name", { length: 120 }).notNull(),
   recordId: bigint("record_id", { mode: "number" }),
@@ -55,7 +66,29 @@ export const auditOutbox = pgTable("audit_outbox", {
   actorIp: varchar("actor_ip", { length: 64 }),
   actorUserAgent: text("actor_user_agent"),
   requestId: varchar("request_id", { length: 64 }),
-  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  /** Hora da transação, como era na trilha antiga. */
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
   /** Quando entrou na fila; o item mais antigo mede o atraso do envio. */
   enfileiradoEm: timestamp("enfileirado_em", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Tentativas de entrada recusadas, para o **bloqueio por conta**.
+ *
+ * Até a AUD-04 o bloqueio contava os `LOGIN_FAIL` da trilha. A trilha agora
+ * mora em outro banco e chega com segundos de atraso; nesse intervalo um
+ * ataque faria várias tentativas sem bloqueio. Esta tabela fica no banco
+ * principal e é gravada na mesma transação do evento `LOGIN_FAIL`, que continua
+ * indo para a auditoria.
+ *
+ * Somente inclusão, como tudo no SIGPAT: nada é apagado, e o INSERT é auditado.
+ */
+export const loginFailures = pgTable("login_failures", {
+  id: pk(),
+  organizationId: orgId().references(() => organizations.id),
+  userId: bigint("user_id", { mode: "number" }).notNull().references(() => users.id),
+  actorIp: varchar("actor_ip", { length: 64 }),
+  actorUserAgent: text("actor_user_agent"),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+  ...trail(),
+}, (t) => [index("login_failures_user_idx").on(t.userId, t.occurredAt)]);

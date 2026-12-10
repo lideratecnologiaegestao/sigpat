@@ -1,7 +1,10 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, auditLog, users } from "@/db/schema";
+import { assets, users } from "@/db/schema";
+import { dbAuditoria, fecharAuditoria } from "@/db/auditoria";
+import { auditLog } from "@/db/auditoria/schema";
+import { esvaziarFila } from "@/db/auditoria/envio";
 import { withAudit } from "@/db/context";
 import { criarCenario, type Cenario } from "../fabrica";
 
@@ -10,7 +13,7 @@ import { criarCenario, type Cenario } from "../fabrica";
  * tudo é auditado, e a trilha não se altera. Se um destes testes cair, o
  * problema não é de tela — é da fundação.
  */
-describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("garantias do banco", () => {
+describe.skipIf(!process.env.SIGPAT_TESTE_BANCO || !process.env.SIGPAT_TESTE_AUDITORIA)("garantias do banco", () => {
   let c: Cenario;
   let bemId: number;
 
@@ -24,9 +27,20 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("garantias do banco", () => {
     bemId = a.id;
   });
 
-  const trilhaDoBem = () => db.select().from(auditLog)
-    .where(and(eq(auditLog.tableName, "assets"), eq(auditLog.recordId, bemId)))
-    .orderBy(desc(auditLog.id));
+  afterAll(async () => {
+    await fecharAuditoria();
+  });
+
+  /**
+   * A trilha mora no banco de auditoria separado (`docs/20`) e chega pela fila.
+   * O teste roda o envio antes de ler, como o serviço de envio faria em segundos.
+   */
+  const trilhaDoBem = async () => {
+    await esvaziarFila();
+    return dbAuditoria().select().from(auditLog)
+      .where(and(eq(auditLog.tableName, "assets"), eq(auditLog.recordId, bemId)))
+      .orderBy(desc(auditLog.id));
+  };
 
   it("o gatilho registra a criação com os valores novos", async () => {
     const linhas = await trilhaDoBem();
@@ -92,14 +106,15 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("garantias do banco", () => {
     expect(bem).toBeTruthy();
   });
 
-  it("a trilha é somente-inclusão: não se altera nem se apaga", async () => {
+  it("a trilha é somente inclusão: não se altera nem se apaga", async () => {
     const [linha] = await trilhaDoBem();
+    // O papel da aplicação não tem o privilégio; o dono esbarra nos gatilhos.
     await expect(
-      db.update(auditLog).set({ actorIp: "1.2.3.4" }).where(eq(auditLog.id, linha.id)),
-    ).rejects.toThrow(/append-only|somente-inser/i);
+      dbAuditoria().update(auditLog).set({ actorIp: "1.2.3.4" }).where(eq(auditLog.id, linha.id)),
+    ).rejects.toThrow(/permission denied|somente inclusão/i);
     await expect(
-      db.delete(auditLog).where(eq(auditLog.id, linha.id)),
-    ).rejects.toThrow(/append-only|somente-inser/i);
+      dbAuditoria().delete(auditLog).where(eq(auditLog.id, linha.id)),
+    ).rejects.toThrow(/permission denied|somente inclusão/i);
   });
 
   it("uma organização não enxerga o bem da outra", async () => {

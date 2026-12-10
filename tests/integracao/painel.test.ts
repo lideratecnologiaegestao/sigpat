@@ -1,7 +1,10 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, permissions, rolePermissions, roleScopes, auditLog } from "@/db/schema";
+import { assets, permissions, rolePermissions, roleScopes } from "@/db/schema";
+import { dbAuditoria, fecharAuditoria } from "@/db/auditoria";
+import { auditLog } from "@/db/auditoria/schema";
+import { esvaziarFila } from "@/db/auditoria/envio";
 import {
   painelDe, cartoesPermitidos, carregarCartao, salvarPainel, restaurarPainel, CARTOES,
 } from "@/modules/painel";
@@ -128,12 +131,22 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("painel por grupo de usuário",
   });
 });
 
-describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("registro de acesso à trilha", () => {
+describe.skipIf(!process.env.SIGPAT_TESTE_BANCO || !process.env.SIGPAT_TESTE_AUDITORIA)("registro de acesso à trilha", () => {
   let c: Cenario;
 
   beforeAll(async () => {
     c = await criarCenario("Entidade da Trilha");
   });
+
+  afterAll(async () => {
+    await fecharAuditoria();
+  });
+
+  /** A trilha mora no banco de auditoria e chega pela fila: o envio roda antes de ler. */
+  const trilha = async () => {
+    await esvaziarFila();
+    return dbAuditoria();
+  };
 
   it("a primeira consulta é registrada com quem, quando e de onde", async () => {
     const { sessao } = await criarUsuarioComPapel(c.org.id, "Auditor");
@@ -142,7 +155,7 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("registro de acesso à trilha",
     });
     expect(gravou).toBe(true);
 
-    const [ultimo] = await db.select().from(auditLog).where(and(
+    const [ultimo] = await (await trilha()).select().from(auditLog).where(and(
       eq(auditLog.organizationId, c.org.id),
       eq(auditLog.action, "AUDIT_VIEW"),
       eq(auditLog.actorId, sessao.userId),
@@ -155,6 +168,8 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("registro de acesso à trilha",
     const { sessao } = await criarUsuarioComPapel(c.org.id, "Insistente");
     expect(await registrarConsulta(sessao, { ip: null, agente: null, filtro: {} })).toBe(true);
     expect(await registrarConsulta(sessao, { ip: null, agente: null, filtro: {} })).toBe(false);
+    // A anterior já saiu da fila e está no banco de auditoria: a janela continua valendo.
+    await esvaziarFila();
     expect(await registrarConsulta(sessao, { ip: null, agente: null, filtro: {} })).toBe(false);
   });
 
@@ -163,7 +178,7 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("registro de acesso à trilha",
     expect(await registrarConsulta(sessao, { ip: null, agente: null, filtro: {}, acao: "EXPORT" })).toBe(true);
     expect(await registrarConsulta(sessao, { ip: null, agente: null, filtro: {}, acao: "EXPORT" })).toBe(true);
 
-    const linhas = await db.select({ id: auditLog.id }).from(auditLog).where(and(
+    const linhas = await (await trilha()).select({ id: auditLog.id }).from(auditLog).where(and(
       eq(auditLog.organizationId, c.org.id),
       eq(auditLog.action, "EXPORT"),
       eq(auditLog.actorId, sessao.userId),
@@ -171,17 +186,21 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("registro de acesso à trilha",
     expect(linhas.length).toBe(2);
   });
 
-  it("a auditoria da auditoria lista as consultas e exportações", async () => {
+  it("a auditoria da auditoria lista as consultas e exportações, com o nome de quem fez", async () => {
+    await esvaziarFila();
     const linhas = await consultasRecentes(c.org.id, 20);
     expect(linhas.length).toBeGreaterThan(0);
     expect(linhas.every((l) => ["AUDIT_VIEW", "EXPORT"].includes(l.acao))).toBe(true);
+    // O nome vem do banco principal, por segunda consulta.
+    expect(linhas.every((l) => typeof l.ator === "string" && l.ator.length > 0)).toBe(true);
   });
 
   it("o registro da consulta é imutável como o resto da trilha", async () => {
-    const [linha] = await db.select({ id: auditLog.id }).from(auditLog)
+    const aud = await trilha();
+    const [linha] = await aud.select({ id: auditLog.id }).from(auditLog)
       .where(and(eq(auditLog.organizationId, c.org.id), inArray(auditLog.action, ["AUDIT_VIEW"])));
     await expect(
-      db.update(auditLog).set({ actorIp: "0.0.0.0" }).where(eq(auditLog.id, linha.id)),
+      aud.update(auditLog).set({ actorIp: "0.0.0.0" }).where(eq(auditLog.id, linha.id)),
     ).rejects.toThrow();
   });
 

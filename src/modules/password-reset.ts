@@ -3,7 +3,8 @@ import crypto from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { hash } from "@node-rs/argon2";
 import { db } from "@/db";
-import { passwordResets, users, auditLog, organizations } from "@/db/schema";
+import { passwordResets, users, organizations } from "@/db/schema";
+import { registrarEvento } from "@/db/evento";
 import { withAudit } from "@/db/context";
 
 /** Validade do link enviado por e-mail. */
@@ -94,7 +95,7 @@ export async function redefinir(token: string, novaSenha: string, ip: string | n
       .set({ usedAt: new Date(), updatedAt: new Date(), updatedBy: pedido.userId })
       .where(eq(passwordResets.id, pedido.id));
     // registra explicitamente para a trilha, já que a troca de senha é evento sensível
-    await tx.insert(auditLog).values({
+    await registrarEvento(tx, {
       organizationId: u?.orgId ?? null, tableName: "users", recordId: pedido.userId,
       action: "UPDATE", newData: { evento: "senha redefinida por link de recuperação" },
       actorId: pedido.userId, actorIp: ip,

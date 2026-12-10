@@ -2,11 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { ChevronLeft, ShieldAlert } from "lucide-react";
-import { db } from "@/db";
-import { auditLog, users } from "@/db/schema";
+import { dbAuditoria } from "@/db/auditoria";
 import { requireUserComEscopo } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
-import { condicoesDaConsulta, diferencas, ROTULO_ACAO, COR_ACAO, rotuloTabela } from "@/modules/auditoria";
+import {
+  trilha, abrangenciaDaTrilha, condicoesDaConsulta, comNomes, diferencas,
+  ROTULO_ACAO, COR_ACAO, rotuloTabela,
+} from "@/modules/auditoria";
 import { Badge, Card } from "@/components/ui";
 import { formatDateTime } from "@/lib/utils";
 
@@ -19,16 +21,19 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
 
   // A mesma condição da listagem: quem não alcança o registro não abre o
   // evento dele pela URL.
-  const [evento] = await db.select({
-    id: auditLog.id, acao: auditLog.action, tabela: auditLog.tableName, registro: auditLog.recordId,
-    antes: auditLog.oldData, depois: auditLog.newData, campos: auditLog.changedFields,
-    ator: users.name, ip: auditLog.actorIp, agente: auditLog.actorUserAgent,
-    requisicao: auditLog.requestId, quando: auditLog.occurredAt,
+  if (!/^\d+$/.test(id)) notFound();
+  const abrangencia = await abrangenciaDaTrilha(s.orgId, escopo);
+  const [achado] = await dbAuditoria().select({
+    id: trilha.id, acao: trilha.action, tabela: trilha.tableName, registro: trilha.recordId,
+    antes: trilha.oldData, depois: trilha.newData, campos: trilha.changedFields,
+    actorId: trilha.actorId, ip: trilha.actorIp, agente: trilha.actorUserAgent,
+    requisicao: trilha.requestId, quando: trilha.occurredAt,
   })
-    .from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId))
-    .where(and(eq(auditLog.id, Number(id)), condicoesDaConsulta(s.orgId, escopo, {})));
+    .from(trilha)
+    .where(and(eq(trilha.id, Number(id)), condicoesDaConsulta(s.orgId, abrangencia, {})));
 
-  if (!evento) notFound();
+  if (!achado) notFound();
+  const [evento] = await comNomes([achado]);
 
   const linhas = diferencas(
     evento.antes as Record<string, unknown> | null,

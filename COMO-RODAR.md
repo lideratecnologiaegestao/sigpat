@@ -60,8 +60,14 @@ $env:SEED_ADMIN_EMAIL="voce@suaentidade.org"; $env:SEED_ADMIN_PASSWORD="sua-senh
 
 ```bash
 npm run dev            # desenvolvimento — http://localhost:3000
+npm run auditoria:envio      # em outro terminal: leva a fila da auditoria ao banco de auditoria
 npm run build && npm start   # produção
 ```
+
+O SIGPAT **não sobe sem `AUDIT_DATABASE_URL`**: a trilha de auditoria mora num banco separado
+(`docs/20`). Toda alteração entra numa fila no banco principal, e o `auditoria:envio` a leva ao banco
+de auditoria em segundos. Sem ele rodando, nada se perde, mas a tela de auditoria mostra
+"alterações a caminho" e o histórico fica para trás.
 
 ## Primeiros passos dentro do sistema
 
@@ -90,6 +96,7 @@ O passo a passo de cada tela está no [manual](docs/manual/README.md).
 | `npm run db:migrate` | Aplica as migrações pendentes |
 | `npm run db:auditoria:migrate` | Aplica as migrações do banco de auditoria (`AUDIT_MIGRATION_URL`, ou `AUDIT_DATABASE_URL` no desenvolvimento) |
 | `npm run db:auditoria:generate` | Gera migração do banco de auditoria a partir de `src/db/auditoria/schema.ts` |
+| `npm run auditoria:envio` | Leva a fila da auditoria ao banco de auditoria, a cada 2 s; `-- --uma-vez` esvazia e sai |
 | `npm run db:push` | Sincroniza o esquema sem migração (só em desenvolvimento) |
 | `npm run db:triggers` | (Re)aplica os gatilhos de auditoria e a guarda de exclusão |
 | `npm run db:seed` | Dados iniciais — idempotente |
