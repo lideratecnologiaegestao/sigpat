@@ -109,6 +109,29 @@ Um teste de integração percorre os arquivos `actions.ts` e falha se uma ação
 `assertCan` com ação de escrita sem passar por `autorizar`/`autorizarCriacao` ou constar numa lista
 de exceções comentada. Sem isso, o próximo módulo reabre o buraco.
 
+**Como ficou (PERF-03, 10/12/2026):**
+
+- `autorizar` aceita também registros **sem área própria**, que herdam a do cadastro-pai lido do
+  banco: viagem → veículo, linha do kit → kit, entrega → acessório, instalação → componente,
+  ordem e plano de manutenção, reserva, termo e solicitação → o item; contagem → sessão de
+  inventário → o local dela. O id do pai que vem no formulário não decide nada.
+- `{ basta: "ver" }` para o que não altera o registro: pedir reserva, reenviar o termo, pôr no kit
+  uma peça que se enxerga.
+- `autorizarGeral` para o que alcança a organização inteira de uma vez (importar planilha, numerar
+  todos os tombamentos pendentes, gerar as rotinas): só quem tem escopo irrestrito.
+- Mudar um bem de área (edição ou lote "local") exige que o **destino** também seja de quem
+  altera. Transferência entre áreas é com quem altera as duas — em geral, o Patrimônio.
+- Inventário sem local é da organização inteira: só quem altera tudo abre ou conta nele.
+- Solicitação sem item cadastrado ("três cadeiras") só é decidida por quem altera tudo.
+- Reserva: cancela quem altera o item **ou quem a pediu**.
+- O teste é `tests/guarda-das-acoes.test.ts` (unitário, lê os arquivos). As exceções ficam nele,
+  cada uma com o motivo: configuração, entrar/2º fator, licenças (sem local nem setor), contábil,
+  modelos de relatório, painel e notificações do próprio usuário, leitores RFID, pedir uma
+  solicitação, simular leitura.
+- De quebra: "Gerar agora" em Notificações passou a pedir `org:manage` (disparava o resumo por
+  e-mail da organização para qualquer logado), "marcar lida" deixou de marcar os avisos pessoais
+  dos outros, e o reenvio de termo passou a exigir permissão (não exigia nenhuma).
+
 ## 5. Frota em três recursos e "só as próprias viagens"
 
 | Recurso | Cobre |

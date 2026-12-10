@@ -5,7 +5,7 @@ import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { criarEmLote, gerarTombamentosPendentes } from "@/modules/assets";
 import { contextoAtivo, comContexto } from "@/modules/contexto";
-import { autorizarCriacao } from "@/lib/guarda";
+import { autorizarCriacao, autorizarGeral } from "@/lib/guarda";
 
 const num = (v: FormDataEntryValue | null) => {
   const n = Number(v);
@@ -70,8 +70,8 @@ export async function criarLoteAction(formData: FormData) {
 }
 
 export async function gerarTombamentosAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:update");
+  // numera TODOS os pendentes da organização de uma vez
+  const { s } = await autorizarGeral("asset:update");
   const ctx = await auditContextFrom(s);
 
   let res: { numerados: number; primeira: string | null; ultima: string | null } | null = null;

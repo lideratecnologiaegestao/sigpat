@@ -2,7 +2,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
 import { autorizar, autorizarCriacao } from "@/lib/guarda";
 import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import { createComponent, installComponent, removeComponent, softDeleteComponent } from "@/modules/components";
@@ -36,11 +35,12 @@ export async function criarComponenteAction(formData: FormData) {
 }
 
 export async function instalarComponenteAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:update");
   const id = Number(formData.get("id"));
   const assetId = Number(formData.get("assetId"));
   if (!id || !assetId) redirect(`/componentes/${id}?erro=${encodeURIComponent("Escolha o bem que receberá o componente.")}`);
+  // instalar mexe nos dois: no estoque do componente e no bem que o recebe
+  const { s } = await autorizar("asset:update", { tipo: "component", id });
+  await autorizar("asset:update", { tipo: "asset", id: assetId });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => installComponent(ctx, {
     componentId: id, assetId, qty: Number(formData.get("qty") ?? 1),
@@ -51,11 +51,10 @@ export async function instalarComponenteAction(formData: FormData) {
 }
 
 export async function retirarComponenteAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:update");
   const id = Number(formData.get("id"));
   const assignmentId = Number(formData.get("assignmentId"));
   if (!assignmentId) return;
+  const { s } = await autorizar("asset:update", { tipo: "component_assignment", id: assignmentId });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => removeComponent(ctx, assignmentId));
   revalidatePath(`/componentes/${id}`); revalidatePath("/componentes"); revalidatePath("/auditoria");

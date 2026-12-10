@@ -2,11 +2,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
 import { autorizar, autorizarCriacao } from "@/lib/guarda";
 import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import { tentar } from "@/lib/acao";
 import { saveUpload } from "@/lib/uploads";
+import { veiculoDaViagem } from "@/modules/frota";
 import { createVehicle, updateVehicle, addFueling, setDriver, softDeleteVehicle, type VehicleInput } from "@/modules/vehicles";
 import {
   registrarSaida, registrarRetorno, cancelarViagem, registrarPneu, registrarSeguro,
@@ -179,17 +179,17 @@ export async function registrarSaidaAction(formData: FormData) {
 }
 
 export async function registrarRetornoAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:checkin");
   const tripId = Number(formData.get("tripId"));
-  const vehicleId = Number(formData.get("vehicleId"));
   if (!tripId) redirect("/frota/retorno?erro=" + encodeURIComponent("Viagem não informada."));
+  // a área é a do veículo DA VIAGEM, lido do banco — não o do formulário
+  const { s } = await autorizar("vehicle:checkin", { tipo: "trip", id: tripId });
+  const vehicleId = await veiculoDaViagem(s.orgId, tripId);
 
   const odometro = num(formData.get("odometroRetorno"));
   if (odometro == null) redirect(`/frota/retorno?viagem=${tripId}&erro=` + encodeURIComponent("Informe o hodômetro do retorno."));
 
   let foto: string | null = null;
-  try { foto = await guardarFoto(formData, vehicleId || 0, "retorno"); }
+  try { foto = await guardarFoto(formData, vehicleId, "retorno"); }
   catch (e) { redirect(`/frota/retorno?viagem=${tripId}&erro=${encodeURIComponent((e as Error).message)}`); }
 
   const ctx = await auditContextFrom(s);
@@ -218,11 +218,10 @@ export async function registrarRetornoAction(formData: FormData) {
 }
 
 export async function cancelarViagemAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:checkin");
   const tripId = Number(formData.get("tripId"));
-  const vehicleId = Number(formData.get("vehicleId"));
   if (!tripId) return;
+  const { s } = await autorizar("vehicle:checkin", { tipo: "trip", id: tripId });
+  const vehicleId = await veiculoDaViagem(s.orgId, tripId);
   const motivo = txt(formData, "motivo") ?? "Cancelada sem motivo informado.";
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => cancelarViagem(ctx, tripId, motivo));
@@ -234,10 +233,9 @@ export async function cancelarViagemAction(formData: FormData) {
 // ------------------------------------------------- abastecimento e condutor
 
 export async function addFuelingAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:update");
   const vehicleId = Number(formData.get("vehicleId"));
   if (!vehicleId) return;
+  const { s } = await autorizar("vehicle:update", { tipo: "vehicle", id: vehicleId });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => addFueling(ctx, {
     vehicleId, odometer: num(formData.get("odometer")),
@@ -251,10 +249,9 @@ export async function addFuelingAction(formData: FormData) {
 }
 
 export async function setDriverAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:update");
   const vehicleId = Number(formData.get("vehicleId"));
   if (!vehicleId) return;
+  const { s } = await autorizar("vehicle:update", { tipo: "vehicle", id: vehicleId });
   const ctx = await auditContextFrom(s);
   await setDriver(ctx, vehicleId, num(formData.get("driverId")));
   revalidatePath(`/frota/${vehicleId}`); revalidatePath("/frota");
@@ -266,10 +263,9 @@ const voltarPara = (vehicleId: number, aba: string, erro: string | null, ok: str
   redirect(`/frota/${vehicleId}?aba=${aba}&${erro ? `erro=${encodeURIComponent(erro)}` : `ok=${encodeURIComponent(ok)}`}`);
 
 export async function registrarPneuAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:update");
   const vehicleId = Number(formData.get("vehicleId"));
   if (!vehicleId) return;
+  const { s } = await autorizar("vehicle:update", { tipo: "vehicle", id: vehicleId });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => registrarPneu(ctx, {
     vehicleId,
@@ -285,10 +281,9 @@ export async function registrarPneuAction(formData: FormData) {
 }
 
 export async function registrarSeguroAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:update");
   const vehicleId = Number(formData.get("vehicleId"));
   if (!vehicleId) return;
+  const { s } = await autorizar("vehicle:update", { tipo: "vehicle", id: vehicleId });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => registrarSeguro(ctx, {
     vehicleId,
@@ -307,10 +302,9 @@ export async function registrarSeguroAction(formData: FormData) {
 }
 
 export async function registrarPecaAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:update");
   const vehicleId = Number(formData.get("vehicleId"));
   if (!vehicleId) return;
+  const { s } = await autorizar("vehicle:update", { tipo: "vehicle", id: vehicleId });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => registrarPeca(ctx, {
     vehicleId,
@@ -331,10 +325,9 @@ export async function registrarPecaAction(formData: FormData) {
 }
 
 export async function registrarMultaAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:update");
   const vehicleId = Number(formData.get("vehicleId"));
   if (!vehicleId) return;
+  const { s } = await autorizar("vehicle:update", { tipo: "vehicle", id: vehicleId });
   const ctx = await auditContextFrom(s);
   let res: { condutorIdentificado: boolean } | null = null;
   const erro = await tentar(async () => {
@@ -358,10 +351,9 @@ export async function registrarMultaAction(formData: FormData) {
 }
 
 export async function registrarDocumentoAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "vehicle:update");
   const vehicleId = Number(formData.get("vehicleId"));
   if (!vehicleId) return;
+  const { s } = await autorizar("vehicle:update", { tipo: "vehicle", id: vehicleId });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => registrarDocumento(ctx, {
     vehicleId,

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { notifications } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
@@ -72,6 +72,11 @@ export async function markAllRead(ctx: AuditContext) {
         eq(notifications.organizationId, ctx.orgId!),
         isNull(notifications.readAt),
         isNull(notifications.deletedAt),
+        // o que este usuário enxerga: os avisos gerais e os dele — não os
+        // pessoais dos outros, que antes eram marcados junto
+        ctx.userId != null
+          ? or(isNull(notifications.userId), eq(notifications.userId, ctx.userId))
+          : isNull(notifications.userId),
       ));
   });
 }

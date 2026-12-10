@@ -693,3 +693,11 @@ export async function desempenhoCondutores(orgId: number, limite = 20) {
     .orderBy(desc(sql`count(*)`))
     .limit(limite);
 }
+
+/** O veículo de uma viagem, lido do banco (o formulário não é fonte confiável). */
+export async function veiculoDaViagem(orgId: number, tripId: number): Promise<number> {
+  const [r] = await db.select({ v: vehicleTrips.vehicleId }).from(vehicleTrips)
+    .where(and(eq(vehicleTrips.id, tripId), eq(vehicleTrips.organizationId, orgId)));
+  if (!r) throw new Error("Viagem não encontrada.");
+  return r.v;
+}

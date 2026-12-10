@@ -1,14 +1,15 @@
 "use server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { auditContextFrom } from "@/lib/auth";
+import { autorizarGeral } from "@/lib/guarda";
 import { destinoDe } from "@/lib/acao";
 import { importarCsv, TIPOS, type TipoImportacao } from "@/modules/importer";
 
 export async function importarAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:create");
+  // a planilha cria e atualiza cadastros sem área conferida linha a linha:
+  // só quem altera a organização inteira importa
+  const { s } = await autorizarGeral("asset:create");
 
   const tipo = String(formData.get("tipo") ?? "") as TipoImportacao;
   if (!(tipo in TIPOS)) redirect(`/importar?erro=${encodeURIComponent("Escolha o que deseja importar.")}`);

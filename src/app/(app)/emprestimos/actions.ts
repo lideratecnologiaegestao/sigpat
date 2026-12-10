@@ -1,8 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { auditContextFrom } from "@/lib/auth";
+import { autorizar } from "@/lib/guarda";
 import { checkoutAsset, checkinAsset } from "@/modules/assets";
 import { resolveTermForAsset } from "@/modules/term-service";
 import { sendTermEmail } from "@/modules/mail-term";
@@ -46,14 +46,12 @@ async function guardarFoto(formData: FormData, assetId: number, momento: string)
 }
 
 export async function emprestarAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkout");
-
   const id = Number(formData.get("assetId"));
   const alvo = String(formData.get("target") ?? "");
   const m = alvo.match(/^(person|user|location|department):(\d+)$/);
   if (!id) redirect(`/emprestimos/novo?erro=${encodeURIComponent("Escolha o bem a emprestar.")}`);
   if (!m) redirect(`/emprestimos/novo?bem=${id}&erro=${encodeURIComponent("Escolha para quem será o empréstimo.")}`);
+  const { s } = await autorizar("asset:checkout", { tipo: "asset", id });
 
   const exp = String(formData.get("expectedReturn") ?? "");
   const assinatura = String(formData.get("signature") ?? "").trim() || null;
@@ -92,11 +90,9 @@ export async function emprestarAction(formData: FormData) {
 }
 
 export async function devolverAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkin");
-
   const id = Number(formData.get("assetId"));
   if (!id) redirect(`/emprestimos/devolucao?erro=${encodeURIComponent("Escolha o bem a devolver.")}`);
+  const { s } = await autorizar("asset:checkin", { tipo: "asset", id });
 
   let foto: string | null = null;
   try { foto = await guardarFoto(formData, id, "devolucao"); }

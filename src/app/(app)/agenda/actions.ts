@@ -3,6 +3,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
+import { autorizar, recusaDeArea } from "@/lib/guarda";
+import { escopoDe } from "@/modules/escopo";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { reservas } from "@/db/schema";
 import {
   criarReserva, confirmarReserva, recusarReserva, cancelarReserva,
   retirarReserva, concluirReserva, promoverFila, type TipoReservavel,
@@ -12,15 +17,23 @@ import { checkoutAsset, checkinAsset } from "@/modules/assets";
 import { tentar } from "@/lib/acao";
 
 
+const RESERVAVEIS: TipoReservavel[] = ["asset", "kit", "location", "accessory"];
+
+async function pediuAReserva(s: { userId: number; orgId: number }, id: number) {
+  const [r] = await db.select({ por: reservas.createdBy }).from(reservas)
+    .where(and(eq(reservas.id, id), eq(reservas.organizationId, s.orgId)));
+  return r?.por === s.userId;
+}
+
 const voltar = (msg: string, erro = false, id?: number) =>
   redirect(`${id ? `/agenda/${id}` : "/agenda"}?${erro ? "erro" : "ok"}=${encodeURIComponent(msg)}`);
 
 export async function criarReservaAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkout");
-
   const itemType = String(formData.get("itemType") ?? "") as TipoReservavel;
   const itemId = Number(formData.get("itemId"));
+  if (!RESERVAVEIS.includes(itemType) || !itemId) voltar("Escolha o que será reservado.", true);
+  // Pedir reserva não altera o item: basta enxergá-lo. Quem confirma é a área dele.
+  const { s } = await autorizar("asset:checkout", { tipo: itemType, id: itemId }, { basta: "ver" });
   const alvo = String(formData.get("target") ?? "");
   const m = alvo.match(/^(person|user|department):(\d+)$/);
   const inicio = String(formData.get("inicio") ?? "");
@@ -55,10 +68,9 @@ export async function criarReservaAction(formData: FormData) {
 }
 
 export async function confirmarAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkout");
   const id = Number(formData.get("id"));
   if (!id) return;
+  const { s } = await autorizar("asset:checkout", { tipo: "reserva", id });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => confirmarReserva(ctx, id));
   revalidatePath("/agenda"); revalidatePath(`/agenda/${id}`);
@@ -66,10 +78,9 @@ export async function confirmarAction(formData: FormData) {
 }
 
 export async function recusarAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkout");
   const id = Number(formData.get("id"));
   if (!id) return;
+  const { s } = await autorizar("asset:checkout", { tipo: "reserva", id });
   const ctx = await auditContextFrom(s);
   const motivo = String(formData.get("motivo") ?? "").trim() || null;
 
@@ -83,10 +94,14 @@ export async function recusarAction(formData: FormData) {
 }
 
 export async function cancelarAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkout");
   const id = Number(formData.get("id"));
   if (!id) return;
+  // Cancela quem altera o item ou quem pediu a reserva — desistir do próprio
+  // pedido não pode depender da área do item.
+  const s = await requireUser();
+  await assertCan(s, "asset:checkout");
+  const recusa = await recusaDeArea(s, await escopoDe(s), { tipo: "reserva", id });
+  if (recusa && !(await pediuAReserva(s, id))) voltar(recusa, true, id);
   const ctx = await auditContextFrom(s);
 
   let alvo: unknown = null;
@@ -101,10 +116,9 @@ export async function cancelarAction(formData: FormData) {
 
 /** Retirada: a reserva vira empréstimo de verdade no módulo correspondente. */
 export async function retirarAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkout");
   const id = Number(formData.get("id"));
   if (!id) return;
+  const { s } = await autorizar("asset:checkout", { tipo: "reserva", id });
   const ctx = await auditContextFrom(s);
 
   let msg = "Retirada registrada.";
@@ -141,10 +155,9 @@ export async function retirarAction(formData: FormData) {
 }
 
 export async function concluirAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkin");
   const id = Number(formData.get("id"));
   if (!id) return;
+  const { s } = await autorizar("asset:checkin", { tipo: "reserva", id });
   const ctx = await auditContextFrom(s);
   const condicao = String(formData.get("condition") ?? "").trim() || null;
 
