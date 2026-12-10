@@ -32,7 +32,7 @@ marca `[x]` **no próprio PR**. Assim o andamento entra junto com o código e nu
    docker compose -f docker-compose.dev.yml up -d     # Postgres de desenvolvimento
    cp .env.example .env                               # já aponta para esse Postgres
    # edite o .env e troque AUTH_SECRET e CRON_SECRET por valores aleatórios
-   npm run db:migrate && npm run db:triggers && npm run db:permissoes && npm run db:seed && npm run db:tipos
+   npm run db:migrate && npm run db:auditoria:migrate && npm run db:triggers && npm run db:permissoes && npm run db:seed && npm run db:tipos
    npm run dev                                        # http://localhost:3000
    ```
    O `db:seed` mostra no final o e-mail e a senha do administrador. Para ter dados de

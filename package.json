@@ -25,7 +25,9 @@
     "db:backfill-terms": "tsx src/db/backfill-terms.ts",
     "db:rede-exemplo": "tsx src/db/seed-cristo-salva.ts",
     "db:backup": "tsx src/db/backup-cli.ts",
-    "db:restore": "tsx src/db/restore.ts"
+    "db:restore": "tsx src/db/restore.ts",
+    "db:auditoria:generate": "drizzle-kit generate --config drizzle.auditoria.config.ts",
+    "db:auditoria:migrate": "tsx src/db/auditoria/migrate.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",

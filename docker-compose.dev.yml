@@ -7,6 +7,9 @@
 #
 # Os dados ficam no volume sigpat-dev-pg. Para começar do zero:
 #   docker compose -f docker-compose.dev.yml down -v
+#
+# Num volume novo, scripts/dev-postgres/20-auditoria.sql cria também o banco de auditoria
+# (sigpat_auditoria, docs/20). Num volume que já existia, veja o .env.example.
 services:
   postgres:
     image: postgis/postgis:17-3.6
@@ -19,6 +22,7 @@ services:
       - "5432:5432"
     volumes:
       - sigpat-dev-pg:/var/lib/postgresql/data
+      - ./scripts/dev-postgres/20-auditoria.sql:/docker-entrypoint-initdb.d/20-auditoria.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U sigpat"]
       interval: 5s
