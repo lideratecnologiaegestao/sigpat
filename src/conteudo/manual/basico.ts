@@ -127,6 +127,16 @@ export const PRIMEIROS_PASSOS: Capitulo = {
             "O painel se atualiza **sozinho**: quando alguém registra uma entrega, uma viagem ou uma baixa, os cartões que dependem disso se refazem em poucos segundos, sem recarregar a página. O indicador **Ao vivo** fica abaixo do título; se a conexão cair, aparece **Atualiza a cada minuto** e o painel continua se atualizando nesse ritmo até a conexão voltar.",
         },
         {
+          t: "p",
+          texto:
+            "**Modo TV:** o botão **Modo TV**, ao lado de Personalizar, abre o mesmo painel em tela cheia, sem menu, com letras grandes e os cartões trocando sozinhos a cada 20 segundos. As setas do teclado trocam a tela e a barra de espaço para o rodízio. Se a TV perder contato com o SIGPAT por mais de 3 minutos, aparece um aviso em vermelho dizendo desde quando os números podem estar desatualizados.",
+        },
+        {
+          t: "p",
+          texto:
+            "Para a **TV da portaria**, crie um usuário só para a TV e dê a ele o papel **Tela de painel (TV)**. Essa conta abre direto no modo TV, não entra nas outras telas e, de início, mostra só contagens (bens, situação, categoria e frota), sem nome de pessoa, tombamento ou valor. Para mudar os cartões, use o botão **Cartões** na própria TV. Não dê esse papel a uma pessoa: ela ficaria presa à TV. A sessão da TV vence em 7 dias, como a de todos; quando vencer, entre de novo.",
+        },
+        {
           t: "nota",
           tom: "atencao",
           texto:

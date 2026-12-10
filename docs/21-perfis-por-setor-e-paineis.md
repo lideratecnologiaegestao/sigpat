@@ -52,6 +52,7 @@ pela tela de papéis. Papel que a entidade já personalizou não é tocado (seç
 | **Contador** | `manage` em contabilidade; bens, imóveis, frota e movimentação: ver e exportar; relatórios (ver, exportar) | Organização inteira |
 | **Controle interno** (o papel Auditor) | Ver, exportar e conferir em tudo, mais a trilha de auditoria | Organização inteira, nada altera |
 | **Colaborador** | Nenhuma de módulo. Vê o que está com ele, os termos que assinou, as notificações, e abre solicitação | O que é dele |
+| **Tela de painel (TV)** (PERF-09) | Bens e veículos: ver. Não é de uma pessoa: é a conta de uma TV, presa ao modo TV | Organização inteira, só contagens |
 
 **Equipe de TI × Administrador:** os dois têm todas as permissões. O perfil Equipe de TI existe para a
 tela de usuários dizer quem é quem, e para o painel de TI (seção 7) ser o padrão desse grupo.
@@ -182,8 +183,9 @@ de exceções comentada. Sem isso, o próximo módulo reabre o buraco.
 
 - Os modelos estão em `src/db/perfis.ts` (e não em `src/modules`: o script de banco não pode importar
   `server-only`). Slugs: `ti`, `gestor`, `operador` (Agente setorial), `comissao-inventario`,
-  `gestor-frota`, `condutor`, `contador`, `auditor` (Controle interno), `colaborador`.
-- Organização nova: Super-Admin e Administrador com tudo, e os nove perfis pelos modelos.
+  `gestor-frota`, `condutor`, `contador`, `auditor` (Controle interno), `colaborador` e, desde a
+  PERF-09, `painel-tv` (a conta da TV).
+- Organização nova: Super-Admin e Administrador com tudo, e os nove perfis pelos modelos (dez desde a PERF-09, com a conta da TV).
 - `npm run db:perfis` — e o `db:permissoes` o chama ao final, então o `publicar*.sh` já aplica:
   cria o papel que falta; completa só papel **de sistema** e **vazio**; papel apagado pela entidade
   não volta; papel com o mesmo slug que não é de sistema é da entidade e não é tocado.
@@ -302,6 +304,35 @@ muda.
 normal; para a TV da portaria, uma conta própria com perfil de só leitura. Quanto a sessão da TV
 dura é decisão da PERF-09 (hoje a sessão segue a regra geral de expiração).
 
+**Como ficou (PERF-09, 10/12/2026):**
+
+- `/dashboard/tv` (`src/app/(tv)/dashboard/tv`, fora do grupo `(app)` para não herdar o menu): o
+  painel da pessoa, com os mesmos cartões, permissão e recorte, em telas de até 4 cartões que trocam
+  a cada 20 s. `?segundos=` (8 a 300) e `?por=` (1 a 6) ajustam o rodízio. Letras maiores (a letra da
+  raiz cresce enquanto a TV está aberta), relógio, botões de tela cheia e de parar o rodízio; setas
+  trocam a tela e o espaço pausa. Onde o navegador deixa, a tela não apaga sozinha (Wake Lock).
+- Os números vêm do mesmo motor do painel (`usePainelAoVivo`, tirado do `PainelAoVivo`): ao vivo
+  pelo SSE da PERF-08, ou consulta a cada 60 s. Sem conexão ao vivo e sem recarga que tenha voltado
+  há mais de 3 minutos, a TV mostra em destaque "Sem contato com o SIGPAT desde HH:MM. Os números
+  abaixo podem estar desatualizados." — número velho não aparece como se fosse de agora.
+- No painel comum, o botão **Modo TV** abre a TV; na TV, **Sair do modo TV** volta.
+- **Conta da TV:** o modelo `painel-tv` ("Tela de painel (TV)", em `src/db/perfis.ts`) só tem
+  `asset:view` e `vehicle:view`, e o painel pronto dele são só contagens: resumo do patrimônio, bens
+  por situação, bens por categoria e frota. Nome de pessoa, tombamento e valor não aparecem. Quem tem
+  esse papel fica preso à TV: o layout do sistema manda de volta para `/dashboard/tv` qualquer tela,
+  menos **Personalizar**, onde quem instala a TV escolhe os cartões (entre os que a conta pode ver).
+  Por isso o papel é de uma TV, nunca de uma pessoa. Super-Admin nunca fica preso.
+- Como todo modelo, o `db:perfis` do publicar cria o papel nas organizações que não o têm, sem
+  ninguém nele; organização nova já nasce com ele.
+- **Quanto a sessão dura (decisão):** a regra geral, 7 dias, sem exceção para a TV. Uma sessão mais
+  longa numa tela exposta na portaria é um cookie que vale mais tempo se alguém o levar. Quando
+  vence, a recarga seguinte passa pela sessão e a TV cai na tela de entrar (com o 2º fator, se a
+  organização exige), em vez de seguir mostrando o número da semana anterior.
+- Testes: rodízio, faixa das opções, aviso de número velho, rotas liberadas à conta da TV, o modelo
+  só com consulta; no banco, a conta da TV é reconhecida (e solta com vínculo revogado ou papel
+  apagado), e mesmo com permissão a mais o painel pronto dela não traz cartão com nomes.
+- Corrigido junto: o "perfil" da pessoa (`perfisDe`) contava vínculo de papel já revogado.
+
 ## 8. Tarefas
 
 | Tarefa | Entrega |
@@ -332,4 +363,6 @@ dura é decisão da PERF-09 (hoje a sessão segue a regra geral de expiração).
    assinatura de cada membro) ou só confere e exporta? Muda a PERF-07 do setor público.
 2. **Condutor sem login:** hoje pessoa sem conta já pode ser condutora, lançada pelo gestor. O perfil
    Condutor é só para quem tem login — confirmar.
-3. **TV da portaria:** que cartões aparecem para quem passa na frente da tela.
+3. **TV da portaria:** que cartões aparecem para quem passa na frente da tela. Até a entidade decidir,
+   o padrão da PERF-09 é só contagem (resumo, situação, categoria e frota); a escolha final se faz
+   em Personalizar, com a conta da TV.

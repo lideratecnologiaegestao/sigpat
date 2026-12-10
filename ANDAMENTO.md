@@ -263,11 +263,11 @@ com o que o sistema já tem (agente, RFID e rastreador entram com as frentes del
 - [x] **PERF-07 · Cartões e painel por perfil** — feito em 10/12/2026 (#22)
   - Pronto quando: os cartões da seção 7.1 do `docs/21` existem, com permissão e recorte, e cada
     perfil tem o seu conjunto pronto ("Usar o painel do meu perfil").
-- [ ] **PERF-08 · Ao vivo** — em PR desde 10/12/2026 (`feature/perf-08-ao-vivo`)
+- [x] **PERF-08 · Ao vivo** — feito em 10/12/2026 (#23)
   - Pronto quando: `pg_notify` no `audit_outbox`, uma conexão `LISTEN` por processo, SSE em
     `/api/painel/eventos` com avisos agrupados, recarga só dos cartões afetados, recuo para 60 s;
     teste de que o aviso não carrega dado.
-- [ ] **PERF-09 · Modo TV** — depende de PERF-08
+- [ ] **PERF-09 · Modo TV** — em PR desde 10/12/2026 (`feature/perf-09-modo-tv`)
   - Pronto quando: `/dashboard/tv` em tela cheia, com rodízio de cartões e conta própria de só leitura.
 
 **Portão PERF:** no HML, um usuário de cada perfil abre só o que o `docs/21` diz; um agente setorial

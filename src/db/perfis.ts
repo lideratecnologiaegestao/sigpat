@@ -104,6 +104,12 @@ export const PERFIS: Perfil[] = [
     permissoes: { acoes: ["view", "export", "audit"] },
   },
   {
+    // PERF-09: a conta da TV da portaria. Não é de uma pessoa; só abre a TV.
+    slug: "painel-tv", nome: "Tela de painel (TV)",
+    descricao: "Conta de uma TV: mostra o painel em rodízio e não abre o resto do sistema. Só números do patrimônio e da frota; não altera nada.",
+    permissoes: [...de("asset", "view"), ...de("vehicle", "view")],
+  },
+  {
     slug: "colaborador", nome: "Colaborador",
     descricao: "Vê o que está com ele, os termos que assinou e as notificações, e abre solicitação.",
     permissoes: [],

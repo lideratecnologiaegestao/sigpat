@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal, Tv } from "lucide-react";
 import { requireUserComEscopo } from "@/lib/auth";
-import { painelDe, carregarCartao, CARTAO_POR_CHAVE, nomeDoPerfil } from "@/modules/painel";
+import { painelDe, carregarPainel, nomeDoPerfil } from "@/modules/painel";
 import { PainelAoVivo } from "@/components/painel-ao-vivo";
 import { Button } from "@/components/ui";
 
@@ -11,14 +11,7 @@ export default async function DashboardPage() {
   const { s, escopo } = await requireUserComEscopo();
   const painel = await painelDe(s);
 
-  // Um cartão lento não deve segurar os outros: todos carregam juntos.
-  const cartoes = await Promise.all(
-    painel.cartoes.map(async (chave) => {
-      const def = CARTAO_POR_CHAVE.get(chave);
-      if (!def) return null;
-      return { def, dados: await carregarCartao(chave, s, escopo, painel.atalhos) };
-    }),
-  );
+  const cartoes = await carregarPainel(s, escopo, painel);
 
   return (
     <div className="flex flex-col gap-5">
@@ -33,18 +26,23 @@ export default async function DashboardPage() {
                 : "Este é o painel do seu grupo. Você pode montar o seu."}
           </p>
         </div>
-        <Button asChild variant="outline" size="sm">
-          <Link href="/dashboard/personalizar"><SlidersHorizontal size={15} /> Personalizar</Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/tv"><Tv size={15} /> Modo TV</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/personalizar"><SlidersHorizontal size={15} /> Personalizar</Link>
+          </Button>
+        </div>
       </div>
 
-      {cartoes.filter(Boolean).length === 0 ? (
+      {cartoes.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Seu painel está vazio. Use <Link href="/dashboard/personalizar" className="font-semibold text-primary hover:underline">Personalizar</Link> para
           escolher o que aparece aqui.
         </p>
       ) : (
-        <PainelAoVivo inicial={cartoes.filter((c) => c !== null)} />
+        <PainelAoVivo inicial={cartoes} />
       )}
     </div>
   );
