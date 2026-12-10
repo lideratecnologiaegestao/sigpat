@@ -393,6 +393,20 @@ export function alcancaParaAlterar(escopo: Escopo, item: Parameters<typeof alcan
   return alcanca(escritaDe(escopo), item);
 }
 
+/**
+ * O que a TELA faz com um item: esconde (`fora` da área de leitura), mostra só
+ * para consulta (`outra-area`: enxerga, mas a área de escrita não o alcança) ou
+ * deixa alterar. É a mesma regra das ações (`recusaDeRegistro`), dita antes de
+ * a pessoa preencher um formulário que seria recusado ao gravar. A permissão
+ * (`asset:update`...) é conferida à parte.
+ */
+export type ModoDoItem = "alterar" | "outra-area" | "fora";
+
+export function modoDoItem(escopo: Escopo, item: Parameters<typeof alcanca>[1]): ModoDoItem {
+  if (!alcanca(escopo, item)) return "fora";
+  return alcancaParaAlterar(escopo, item) ? "alterar" : "outra-area";
+}
+
 // ------------------------------------------------------------------ leitura
 
 /** Descrição da abrangência para mostrar ao usuário. */

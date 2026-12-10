@@ -10,7 +10,8 @@ import { historicoDeInventario } from "@/modules/inventory-sessions";
 const cat = alias(categories, "cat");
 const sub = alias(categories, "sub");
 import { requireUserComEscopo } from "@/lib/auth";
-import { alcanca } from "@/modules/escopo";
+import { modoDoItem } from "@/modules/escopo";
+import { can } from "@/lib/rbac";
 import { historicoDoRegistro } from "@/modules/auditoria";
 import { checkoutTargets, activeCustomFields } from "@/modules/lookups";
 import { resolveTermForAsset } from "@/modules/term-service";
@@ -78,7 +79,14 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
   if (!a) notFound();
   // esconder da lista não basta: sem esta conferência bastaria saber o
   // id para abrir a ficha pela barra de endereços
-  if (!alcanca(abrangencia, { locationId: a.locationId, departmentId: a.departmentId, companyId: a.companyId, categoryId: a.categoryId })) notFound();
+  const modo = modoDoItem(abrangencia, { locationId: a.locationId, departmentId: a.departmentId, companyId: a.companyId, categoryId: a.categoryId });
+  if (modo === "fora") notFound();
+  // Os botões só aparecem para quem consegue gravar: o resto é recusado na ação.
+  const [podeEditar, podeDesativar, podeDuplicar, podeEntregar, podeReceber] = await Promise.all([
+    can(s, "asset:update"), can(s, "asset:delete"), can(s, "asset:create"),
+    can(s, "asset:checkout"), can(s, "asset:checkin"),
+  ]);
+  const daArea = modo === "alterar";
 
   const targets = await checkoutTargets(s.orgId, abrangencia);
   const cfDefs = await activeCustomFields(s.orgId);
@@ -117,6 +125,9 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
     <div className="flex flex-col gap-5">
       {erro && erro !== "assinatura" && <Alert tone="error">{erro}</Alert>}
       {ok && <Alert tone="success">{ok}</Alert>}
+      {!daArea && (
+        <Alert tone="info">Só consulta: este bem é de outra área. Quem altera é a área responsável por ele.</Alert>
+      )}
       <div>
         <Link href="/ativos" className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ChevronLeft size={14} /> Ativos
@@ -130,12 +141,18 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
           {isAssigned && <Badge color="#2563eb">Em uso · {assignedName}</Badge>}
           <div className="ml-auto flex gap-2">
             <Button asChild variant="outline" size="sm"><Link href={`/ativos/${a.id}/etiqueta`}><QrCode size={14} /> Etiqueta</Link></Button>
-            <Button asChild variant="outline" size="sm"><Link href={`/ativos/${a.id}/editar`}><Pencil size={14} /> Editar</Link></Button>
-            <Button asChild variant="outline" size="sm"><Link href={`/ativos/lote?base=${a.id}`}><Copy size={14} /> Duplicar</Link></Button>
-            <form action={deactivateAssetAction}>
-              <input type="hidden" name="id" value={a.id} />
-              <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10"><Trash2 size={14} /> Desativar</Button>
-            </form>
+            {daArea && podeEditar && (
+              <Button asChild variant="outline" size="sm"><Link href={`/ativos/${a.id}/editar`}><Pencil size={14} /> Editar</Link></Button>
+            )}
+            {podeDuplicar && (
+              <Button asChild variant="outline" size="sm"><Link href={`/ativos/lote?base=${a.id}`}><Copy size={14} /> Duplicar</Link></Button>
+            )}
+            {daArea && podeDesativar && (
+              <form action={deactivateAssetAction}>
+                <input type="hidden" name="id" value={a.id} />
+                <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10"><Trash2 size={14} /> Desativar</Button>
+              </form>
+            )}
           </div>
         </div>
       </div>
@@ -182,7 +199,23 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
         {/* Entrada / Saída */}
         <Card className="p-4">
           <h2 className="mb-3 text-sm font-semibold">Entrada / Saída</h2>
-          {isAssigned ? (
+          {isAssigned && !(daArea && podeReceber) ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-muted-foreground">Em uso por <b>{assignedName}</b>.</p>
+              {acceptance && (
+                <Link href={`/termos/${acceptance.id}`} className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
+                  <FileSignature size={14} /> Ver termo de responsabilidade
+                </Link>
+              )}
+              <p className="text-xs text-muted-foreground">
+                {daArea ? "Seu acesso não permite registrar a devolução." : "Quem registra a devolução é a área responsável pelo bem."}
+              </p>
+            </div>
+          ) : !isAssigned && !(daArea && podeEntregar) ? (
+            <p className="text-sm text-muted-foreground">
+              Disponível. {daArea ? "Seu acesso não permite entregar este bem." : "Quem entrega é a área responsável pelo bem."}
+            </p>
+          ) : isAssigned ? (
             <form action={checkinAssetAction} className="flex flex-col gap-3">
               <input type="hidden" name="id" value={a.id} />
               <p className="text-sm text-muted-foreground">Em uso por <b>{assignedName}</b>.</p>
@@ -309,6 +342,7 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
         acaoCriar={createScheduleAction}
         acaoConcluir={completeScheduleAction}
         acaoRemover={deleteScheduleAction}
+        podeEditar={daArea && podeEditar}
       />
 
       {/* Histórico / Auditoria do ativo */}

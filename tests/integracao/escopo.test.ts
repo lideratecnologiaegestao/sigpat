@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, roleScopes, roles, userRoles, users } from "@/db/schema";
-import { escopoDe, condicaoDeEscopo, alcanca, alcancaParaAlterar, adicionarRecorte } from "@/modules/escopo";
+import { escopoDe, condicaoDeEscopo, alcanca, alcancaParaAlterar, adicionarRecorte, modoDoItem } from "@/modules/escopo";
 import { salvarVinculo } from "@/modules/users";
 import { locaisParaEscolha } from "@/modules/contexto";
 import { criarCenario, criarUsuarioComPapel, type Cenario } from "../fabrica";
@@ -251,6 +251,23 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("abrangência de grupo", () => 
     expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialB.id, departmentId: c.deptos.louvor.id })).toBe(true);
     expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialB.id, departmentId: c.deptos.midia.id })).toBe(false);
     expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialA.id, departmentId: c.deptos.louvor.id })).toBe(false);
+  });
+
+  it("a tela diz antes o que a ação diria depois: some, só consulta ou altera", async () => {
+    // A ficha e a edição do bem usam isto (achado do portão PERF): o formulário
+    // de um bem de outra área abria e só recusava ao gravar.
+    const { papel, sessao } = await criarUsuarioComPapel(c.org.id, "Modo do item");
+    await db.insert(roleScopes).values([
+      { organizationId: c.org.id, roleId: papel.id, locationId: c.locais.filialB.id, somenteLeitura: true },
+      { organizationId: c.org.id, roleId: papel.id, locationId: c.locais.filialB.id, departmentId: c.deptos.louvor.id },
+    ]);
+    const escopo = await escopoDe(sessao);
+    expect(modoDoItem(escopo, { locationId: c.locais.filialB.id, departmentId: c.deptos.louvor.id })).toBe("alterar");
+    expect(modoDoItem(escopo, { locationId: c.locais.filialB.id, departmentId: c.deptos.midia.id })).toBe("outra-area");
+    expect(modoDoItem(escopo, { locationId: c.locais.filialA.id, departmentId: c.deptos.louvor.id })).toBe("fora");
+
+    const { sessao: semRecorte } = await criarUsuarioComPapel(c.org.id, "Modo do item, sem recorte");
+    expect(modoDoItem(await escopoDe(semRecorte), { locationId: c.locais.filialA.id })).toBe("alterar");
   });
 
   it("recorte vazio e somente leitura: vê a organização inteira, não altera nada", async () => {

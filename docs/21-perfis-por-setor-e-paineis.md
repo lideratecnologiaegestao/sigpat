@@ -363,8 +363,14 @@ abertas pelo endereço público, passando pelo Cloudflare e pelos dois nginx.
 | Painel atualiza em até 5 s | Gestor com o canal ao vivo aberto, agente alterando um bem, ambos pelo endereço público: aviso em 2,7 s depois do envio nas 3 rodadas (2 s são a janela de agrupamento), mais a recarga dos cartões (o painel inteiro leva ≤ 0,4 s): ~3,1 s |
 | TV num aparelho de verdade | Falta: com o usuário |
 
-**Achado para depois (não trava o portão):** o formulário de edição de um bem de outra área abre e só
-recusa ao gravar. O certo é a tela já dizer "só consulta" e esconder Editar e Desativar.
+**Achado do portão, corrigido em seguida:** o formulário de edição de um bem de outra área abria e só
+recusava ao gravar — e a tela de edição nem conferia a área de **leitura**: com o id, quem tinha
+recorte lia o cadastro inteiro de um bem que a ficha escondia (404). Agora `modoDoItem`
+(`src/modules/escopo.ts`) dá à tela a mesma resposta que a ação daria: `fora` (404 na ficha e na
+edição), `outra-area` (ficha com "Só consulta", sem Editar, Desativar, entrega, devolução e planos de
+manutenção; a edição mostra o aviso em vez do formulário) ou `alterar`. Os botões também somem para
+quem não tem a permissão (`asset:update`, `asset:delete`, `asset:checkout`, `asset:checkin`,
+`asset:create` para Duplicar).
 
 **Produção:** o `main` leva a AUD-04/05, e a aplicação não sobe sem o banco de auditoria. Publicar a
 PERF em produção depende da AUD-05 em produção (portão em 17/12/2026 e nova autorização). Como a
