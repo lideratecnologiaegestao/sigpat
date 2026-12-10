@@ -5,12 +5,12 @@ import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { destinoDe } from "@/lib/acao";
 import { db } from "@/db";
-import { auditLog } from "@/db/schema";
+import { registrarEvento } from "@/db/evento";
 import { gerarBackup, apagarBackup, podarBackups } from "@/modules/backup";
 
 /** Registra a operação na trilha — o módulo de backup não fala com o banco. */
 async function registrar(orgId: number, userId: number, ip: string | null, acao: "INSERT" | "DELETE", dados: object) {
-  await db.insert(auditLog).values({
+  await registrarEvento(db, {
     organizationId: orgId, tableName: "backups", action: acao,
     ...(acao === "INSERT" ? { newData: dados } : { oldData: dados }),
     actorId: userId, actorIp: ip,

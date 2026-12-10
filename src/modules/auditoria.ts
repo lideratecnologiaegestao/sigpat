@@ -1,9 +1,15 @@
 import "server-only";
-import { and, desc, eq, gt, gte, lte, ilike, inArray, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, gte, lte, ilike, inArray, notInArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { auditLog, users } from "@/db/schema";
+import { auditOutbox, users } from "@/db/schema";
+import { dbAuditoria } from "@/db/auditoria";
+import { auditLog as trilha } from "@/db/auditoria/schema";
+import { registrarEvento } from "@/db/evento";
 import type { SessionPayload } from "@/lib/session";
-import { condicaoAuditoria, type Escopo } from "./escopo";
+import {
+  abrangenciaDaTrilha, condicaoAuditoria, condicaoNaTrilha,
+  type AbrangenciaDaTrilha, type Escopo,
+} from "./escopo";
 
 /**
  * Consulta da trilha de auditoria.
@@ -66,6 +72,14 @@ export function diferencas(
 }
 
 // --------------------------------------------------------------------- consulta
+//
+// A trilha mora no **banco de auditoria**, separado do principal (`docs/20`).
+// O Postgres não junta tabelas de bancos diferentes, então três coisas são
+// feitas em duas consultas: o recorte por área (ids no principal, depois a
+// trilha), o nome de quem fez (ids na trilha, depois os nomes no principal) e
+// o aviso do que ainda está na fila, a caminho.
+
+export { trilha };
 
 export type FiltroTrilha = {
   acao?: string | null;
@@ -76,27 +90,78 @@ export type FiltroTrilha = {
   registro?: string | null;
 };
 
-export function condicoesDaConsulta(orgId: number, escopo: Escopo, f: FiltroTrilha): SQL {
-  const cond: (SQL | undefined)[] = [eq(auditLog.organizationId, orgId), condicaoAuditoria(escopo)];
-  if (f.acao) cond.push(eq(auditLog.action, f.acao as typeof auditLog.$inferSelect.action));
-  if (f.tabela) cond.push(eq(auditLog.tableName, f.tabela));
-  if (f.atorId) cond.push(eq(auditLog.actorId, f.atorId));
-  if (f.de) cond.push(gte(auditLog.occurredAt, f.de));
-  if (f.ate) cond.push(lte(auditLog.occurredAt, f.ate));
-  if (f.registro && /^\d+$/.test(f.registro)) cond.push(eq(auditLog.recordId, Number(f.registro)));
-  else if (f.registro) cond.push(ilike(auditLog.tableName, `%${f.registro}%`));
+/** Primeiro passo do recorte: o que o usuário alcança hoje, no banco principal. */
+export { abrangenciaDaTrilha };
+
+export function condicoesDaConsulta(orgId: number, abrangencia: AbrangenciaDaTrilha, f: FiltroTrilha): SQL {
+  const cond: (SQL | undefined)[] = [eq(trilha.organizationId, orgId), condicaoNaTrilha(abrangencia, trilha)];
+  if (f.acao) cond.push(eq(trilha.action, f.acao));
+  if (f.tabela) cond.push(eq(trilha.tableName, f.tabela));
+  if (f.atorId) cond.push(eq(trilha.actorId, f.atorId));
+  if (f.de) cond.push(gte(trilha.occurredAt, f.de));
+  if (f.ate) cond.push(lte(trilha.occurredAt, f.ate));
+  if (f.registro && /^\d+$/.test(f.registro)) cond.push(eq(trilha.recordId, Number(f.registro)));
+  else if (f.registro) cond.push(ilike(trilha.tableName, `%${f.registro}%`));
   return and(...cond) as SQL;
 }
 
+/**
+ * Nomes de quem fez, pelos ids da trilha, no banco principal. Quem não está
+ * mais no cadastro aparece pelo número, para o evento não ficar sem autor.
+ */
+export async function nomesDosAtores(ids: (number | null)[]): Promise<Map<number, string>> {
+  const unicos = [...new Set(ids.filter((i): i is number => i != null))];
+  if (!unicos.length) return new Map();
+  const linhas = await db.select({ id: users.id, nome: users.name }).from(users).where(inArray(users.id, unicos));
+  const nomes = new Map(linhas.map((l) => [l.id, l.nome]));
+  for (const id of unicos) if (!nomes.has(id)) nomes.set(id, `usuário #${id}`);
+  return nomes;
+}
+
+/** Acrescenta o nome de quem fez a cada linha (`ator`), ou `null` quando foi o sistema. */
+export async function comNomes<T extends { actorId: number | null }>(linhas: T[]): Promise<(T & { ator: string | null })[]> {
+  const nomes = await nomesDosAtores(linhas.map((l) => l.actorId));
+  return linhas.map((l) => ({ ...l, ator: l.actorId != null ? nomes.get(l.actorId) ?? null : null }));
+}
+
 /** Tabelas e atores que de fato aparecem na trilha — alimentam os filtros. */
-export async function opcoesDeFiltro(orgId: number, escopo: Escopo) {
-  const base = condicoesDaConsulta(orgId, escopo, {});
-  const [tabelas, atores] = await Promise.all([
-    db.selectDistinct({ tabela: auditLog.tableName }).from(auditLog).where(base).orderBy(auditLog.tableName),
-    db.selectDistinct({ id: users.id, nome: users.name })
-      .from(auditLog).innerJoin(users, eq(users.id, auditLog.actorId)).where(base).orderBy(users.name),
+export async function opcoesDeFiltro(orgId: number, abrangencia: AbrangenciaDaTrilha) {
+  const base = condicoesDaConsulta(orgId, abrangencia, {});
+  const aud = dbAuditoria();
+  const [tabelas, ids] = await Promise.all([
+    aud.selectDistinct({ tabela: trilha.tableName }).from(trilha).where(base).orderBy(trilha.tableName),
+    aud.selectDistinct({ id: trilha.actorId }).from(trilha).where(base),
   ]);
+  const nomes = await nomesDosAtores(ids.map((i) => i.id));
+  const atores = [...nomes].map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome));
   return { tabelas: tabelas.map((t) => t.tabela), atores };
+}
+
+/**
+ * Quantas alterações da área do usuário ainda estão na fila, a caminho do
+ * banco de auditoria. Com o envio em dia, fica em zero ou some em segundos; se
+ * cresce, o envio parou. Consultas à trilha não contam: não são alterações.
+ */
+export async function aCaminho(orgId: number, escopo: Escopo): Promise<number> {
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(auditOutbox).where(and(
+    eq(auditOutbox.organizationId, orgId),
+    notInArray(auditOutbox.action, ["AUDIT_VIEW", "EXPORT"]),
+    condicaoAuditoria(escopo, auditOutbox),
+  ));
+  return n;
+}
+
+/** Histórico de um registro (a ficha do bem, por exemplo), do mais novo ao mais antigo. */
+export async function historicoDoRegistro(tabela: string, recordId: number, limite = 50) {
+  const linhas = await dbAuditoria()
+    .select({
+      id: trilha.id, action: trilha.action, changed: trilha.changedFields,
+      actorId: trilha.actorId, at: trilha.occurredAt,
+    })
+    .from(trilha)
+    .where(and(eq(trilha.tableName, tabela), eq(trilha.recordId, recordId)))
+    .orderBy(desc(trilha.occurredAt), desc(trilha.id)).limit(limite);
+  return comNomes(linhas);
 }
 
 // ------------------------------------------------------- registro do acesso
@@ -118,20 +183,29 @@ export async function registrarConsulta(
   const desde = new Date(Date.now() - JANELA_MIN * 60_000);
 
   if (acao === "AUDIT_VIEW") {
-    const [recente] = await db.select({ id: auditLog.id }).from(auditLog)
+    // A consulta anterior pode estar ainda na fila ou já no banco de
+    // auditoria: olha nos dois, senão a janela falharia nos segundos do envio.
+    const [naFila] = await db.select({ id: auditOutbox.id }).from(auditOutbox)
       .where(and(
-        eq(auditLog.organizationId, s.orgId),
-        eq(auditLog.action, "AUDIT_VIEW"),
-        eq(auditLog.actorId, s.userId),
-        gt(auditLog.occurredAt, desde),
+        eq(auditOutbox.organizationId, s.orgId),
+        eq(auditOutbox.action, "AUDIT_VIEW"),
+        eq(auditOutbox.actorId, s.userId),
+        gt(auditOutbox.occurredAt, desde),
       ))
-      .orderBy(desc(auditLog.id)).limit(1);
-    if (recente) return false;
+      .limit(1);
+    if (naFila) return false;
+    const [naTrilha] = await dbAuditoria().select({ id: trilha.id }).from(trilha)
+      .where(and(
+        eq(trilha.organizationId, s.orgId),
+        eq(trilha.action, "AUDIT_VIEW"),
+        eq(trilha.actorId, s.userId),
+        gt(trilha.occurredAt, desde),
+      ))
+      .limit(1);
+    if (naTrilha) return false;
   }
 
-  // Escrita direta, sem `withAudit`: este evento não vem de gatilho, e passar
-  // por uma transação com contexto só para inserir uma linha seria cerimônia.
-  await db.insert(auditLog).values({
+  await registrarEvento(db, {
     organizationId: s.orgId,
     tableName: "audit_log",
     recordId: null,
@@ -147,18 +221,18 @@ export async function registrarConsulta(
 
 /** Quem andou consultando a trilha — a auditoria da auditoria. */
 export async function consultasRecentes(orgId: number, limite = 20) {
-  return db.select({
-    id: auditLog.id, quando: auditLog.occurredAt, acao: auditLog.action,
-    ator: users.name, ip: auditLog.actorIp,
+  const linhas = await dbAuditoria().select({
+    id: trilha.id, quando: trilha.occurredAt, acao: trilha.action,
+    actorId: trilha.actorId, ip: trilha.actorIp,
   })
-    .from(auditLog)
-    .leftJoin(users, eq(users.id, auditLog.actorId))
+    .from(trilha)
     .where(and(
-      eq(auditLog.organizationId, orgId),
-      inArray(auditLog.action, ["AUDIT_VIEW", "EXPORT"]),
+      eq(trilha.organizationId, orgId),
+      inArray(trilha.action, ["AUDIT_VIEW", "EXPORT"]),
     ))
-    .orderBy(desc(auditLog.occurredAt))
+    .orderBy(desc(trilha.occurredAt), desc(trilha.id))
     .limit(limite);
+  return comNomes(linhas);
 }
 
 export const ACOES = [

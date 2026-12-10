@@ -100,8 +100,14 @@ flowchart LR
 `audit_log` local, ela continua recebendo tudo como hoje. Um gatilho `AFTER INSERT` nela
 (`trg_audit_enfileirar`) copia cada linha para a fila, com o **mesmo id** e na mesma transação.
 Usar a mesma sequência de ids também evita colisão na AUD-05, quando as linhas antigas forem copiadas
-para o banco de auditoria com os ids que já têm. Na AUD-04, a gravação passa a ir direto para a fila,
-e a `audit_log` local deixa de receber.
+para o banco de auditoria com os ids que já têm.
+
+**Desde a AUD-04:** a gravação vai direto para a fila. O `id` da fila tem como padrão
+`nextval('audit_log_id_seq')`, a mesma sequência da trilha antiga, que assim continua numerando sem
+colisão. A `audit_log` local deixou de receber: o gatilho de transição foi trocado por
+`trg_audit_desviar` (`BEFORE INSERT`), que desvia para a fila, com o mesmo id, qualquer `INSERT` que
+ainda chegue a ela (código antigo no meio de uma publicação, um script esquecido) e não grava nada na
+tabela antiga. A `login_failures` entrou nas tabelas somente inclusão auditadas no `INSERT`.
 
 ### 4.3 Envio
 

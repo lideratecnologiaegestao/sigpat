@@ -191,7 +191,7 @@ produção.*
     - tabelas somente inclusão auditadas no `INSERT`;
     - `npm run auditoria:envio` com lote em ordem, `FOR UPDATE SKIP LOCKED`, `ON CONFLICT (id) DO NOTHING` e retirada da fila só depois da confirmação; `--uma-vez` para esvaziar a fila e sair;
     - testes: toda linha da trilha entra na fila com o mesmo id; transação desfeita não deixa nada na fila; o envio esvazia a fila; uma queda entre gravar na auditoria e tirar da fila não perde nem duplica registro.
-- [ ] **AUD-04 · Leitura pelo banco de auditoria** — livre (depende de AUD-03)
+- [x] **AUD-04 · Leitura pelo banco de auditoria** — feito em 10/12/2026, PR #14. **Não publicar sozinha:** sem `AUDIT_DATABASE_URL` a aplicação não sobe; vai junto com a AUD-05
   - Pronto quando:
     - `fn_audit_log_change()` e `registrarEvento()` (no lugar das cinco gravações diretas) gravam direto na fila, e a `audit_log` local deixa de receber;
     - a aplicação não sobe sem `AUDIT_DATABASE_URL` — por isso o banco de produção (parte da AUD-05) precisa existir **antes** de publicar a AUD-04 em produção;

@@ -3,7 +3,10 @@
 -- "Nada é apagado; tudo é auditado."
 -- ============================================================
 
--- 1) Função genérica de auditoria: grava snapshot em audit_log.
+-- 1) Função genérica de auditoria: grava o retrato da linha na FILA
+--    (audit_outbox), na mesma transação da alteração. O envio leva a fila ao
+--    banco de auditoria separado (docs/20). O id e a hora vêm dos padrões da
+--    fila: a sequência da trilha antiga e now().
 CREATE OR REPLACE FUNCTION fn_audit_log_change() RETURNS trigger AS $$
 DECLARE
   v_new jsonb := CASE WHEN TG_OP <> 'DELETE' THEN to_jsonb(NEW) ELSE NULL END;
@@ -34,7 +37,7 @@ BEGIN
     WHERE n.value IS DISTINCT FROM (v_old -> n.key);
   END IF;
 
-  INSERT INTO audit_log(organization_id, table_name, record_id, action,
+  INSERT INTO audit_outbox(organization_id, table_name, record_id, action,
     old_data, new_data, changed_fields, actor_id, actor_ip, actor_user_agent, request_id)
   VALUES (
     v_org, TG_TABLE_NAME, v_rec, v_action, v_old, v_new, v_changed,
@@ -72,14 +75,17 @@ CREATE TRIGGER trg_audit_immutable
   BEFORE UPDATE OR DELETE ON audit_log
   FOR EACH ROW EXECUTE FUNCTION fn_audit_immutable();
 
--- 4) Fila para o banco de auditoria separado (docs/20, AUD-03).
---    Tudo o que entra na audit_log entra também na audit_outbox, na MESMA
---    transação e com o MESMO id: se a transação volta atrás, as duas linhas
---    somem juntas; se confirma, a linha está na fila. O envio
---    (`npm run auditoria:envio`) leva a fila ao banco de auditoria.
---    Transitório: na AUD-04 a gravação vai direto para a fila e a audit_log
---    local deixa de receber.
-CREATE OR REPLACE FUNCTION fn_audit_enfileirar() RETURNS trigger AS $$
+-- 4) A trilha antiga deixou de receber (AUD-04, docs/20).
+--    Até a AUD-03, um gatilho AFTER INSERT copiava cada linha da audit_log para
+--    a fila. Agora a gravação vai direto para a fila, e este gatilho BEFORE
+--    INSERT é só a rede de segurança: qualquer INSERT que ainda chegue à
+--    audit_log (código antigo no meio de uma publicação, um script esquecido)
+--    é desviado para a fila com o mesmo id e não fica na tabela antiga. Nada se
+--    perde, e a trilha antiga para de crescer até a cópia da AUD-05.
+DROP TRIGGER IF EXISTS trg_audit_enfileirar ON audit_log;
+DROP FUNCTION IF EXISTS fn_audit_enfileirar();
+
+CREATE OR REPLACE FUNCTION fn_audit_desviar_para_fila() RETURNS trigger AS $$
 BEGIN
   INSERT INTO audit_outbox(id, organization_id, table_name, record_id, action,
     old_data, new_data, changed_fields, actor_id, actor_ip, actor_user_agent, request_id, occurred_at)
@@ -90,7 +96,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_audit_enfileirar ON audit_log;
-CREATE TRIGGER trg_audit_enfileirar
-  AFTER INSERT ON audit_log
-  FOR EACH ROW EXECUTE FUNCTION fn_audit_enfileirar();
+DROP TRIGGER IF EXISTS trg_audit_desviar ON audit_log;
+CREATE TRIGGER trg_audit_desviar
+  BEFORE INSERT ON audit_log
+  FOR EACH ROW EXECUTE FUNCTION fn_audit_desviar_para_fila();

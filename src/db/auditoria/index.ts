@@ -6,10 +6,14 @@ import * as schema from "./schema";
  * Conexão com o **banco de auditoria** (`docs/20`), pelo papel da aplicação,
  * que só tem INSERT e SELECT.
  *
- * Abre só quando for usada, e não na importação como `src/db/index.ts`: até a
- * AUD-03 nenhuma tela depende dela, e uma instalação sem `AUDIT_DATABASE_URL`
- * precisa continuar subindo. A partir da AUD-03 a variável passa a ser exigida
- * na partida.
+ * Abre só quando for usada, e não na importação como `src/db/index.ts`: os
+ * scripts que não leem a trilha (migrações, sementes) não precisam dela. A
+ * aplicação web, essa sim, não sobe sem `AUDIT_DATABASE_URL`
+ * (`src/instrumentation.ts`).
+ *
+ * `connect_timeout` curto: com o banco de auditoria fora, a tela que lê a
+ * trilha avisa em segundos em vez de ficar pendurada. As gravações não
+ * dependem dele — vão para a fila no banco principal.
  */
 const g = globalThis as unknown as { __sigpat_pg_auditoria?: ReturnType<typeof postgres> };
 
@@ -20,7 +24,7 @@ export function urlAuditoria(): string {
 }
 
 export function clienteAuditoria() {
-  g.__sigpat_pg_auditoria ??= postgres(urlAuditoria(), { max: 5 });
+  g.__sigpat_pg_auditoria ??= postgres(urlAuditoria(), { max: 5, connect_timeout: 5 });
   return g.__sigpat_pg_auditoria;
 }
 

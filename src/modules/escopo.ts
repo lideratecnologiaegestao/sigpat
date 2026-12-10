@@ -1,11 +1,11 @@
 import "server-only";
 import { and, eq, isNull, or, inArray, sql, type SQL } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
   roleScopes, roles, userRoles, locations, departments, categories,
   assets, vehicles, kits, accessories, consumables, components, realEstate, people, maintenances,
-  reservas, auditLog,
+  reservas,
 } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
 import type { SessionPayload } from "@/lib/session";
@@ -583,46 +583,94 @@ export async function alcancaReserva(orgId: number, escopo: Escopo, reservaId: n
 /**
  * Recorte da trilha de auditoria.
  *
- * A trilha aponta qualquer tabela por `tableName` + `recordId`, então a
- * condição se resolve por subconsulta, uma por cadastro que tenha área.
+ * A trilha aponta qualquer tabela por `tableName` + `recordId`. O que não tem
+ * área — papéis, permissões, tipos, plano de contas, a própria organização —
+ * só aparece para quem enxerga tudo. Ocultar é a escolha certa aqui: são
+ * registros de administração, e mostrar a alteração de um papel a quem
+ * responde por uma filial revelaria a estrutura inteira da casa.
  *
- * O que não tem área — papéis, permissões, tipos, plano de contas, a própria
- * organização — só aparece para quem enxerga tudo. Ocultar é a escolha certa
- * aqui: são registros de administração, e mostrar a alteração de um papel a
- * quem responde por uma filial revelaria a estrutura inteira da casa.
+ * Vale a abrangência **atual** do registro: um bem que passou da secretaria A
+ * para a B mostra à B o histórico inteiro, inclusive o de antes da mudança.
  */
-export function condicaoAuditoria(escopo: Escopo): SQL | undefined {
-  if (escopo.irrestrito) return undefined;
-  if (!escopo.recortes.length) return sql`false`;
-
-  const porTabela: { tabela: string; id: PgColumn; cond: SQL | undefined }[] = [
-    { tabela: "assets", id: assets.id, cond: condicaoDeEscopo(escopo, {
+function tabelasComArea(escopo: Escopo): { tabela: string; t: PgTable; id: PgColumn; org: PgColumn; cond: SQL | undefined }[] {
+  return [
+    { tabela: "assets", t: assets, id: assets.id, org: assets.organizationId, cond: condicaoDeEscopo(escopo, {
       locationId: assets.locationId, departmentId: assets.departmentId,
       companyId: assets.companyId, categoryId: assets.categoryId }) },
-    { tabela: "vehicles", id: vehicles.id, cond: condicaoDeEscopo(escopo, {
+    { tabela: "vehicles", t: vehicles, id: vehicles.id, org: vehicles.organizationId, cond: condicaoDeEscopo(escopo, {
       locationId: vehicles.locationId, categoryId: vehicles.categoryId }) },
-    { tabela: "kits", id: kits.id, cond: condicaoDeEscopo(escopo, {
+    { tabela: "kits", t: kits, id: kits.id, org: kits.organizationId, cond: condicaoDeEscopo(escopo, {
       locationId: kits.locationId, categoryId: kits.categoryId }) },
-    { tabela: "accessories", id: accessories.id, cond: condicaoDeEscopo(escopo, {
+    { tabela: "accessories", t: accessories, id: accessories.id, org: accessories.organizationId, cond: condicaoDeEscopo(escopo, {
       locationId: accessories.locationId, categoryId: accessories.categoryId }) },
-    { tabela: "consumables", id: consumables.id, cond: condicaoDeEscopo(escopo, {
+    { tabela: "consumables", t: consumables, id: consumables.id, org: consumables.organizationId, cond: condicaoDeEscopo(escopo, {
       locationId: consumables.locationId, categoryId: consumables.categoryId }) },
-    { tabela: "components", id: components.id, cond: condicaoDeEscopo(escopo, {
+    { tabela: "components", t: components, id: components.id, org: components.organizationId, cond: condicaoDeEscopo(escopo, {
       locationId: components.locationId, categoryId: components.categoryId }) },
-    { tabela: "real_estate", id: realEstate.id, cond: condicaoDeEscopo(escopo, {
+    { tabela: "real_estate", t: realEstate, id: realEstate.id, org: realEstate.organizationId, cond: condicaoDeEscopo(escopo, {
       locationId: realEstate.locationId, categoryId: realEstate.categoryId }) },
-    { tabela: "people", id: people.id, cond: condicaoDeEscopo(escopo, { departmentId: people.departmentId }) },
+    { tabela: "people", t: people, id: people.id, org: people.organizationId, cond: condicaoDeEscopo(escopo, { departmentId: people.departmentId }) },
   ];
+}
+
+/** As duas colunas da trilha que o recorte usa — da fila ou do banco de auditoria. */
+export type ColunasDaTrilha = { tableName: PgColumn; recordId: PgColumn };
+
+/**
+ * Recorte da trilha numa consulta só, para tabela do **banco principal** (a
+ * fila, `audit_outbox`): junta a trilha com a tabela do sistema por subconsulta.
+ *
+ * O banco de auditoria é outro banco e não junta com as tabelas do sistema.
+ * Para ele, use `abrangenciaDaTrilha` + `condicaoNaTrilha`, em dois passos.
+ */
+export function condicaoAuditoria(escopo: Escopo, trilha: ColunasDaTrilha): SQL | undefined {
+  if (escopo.irrestrito) return undefined;
+  if (!escopo.recortes.length) return sql`false`;
 
   // Sem alias na subconsulta, de propósito: a condição de escopo já cita as
   // colunas pelo nome real da tabela ("assets"."location_id"), e um alias as
   // deixaria sem referência.
-  const alternativas = porTabela.map(({ tabela, id, cond }) => sql`(
-    ${auditLog.tableName} = ${tabela} and exists (
+  const alternativas = tabelasComArea(escopo).map(({ tabela, id, cond }) => sql`(
+    ${trilha.tableName} = ${tabela} and exists (
       select 1 from ${sql.raw(`"${tabela}"`)}
-       where ${id} = ${auditLog.recordId}
+       where ${id} = ${trilha.recordId}
          ${cond ? sql`and ${cond}` : sql``}
     ))`);
 
   return or(...alternativas) as SQL;
+}
+
+/**
+ * Primeiro passo do recorte da trilha do banco de auditoria: os ids, tabela a
+ * tabela, que o usuário alcança **hoje** no banco principal.
+ *
+ * `null` quer dizer sem recorte (enxerga a organização inteira). Um objeto
+ * vazio quer dizer que não alcança nada.
+ */
+export type AbrangenciaDaTrilha = Record<string, number[]> | null;
+
+export async function abrangenciaDaTrilha(orgId: number, escopo: Escopo): Promise<AbrangenciaDaTrilha> {
+  if (escopo.irrestrito) return null;
+  const ids: Record<string, number[]> = {};
+  if (!escopo.recortes.length) return ids;
+
+  await Promise.all(tabelasComArea(escopo).map(async ({ tabela, t, id, org, cond }) => {
+    const linhas = await db.select({ id }).from(t).where(and(eq(org, orgId), cond));
+    if (linhas.length) ids[tabela] = linhas.map((l) => Number(l.id));
+  }));
+  return ids;
+}
+
+/**
+ * Segundo passo: a condição sobre a trilha do banco de auditoria, com os ids do
+ * primeiro passo. Os ids vão como um único parâmetro (`= any(array)`), e não
+ * como uma lista de parâmetros, que teria limite.
+ */
+export function condicaoNaTrilha(abrangencia: AbrangenciaDaTrilha, trilha: ColunasDaTrilha): SQL | undefined {
+  if (abrangencia === null) return undefined;
+  const alternativas = Object.entries(abrangencia)
+    .filter(([, ids]) => ids.length)
+    .map(([tabela, ids]) => sql`(${trilha.tableName} = ${tabela}
+      and ${trilha.recordId} = any(${`{${ids.join(",")}}`}::bigint[]))`);
+  return alternativas.length ? (or(...alternativas) as SQL) : sql`false`;
 }

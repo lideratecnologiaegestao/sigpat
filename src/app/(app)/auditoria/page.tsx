@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { desc, eq, sql } from "drizzle-orm";
-import { ShieldAlert, Eye } from "lucide-react";
-import { db } from "@/db";
-import { auditLog, users } from "@/db/schema";
+import { desc, sql } from "drizzle-orm";
+import { ShieldAlert, Eye, Hourglass } from "lucide-react";
+import { dbAuditoria } from "@/db/auditoria";
 import { requireUserComEscopo } from "@/lib/auth";
 import { assertCan, can } from "@/lib/rbac";
 import {
-  condicoesDaConsulta, opcoesDeFiltro, registrarConsulta, consultasRecentes,
+  trilha, abrangenciaDaTrilha, condicoesDaConsulta, opcoesDeFiltro, registrarConsulta,
+  consultasRecentes, comNomes, aCaminho,
   ACOES, ROTULO_ACAO, COR_ACAO, rotuloTabela, type FiltroTrilha,
 } from "@/modules/auditoria";
 import { Badge, Card } from "@/components/ui";
@@ -49,19 +49,25 @@ export default async function AuditoriaPage({ searchParams }: { searchParams: Pr
     filtro,
   });
 
-  const onde = condicoesDaConsulta(s.orgId, abrangencia, filtro);
-  const [linhas, [{ total }], opcoes, podeAdministrar] = await Promise.all([
-    db.select({
-      id: auditLog.id, acao: auditLog.action, tabela: auditLog.tableName, registro: auditLog.recordId,
-      campos: auditLog.changedFields, ator: users.name, ip: auditLog.actorIp, quando: auditLog.occurredAt,
+  // A trilha mora no banco de auditoria: o recorte por área vem antes, em ids
+  // do banco principal (docs/20, seção 3).
+  const ids = await abrangenciaDaTrilha(s.orgId, abrangencia);
+  const onde = condicoesDaConsulta(s.orgId, ids, filtro);
+  const aud = dbAuditoria();
+  const [semNomes, [{ total }], opcoes, podeAdministrar, naFila] = await Promise.all([
+    aud.select({
+      id: trilha.id, acao: trilha.action, tabela: trilha.tableName, registro: trilha.recordId,
+      campos: trilha.changedFields, actorId: trilha.actorId, ip: trilha.actorIp, quando: trilha.occurredAt,
     })
-      .from(auditLog).leftJoin(users, eq(users.id, auditLog.actorId))
-      .where(onde).orderBy(desc(auditLog.occurredAt))
+      .from(trilha)
+      .where(onde).orderBy(desc(trilha.occurredAt), desc(trilha.id))
       .limit(PAGE_SIZE).offset(offsetFor(page)),
-    db.select({ total: sql<number>`count(*)::int` }).from(auditLog).where(onde),
-    opcoesDeFiltro(s.orgId, abrangencia),
+    aud.select({ total: sql<number>`count(*)::int` }).from(trilha).where(onde),
+    opcoesDeFiltro(s.orgId, ids),
     can(s, "audit:manage"),
+    aCaminho(s.orgId, abrangencia),
   ]);
+  const linhas = await comNomes(semNomes);
 
   const consultas = podeAdministrar ? await consultasRecentes(s.orgId, 8) : [];
 
@@ -138,6 +144,19 @@ export default async function AuditoriaPage({ searchParams }: { searchParams: Pr
       <p className="text-sm text-muted-foreground">
         <strong className="text-foreground tabular-nums">{total}</strong> evento(s) na sua área de atuação.
       </p>
+
+      {/* A trilha chega ao banco de auditoria pela fila, em segundos. Se o
+          número não some, o envio parou — e quem confere precisa saber que a
+          lista ainda não tem tudo. */}
+      {naFila > 0 && (
+        <div role="status" className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-muted-foreground">
+          <Hourglass size={15} className="shrink-0" />
+          <span>
+            <strong className="tabular-nums text-foreground">{naFila}</strong>{" "}
+            {naFila === 1 ? "alteração a caminho" : "alterações a caminho"} da trilha. Atualize a página em instantes.
+          </span>
+        </div>
+      )}
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
