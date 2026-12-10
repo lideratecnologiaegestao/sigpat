@@ -175,22 +175,24 @@ export async function viagensAtrasadas(org: number, escopo: Escopo): Promise<Lis
  */
 export async function documentosVencendo(org: number, escopo: Escopo): Promise<Lista> {
   const limite = new Date(Date.now() + 30 * DIA);
+  // Dentro de sql`` a data vai como texto: o driver não serializa Date cru ali.
+  const ate = sql`${limite.toISOString()}::timestamptz`;
   const recV = escopoDe_.vehicles(escopo);
   const ativo = and(eq(vehicles.organizationId, org), isNull(vehicles.deletedAt), ne(vehicles.situacao, "baixado"), recV);
 
   const [doCadastro, docs, apolices] = await Promise.all([
     db.select({ vid: vehicles.id, placa: vehicles.plate, crlv: vehicles.crlvExpiry, seguro: vehicles.insuranceExpiry })
-      .from(vehicles).where(and(ativo, sql`(${vehicles.crlvExpiry} <= ${limite} or ${vehicles.insuranceExpiry} <= ${limite})`)),
+      .from(vehicles).where(and(ativo, sql`(${vehicles.crlvExpiry} <= ${ate} or ${vehicles.insuranceExpiry} <= ${ate})`)),
     db.select({ vid: vehicles.id, placa: vehicles.plate, tipo: vehicleDocs.tipo, ate: max(vehicleDocs.validoAte) })
       .from(vehicleDocs).innerJoin(vehicles, eq(vehicles.id, vehicleDocs.vehicleId))
       .where(and(isNull(vehicleDocs.deletedAt), ativo))
       .groupBy(vehicles.id, vehicles.plate, vehicleDocs.tipo)
-      .having(sql`max(${vehicleDocs.validoAte}) <= ${limite}`),
+      .having(sql`max(${vehicleDocs.validoAte}) <= ${ate}`),
     db.select({ vid: vehicles.id, placa: vehicles.plate, ate: max(vehicleInsurances.fimVigencia) })
       .from(vehicleInsurances).innerJoin(vehicles, eq(vehicles.id, vehicleInsurances.vehicleId))
       .where(and(isNull(vehicleInsurances.deletedAt), ativo))
       .groupBy(vehicles.id, vehicles.plate)
-      .having(sql`max(${vehicleInsurances.fimVigencia}) <= ${limite}`),
+      .having(sql`max(${vehicleInsurances.fimVigencia}) <= ${ate}`),
   ]);
 
   const itens: { vid: number; placa: string; oQue: string; ate: Date }[] = [];
