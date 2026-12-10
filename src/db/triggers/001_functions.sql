@@ -119,3 +119,35 @@ BEGIN
       FOR EACH ROW EXECUTE FUNCTION fn_audit_desviar_para_fila();
   END IF;
 END $$;
+
+-- ---------------------------------------------------------------------------
+-- Aviso aos painéis ao vivo (PERF-08, docs/21 §7.2).
+--
+-- Toda alteração auditada passa pela audit_outbox; o aviso sai dela. Leva só
+-- "<organização>:<tabela>" — nenhum id, nenhum valor. O painel de quem recebe
+-- o aviso busca os números de novo, com a permissão e o recorte dele.
+--
+-- O NOTIFY só é entregue quando a transação confirma, e o Postgres junta os
+-- avisos repetidos da mesma transação: mil linhas de um lote viram um aviso.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_avisar_painel() RETURNS trigger AS $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN SELECT DISTINCT organization_id, table_name FROM novos WHERE organization_id IS NOT NULL LOOP
+    PERFORM pg_notify('sigpat_mudanca', r.organization_id::text || ':' || r.table_name);
+  END LOOP;
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$
+BEGIN
+  IF to_regclass('audit_outbox') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS trg_avisar_painel ON audit_outbox;
+    CREATE TRIGGER trg_avisar_painel
+      AFTER INSERT ON audit_outbox
+      REFERENCING NEW TABLE AS novos
+      FOR EACH STATEMENT EXECUTE FUNCTION fn_avisar_painel();
+  END IF;
+END $$;

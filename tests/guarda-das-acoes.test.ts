@@ -28,6 +28,7 @@ const PASTAS_SEM_AREA: Record<string, string> = {
 /** Ações sem área, uma a uma. `arquivo::ação` → por quê. */
 const EXCECOES: Record<string, string> = {
   "(app)/actions.ts::logoutAction": "sair da própria sessão",
+  "(app)/dashboard/actions.ts::recarregarCartoesAction": "só lê os cartões do próprio painel, com o recorte de quem pede (PERF-08)",
   "(app)/dashboard/personalizar/actions.ts::incluirCartaoAction": "o painel é do próprio usuário",
   "(app)/dashboard/personalizar/actions.ts::removerCartaoAction": "o painel é do próprio usuário",
   "(app)/dashboard/personalizar/actions.ts::moverCartaoAction": "o painel é do próprio usuário",

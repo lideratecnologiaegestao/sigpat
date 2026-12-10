@@ -277,6 +277,25 @@ Por que assim: o `.4` está saturado (`maquina-130-4`); consultar todos os cart�
 segundos, para cada tela aberta, pesaria mais do que uma conexão escutando e recargas só quando algo
 muda.
 
+**Como ficou (PERF-08, 10/12/2026):**
+
+- Gatilho por comando na `audit_outbox` (`fn_avisar_painel`, em `src/db/triggers/001_functions.sql`,
+  aplicado pelo `db:triggers` do publicar): `pg_notify('sigpat_mudanca', '<org>:<tabela>')`. O aviso
+  só sai quando a transação confirma, e o Postgres junta os repetidos da mesma transação.
+- `src/lib/painel-ao-vivo.ts`: uma escuta `LISTEN` por processo (o `client.listen` do postgres.js, que
+  reconecta sozinho), aberta na primeira tela inscrita, com avisos agrupados em 2 s por organização.
+- `GET /api/painel/eventos` (SSE): manda só as **chaves** dos cartões do painel da pessoa que dependem
+  das tabelas avisadas (`TABELAS_DO_CARTAO` em `src/lib/painel-avisos.ts` — cartão novo sem entrada não
+  compila). Pulso a cada 25 s; a conexão fecha a cada 15 min e o navegador reconecta, conferindo a
+  sessão de novo. Cabeçalhos contra buffer (`X-Accel-Buffering: no`, sem compressão): o nginx do
+  deploy já respeita.
+- O navegador recarrega só os cartões afetados por `recarregarCartoesAction`, que só devolve cartões
+  do painel da própria pessoa, com o recorte dela. Sem a conexão, consulta o painel inteiro a cada 60 s.
+  O painel mostra "Ao vivo" ou "Atualiza a cada minuto".
+- Testes: o aviso não carrega dado (nem nome, nem tombamento), transação desfeita não avisa, a
+  vizinha não chega ao inscrito, o agrupamento e o mapa cartão → tabelas.
+- Fica para o HML (portão PERF): medir os 5 s com o túnel e o nginx de verdade no caminho.
+
 ### 7.3 Modo TV
 
 `/dashboard/tv`: tela cheia, sem menu, letras grandes, troca de cartões em rodízio. Usa sessão
