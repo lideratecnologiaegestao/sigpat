@@ -96,6 +96,13 @@ flowchart LR
 - **Sem auditoria:** a fila não é tabela de domínio e não é auditada, senão a auditoria da auditoria
   não teria fim.
 
+**Transição (AUD-03, até a AUD-04):** enquanto as telas e o bloqueio de login ainda leem a
+`audit_log` local, ela continua recebendo tudo como hoje. Um gatilho `AFTER INSERT` nela
+(`trg_audit_enfileirar`) copia cada linha para a fila, com o **mesmo id** e na mesma transação.
+Usar a mesma sequência de ids também evita colisão na AUD-05, quando as linhas antigas forem copiadas
+para o banco de auditoria com os ids que já têm. Na AUD-04, a gravação passa a ir direto para a fila,
+e a `audit_log` local deixa de receber.
+
 ### 4.3 Envio
 
 Um processo de longa duração (`npm run auditoria:envio`). Em produção, é um serviço a mais no

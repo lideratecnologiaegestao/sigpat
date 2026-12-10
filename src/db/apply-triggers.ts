@@ -34,8 +34,10 @@ const DOMAIN_TABLES = [
 ];
 
 /**
- * Logs append-only: já são o próprio registro histórico, então recebem apenas o
- * guard contra DELETE — auditá-los duplicaria cada linha dentro de audit_log.
+ * Logs append-only: recebem o guard contra DELETE e a auditoria do INSERT.
+ * Até 09/12/2026 ficavam fora da auditoria para não duplicar cada linha na
+ * audit_log; com a trilha num banco separado (docs/20) e a decisão de auditar
+ * tudo, passam a entrar.
  */
 const APPEND_ONLY_TABLES = ["tag_scans", "webhook_deliveries"];
 
@@ -61,15 +63,20 @@ export async function aplicarTriggers(url: string, { silencioso = false } = {}) 
     registrar(`  ✓ triggers em ${t}`);
   }
 
+  // Somente inclusão também é auditada, no INSERT: "tudo fica guardado para
+  // sempre e tudo vai para a auditoria" (decisão de 09/12/2026, docs/20).
   for (const t of APPEND_ONLY_TABLES) {
     await sql.unsafe(`
       DROP TRIGGER IF EXISTS trg_audit ON "${t}";
+      CREATE TRIGGER trg_audit
+        AFTER INSERT ON "${t}"
+        FOR EACH ROW EXECUTE FUNCTION fn_audit_log_change();
       DROP TRIGGER IF EXISTS trg_guard_delete ON "${t}";
       CREATE TRIGGER trg_guard_delete
         BEFORE DELETE ON "${t}"
         FOR EACH ROW EXECUTE FUNCTION fn_guard_no_hard_delete();
     `);
-    registrar(`  ✓ guard (append-only) em ${t}`);
+    registrar(`  ✓ auditoria do INSERT + guard (append-only) em ${t}`);
   }
 
   // Revoga UPDATE/DELETE do journal para o dono da aplicação (defesa extra).

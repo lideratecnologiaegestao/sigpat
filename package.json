@@ -27,7 +27,8 @@
     "db:backup": "tsx src/db/backup-cli.ts",
     "db:restore": "tsx src/db/restore.ts",
     "db:auditoria:generate": "drizzle-kit generate --config drizzle.auditoria.config.ts",
-    "db:auditoria:migrate": "tsx src/db/auditoria/migrate.ts"
+    "db:auditoria:migrate": "tsx src/db/auditoria/migrate.ts",
+    "auditoria:envio": "tsx src/db/auditoria/envio-cli.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",
