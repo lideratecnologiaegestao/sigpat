@@ -15,6 +15,7 @@ const s = await import("./schema");
 const { withAudit } = await import("./context");
 const { and, isNull, inArray } = await import("drizzle-orm");
 const { espelharRecursosNovos } = await import("./permissoes-espelho");
+const { aplicarPerfis } = await import("./perfis");
 
 const RESOURCES = [
   "asset", "movement", "location", "department", "category", "manufacturer",
@@ -87,7 +88,8 @@ async function main() {
     const papeis = await tx.select({ id: s.roles.id, slug: s.roles.slug, orgId: s.roles.organizationId })
       .from(s.roles)
       .where(and(
-        inArray(s.roles.slug, ["super-admin", "admin", "auditor"]),
+        // a Equipe de TI administra tudo (PERF-05), como o Administrador
+        inArray(s.roles.slug, ["super-admin", "admin", "ti", "auditor"]),
         isNull(s.roles.deletedAt),
       ));
 
@@ -125,6 +127,11 @@ async function main() {
     }
   });
   console.log("✔ permissões sincronizadas.");
+
+  // 3. perfis por setor: cria o que falta e completa só papel de sistema vazio
+  const r = await withAudit({ userId: null, requestId: "seed-perfis", ip: "127.0.0.1" },
+    (tx) => aplicarPerfis(tx, null));
+  console.log(`✔ perfis: ${r.criados} papel(éis) criado(s), ${r.completados} completado(s).`);
 }
 
 await main();

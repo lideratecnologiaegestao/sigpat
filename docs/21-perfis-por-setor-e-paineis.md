@@ -178,6 +178,27 @@ de exceções comentada. Sem isso, o próximo módulo reabre o buraco.
     entidade, e mexer nele mudaria o acesso de gente que ninguém avisou.
 - A tela de papéis ganha "Restaurar o modelo", que mostra a diferença e só aplica com confirmação.
 
+**Como ficou (PERF-05, 10/12/2026):**
+
+- Os modelos estão em `src/db/perfis.ts` (e não em `src/modules`: o script de banco não pode importar
+  `server-only`). Slugs: `ti`, `gestor`, `operador` (Agente setorial), `comissao-inventario`,
+  `gestor-frota`, `condutor`, `contador`, `auditor` (Controle interno), `colaborador`.
+- Organização nova: Super-Admin e Administrador com tudo, e os nove perfis pelos modelos.
+- `npm run db:perfis` — e o `db:permissoes` o chama ao final, então o `publicar*.sh` já aplica:
+  cria o papel que falta; completa só papel **de sistema** e **vazio**; papel apagado pela entidade
+  não volta; papel com o mesmo slug que não é de sistema é da entidade e não é tocado.
+- A Equipe de TI entra na lista do `db:permissoes` que recebe toda permissão nova, como o
+  Administrador (o Controle interno recebe as de ver, exportar e conferir).
+- O Agente setorial nasce com o recorte "vê tudo, só leitura"; a escrita vem do setor do vínculo.
+  Sem setor no vínculo, ele enxerga tudo e não altera nada — o padrão seguro.
+- "Restaurar o modelo" (tela do grupo): lista o que o grupo ganha, perde e deixa de recusar; só
+  aplica com a confirmação marcada. As áreas do grupo ficam; só as do modelo são repostas.
+- **Ninguém dá o que não tem:** atribuir papel (cadastro do usuário, vínculo), acrescentar permissão
+  a um grupo e restaurar modelo recusam quando isso daria a alguém permissão que quem age não tem
+  (`permissoesQueFaltam` / `acrescimosQueFaltam` em `src/lib/rbac.ts`). Tirar é sempre livre. O
+  super-admin não tem essa trava.
+- De quebra: modelo de relatório só é apagado por quem o criou, ou por quem tem `report:manage`.
+
 ## 7. Painéis ao vivo
 
 ### 7.1 Painel por perfil

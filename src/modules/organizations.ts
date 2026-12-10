@@ -7,14 +7,17 @@ import { slugify } from "@/lib/utils";
 import { DEFAULT_TERM } from "@/lib/term";
 import { semearPlanoDeContas } from "@/db/seed-plano";
 import { semearTipos } from "@/db/seed-tipos";
+import { aplicarPerfis } from "@/db/perfis";
 
+/**
+ * Papéis que não são perfil: o super-admin (de quem opera a plataforma) e o
+ * Administrador, que têm tudo. Os perfis por setor (TI, Gestor de Patrimônio,
+ * Agente setorial, Frota, Condutor, Contador, Controle interno, Colaborador…)
+ * vêm dos modelos de `src/db/perfis.ts` (PERF-05).
+ */
 const SYSTEM_ROLES = [
   { name: "Super-Admin", slug: "super-admin" },
   { name: "Administrador", slug: "admin" },
-  { name: "Gestor de Patrimônio", slug: "gestor" },
-  { name: "Operador", slug: "operador" },
-  { name: "Colaborador", slug: "colaborador" },
-  { name: "Auditor", slug: "auditor" },
 ];
 
 const DEFAULT_STATUS = [
@@ -81,17 +84,17 @@ export async function createOrganization(
       SYSTEM_ROLES.map((r) => ({ ...r, organizationId: orgId, isSystem: true, createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null })),
     ).returning({ id: roles.id, slug: roles.slug });
 
-    // Permissões: super-admin + admin = tudo; auditor = leitura/auditoria/export
+    // Permissões: super-admin + admin = tudo
     const perms = await tx.select({ id: permissions.id, action: permissions.action }).from(permissions);
     const roleBy = Object.fromEntries(createdRoles.map((r) => [r.slug, r.id]));
     const rows: { roleId: number; permissionId: number; effect: "allow" }[] = [];
     for (const slugKey of ["super-admin", "admin"]) {
       for (const p of perms) rows.push({ roleId: roleBy[slugKey], permissionId: p.id, effect: "allow" });
     }
-    for (const p of perms.filter((p) => ["view", "audit", "export"].includes(p.action))) {
-      rows.push({ roleId: roleBy["auditor"], permissionId: p.id, effect: "allow" });
-    }
     if (rows.length) await tx.insert(rolePermissions).values(rows);
+
+    // Os perfis por setor nascem prontos, a partir dos modelos (PERF-05)
+    await aplicarPerfis(tx, ctx.userId ?? null, orgId);
 
     // Usuário administrador inicial da organização (opcional)
     if (data.admin && adminHash) {
