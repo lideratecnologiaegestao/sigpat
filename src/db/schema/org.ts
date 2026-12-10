@@ -104,7 +104,14 @@ export const userRoles = pgTable("user_roles", {
   id: pk(),
   userId: bigint("user_id", { mode: "number" }).notNull().references(() => users.id),
   roleId: bigint("role_id", { mode: "number" }).notNull().references(() => roles.id),
+  /** Unidade do vínculo: estreita todos os recortes do grupo (docs/11). */
   locationId: bigint("location_id", { mode: "number" }),
+  /**
+   * Setor do vínculo: estreita só os recortes de ESCRITA — "vê tudo, altera só
+   * o seu" (docs/21, 4.2). Um grupo "Agente patrimonial setorial" serve a todos
+   * os setores, e o vínculo diz de qual setor é cada pessoa.
+   */
+  departmentId: bigint("department_id", { mode: "number" }).references(() => departments.id),
   ...trail(),
 }, (t) => [uniqueIndex("user_roles_uq").on(t.userId, t.roleId)]);
 

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
-import { createUser, setUserActivated, softDeleteUser } from "@/modules/users";
+import { createUser, setUserActivated, softDeleteUser, salvarVinculo, removerVinculo } from "@/modules/users";
 import { destinoDe } from "@/lib/acao";
 
 const Schema = z.object({
@@ -13,7 +13,14 @@ const Schema = z.object({
   username: z.string().optional(),
   password: z.string().min(6),
   roleId: z.string().optional(),
+  locationId: z.string().optional(),
+  departmentId: z.string().optional(),
 });
+
+const idOuNulo = (v: FormDataEntryValue | null) => {
+  const n = Number(v);
+  return v != null && v !== "" && Number.isInteger(n) && n > 0 ? n : null;
+};
 
 export async function createUserAction(formData: FormData) {
   const s = await requireUser();
@@ -22,6 +29,8 @@ export async function createUserAction(formData: FormData) {
     name: formData.get("name"), email: formData.get("email"),
     username: formData.get("username") || undefined, password: formData.get("password"),
     roleId: formData.get("roleId") || undefined,
+    locationId: formData.get("locationId") || undefined,
+    departmentId: formData.get("departmentId") || undefined,
   });
   if (!parsed.success) return;
   const ctx = await auditContextFrom(s);
@@ -31,6 +40,8 @@ export async function createUserAction(formData: FormData) {
       await createUser(ctx, {
         name: parsed.data.name, email: parsed.data.email, username: parsed.data.username ?? null,
         password: parsed.data.password, roleId: parsed.data.roleId ? Number(parsed.data.roleId) : null,
+        locationId: idOuNulo(parsed.data.locationId ?? null),
+        departmentId: idOuNulo(parsed.data.departmentId ?? null),
       });
       return "/config/usuarios";
     },
@@ -59,4 +70,59 @@ export async function deactivateUserAction(formData: FormData) {
   const ctx = await auditContextFrom(s);
   await softDeleteUser(ctx, id);
   revalidatePath("/config/usuarios");
+}
+
+// ------------------------------------------------------------ vínculos
+
+/**
+ * Ninguém mexe nos próprios papéis (salvo o super-admin): é como alguém se
+ * daria mais acesso, ou se trancaria do lado de fora sem querer.
+ */
+function naoEhOProprio(alvo: number, s: { userId: number; isSuperAdmin: boolean }) {
+  if (alvo === s.userId && !s.isSuperAdmin) {
+    throw new Error("Seus próprios papéis são alterados por outro administrador.");
+  }
+}
+
+export async function salvarVinculoAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "user:update");
+  const userId = idOuNulo(formData.get("userId"));
+  const roleId = idOuNulo(formData.get("roleId"));
+  if (!userId) return;
+  const ctx = await auditContextFrom(s);
+  const destino = await destinoDe(
+    async () => {
+      if (!roleId) throw new Error("Escolha o papel.");
+      naoEhOProprio(userId, s);
+      await salvarVinculo(ctx, userId, {
+        roleId, locationId: idOuNulo(formData.get("locationId")), departmentId: idOuNulo(formData.get("departmentId")),
+      });
+      return `/config/usuarios/${userId}?ok=${encodeURIComponent("Papel salvo.")}`;
+    },
+    (m) => `/config/usuarios/${userId}?erro=${encodeURIComponent(m)}`,
+  );
+  revalidatePath(`/config/usuarios/${userId}`);
+  revalidatePath("/config/usuarios");
+  redirect(destino);
+}
+
+export async function removerVinculoAction(formData: FormData) {
+  const s = await requireUser();
+  await assertCan(s, "user:update");
+  const userId = idOuNulo(formData.get("userId"));
+  const roleId = idOuNulo(formData.get("roleId"));
+  if (!userId || !roleId) return;
+  const ctx = await auditContextFrom(s);
+  const destino = await destinoDe(
+    async () => {
+      naoEhOProprio(userId, s);
+      await removerVinculo(ctx, userId, roleId);
+      return `/config/usuarios/${userId}?ok=${encodeURIComponent("Papel retirado.")}`;
+    },
+    (m) => `/config/usuarios/${userId}?erro=${encodeURIComponent(m)}`,
+  );
+  revalidatePath(`/config/usuarios/${userId}`);
+  revalidatePath("/config/usuarios");
+  redirect(destino);
 }

@@ -239,13 +239,15 @@ com o que o sistema já tem (agente, RFID e rastreador entram com as frentes del
   - Onde: `docs/21-perfis-por-setor-e-paineis.md`.
   - Pronto quando: o desenho foi revisado. As perguntas da seção 10 (assinatura da comissão,
     condutor sem login, cartões da TV) não travam a PERF-02 a PERF-06.
-- [ ] **PERF-02 · Leitura × escrita por recorte** — livre
+- [ ] **PERF-02 · Leitura × escrita por recorte** — em PR desde 10/12/2026 (`feature/perf-02-leitura-escrita`)
   - Pronto quando:
     - `alcancaParaAlterar()` usa só os recortes sem `somenteLeitura`, e `autorizar`/`autorizarCriacao`
       passam a usá-la; `exigirEscrita` sai;
     - o recorte sem dimensão e só leitura ("vê tudo") é aceito na tela e no cálculo;
     - `user_roles.department_id`: o setor no vínculo, como já é a unidade;
     - testes: lê fora do setor, não altera fora do setor; altera dentro; `docs/11` corrigido.
+  - Feito: migração 0036; ficha do usuário (`/config/usuarios/[id]`) com papéis, unidade, setor e a
+    área efetiva (vê / vê e altera); ninguém edita os próprios vínculos, exceto o super-admin.
 - [ ] **PERF-03 · Toda alteração confere a área** — depende de PERF-02
   - Pronto quando: as ações da seção 4.3 do `docs/21` passam por `autorizar`/`autorizarCriacao` (ou
     têm a exceção comentada), e um teste percorre os `actions.ts` e falha se aparecer escrita sem guarda.

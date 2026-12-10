@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, roleScopes, roles, userRoles, users } from "@/db/schema";
-import { escopoDe, condicaoDeEscopo, alcanca } from "@/modules/escopo";
+import { escopoDe, condicaoDeEscopo, alcanca, alcancaParaAlterar, adicionarRecorte } from "@/modules/escopo";
+import { salvarVinculo } from "@/modules/users";
 import { locaisParaEscolha } from "@/modules/contexto";
 import { criarCenario, criarUsuarioComPapel, type Cenario } from "../fabrica";
 
@@ -231,6 +232,119 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("abrangência de grupo", () => 
     const escopo = await escopoDe(sessao);
 
     expect(alcanca(escopo, { locationId: c.locais.filialB.id })).toBe(true);
+    expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialB.id })).toBe(false);
     expect(escopo.recortes.every((r) => r.somenteLeitura)).toBe(true);
+  });
+
+  // ------------------------------------------------ PERF-02: leitura × escrita
+
+  it("cada recorte decide por si: lê a filial B inteira, altera só o louvor dela", async () => {
+    // Até a PERF-02 bastava UM recorte de escrita para alterar tudo o que se via.
+    const { papel, sessao } = await criarUsuarioComPapel(c.org.id, "Lê B, altera louvor");
+    await db.insert(roleScopes).values([
+      { organizationId: c.org.id, roleId: papel.id, locationId: c.locais.filialB.id, somenteLeitura: true },
+      { organizationId: c.org.id, roleId: papel.id, locationId: c.locais.filialB.id, departmentId: c.deptos.louvor.id },
+    ]);
+    const escopo = await escopoDe(sessao);
+
+    expect(await visiveis(sessao)).toEqual(["B-louvor", "B-midia"]);
+    expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialB.id, departmentId: c.deptos.louvor.id })).toBe(true);
+    expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialB.id, departmentId: c.deptos.midia.id })).toBe(false);
+    expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialA.id, departmentId: c.deptos.louvor.id })).toBe(false);
+  });
+
+  it("recorte vazio e somente leitura: vê a organização inteira, não altera nada", async () => {
+    const { papel, sessao } = await criarUsuarioComPapel(c.org.id, "Vê tudo");
+    await adicionarRecorte({ ...c.ctx }, papel.id, { somenteLeitura: true });
+    const escopo = await escopoDe(sessao);
+
+    expect(escopo.irrestrito).toBe(false);
+    expect(await visiveis(sessao)).toEqual(["A-louvor", "A-midia", "AA-louvor", "B-louvor", "B-midia", "sala-A"]);
+    expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialA.id, departmentId: c.deptos.louvor.id })).toBe(false);
+  });
+
+  it("recorte vazio de escrita continua recusado", async () => {
+    const { papel } = await criarUsuarioComPapel(c.org.id, "Vazio de escrita");
+    await expect(adicionarRecorte({ ...c.ctx }, papel.id, {})).rejects.toThrow(/ao menos uma dimensão/);
+  });
+
+  it("setor no vínculo de um grupo \"vê tudo\": lê tudo, altera só o setor — o agente setorial", async () => {
+    const { papel, usuario, sessao } = await criarUsuarioComPapel(c.org.id, "Agente setorial");
+    await adicionarRecorte({ ...c.ctx }, papel.id, { somenteLeitura: true });
+    await db.update(userRoles).set({ departmentId: c.deptos.midia.id })
+      .where(eq(userRoles.userId, usuario.id));
+    const escopo = await escopoDe(sessao);
+
+    expect(await visiveis(sessao)).toHaveLength(6);
+    expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialA.id, departmentId: c.deptos.midia.id })).toBe(true);
+    expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialB.id, departmentId: c.deptos.midia.id })).toBe(true);
+    expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialA.id, departmentId: c.deptos.louvor.id })).toBe(false);
+  });
+
+  it("setor no vínculo estreita só a escrita de um grupo de escrita", async () => {
+    const { papel, usuario, sessao } = await criarUsuarioComPapel(c.org.id, "Filial A, setor mídia");
+    await db.insert(roleScopes).values({
+      organizationId: c.org.id, roleId: papel.id, locationId: c.locais.filialA.id,
+    });
+    await db.update(userRoles).set({ departmentId: c.deptos.midia.id })
+      .where(eq(userRoles.userId, usuario.id));
+    const escopo = await escopoDe(sessao);
+
+    // a leitura continua do tamanho do grupo
+    expect(await visiveis(sessao)).toEqual(["A-louvor", "A-midia", "AA-louvor", "sala-A"]);
+    // a escrita fica no setor, e dentro da filial do grupo
+    expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialA.id, departmentId: c.deptos.midia.id })).toBe(true);
+    expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialA.id, departmentId: c.deptos.louvor.id })).toBe(false);
+    expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialB.id, departmentId: c.deptos.midia.id })).toBe(false);
+  });
+
+  it("setor no vínculo fora do setor do grupo não alarga a escrita", async () => {
+    const { papel, usuario, sessao } = await criarUsuarioComPapel(c.org.id, "Louvor com vínculo na mídia");
+    await db.insert(roleScopes).values({
+      organizationId: c.org.id, roleId: papel.id, departmentId: c.deptos.louvor.id,
+    });
+    await db.update(userRoles).set({ departmentId: c.deptos.midia.id })
+      .where(eq(userRoles.userId, usuario.id));
+    const escopo = await escopoDe(sessao);
+
+    expect(await visiveis(sessao)).toEqual(["A-louvor", "AA-louvor", "B-louvor", "sala-A"]);
+    expect(alcancaParaAlterar(escopo, { departmentId: c.deptos.midia.id })).toBe(false);
+    expect(alcancaParaAlterar(escopo, { departmentId: c.deptos.louvor.id })).toBe(false);
+  });
+
+  it("grupo sem recorte com setor e unidade no vínculo vira o recorte {unidade, setor}", async () => {
+    const { usuario, sessao } = await criarUsuarioComPapel(c.org.id, "Geral com vínculo");
+    await db.update(userRoles).set({ locationId: c.locais.filialB.id, departmentId: c.deptos.louvor.id })
+      .where(eq(userRoles.userId, usuario.id));
+    const escopo = await escopoDe(sessao);
+
+    expect(await visiveis(sessao)).toEqual(["B-louvor"]);
+    expect(alcancaParaAlterar(escopo, { locationId: c.locais.filialB.id, departmentId: c.deptos.louvor.id })).toBe(true);
+  });
+
+  it("o vínculo não aceita papel, unidade ou setor de outra organização", async () => {
+    const outra = await criarCenario("Outra entidade");
+    const { papel, usuario } = await criarUsuarioComPapel(c.org.id, "Vínculo cruzado");
+    const ctx = { ...c.ctx };
+
+    await expect(salvarVinculo(ctx, usuario.id, {
+      roleId: papel.id, locationId: outra.locais.filialA.id, departmentId: null,
+    })).rejects.toThrow();
+    await expect(salvarVinculo(ctx, usuario.id, {
+      roleId: papel.id, locationId: null, departmentId: outra.deptos.louvor.id,
+    })).rejects.toThrow();
+    const { papel: papelDeFora } = await criarUsuarioComPapel(outra.org.id, "De fora");
+    await expect(salvarVinculo(ctx, usuario.id, {
+      roleId: papelDeFora.id, locationId: null, departmentId: null,
+    })).rejects.toThrow();
+
+    // e o certo grava
+    await salvarVinculo(ctx, usuario.id, {
+      roleId: papel.id, locationId: c.locais.filialA.id, departmentId: c.deptos.midia.id,
+    });
+    const [v] = await db.select().from(userRoles)
+      .where(and(eq(userRoles.userId, usuario.id), eq(userRoles.roleId, papel.id), isNull(userRoles.deletedAt)));
+    expect(v.locationId).toBe(c.locais.filialA.id);
+    expect(v.departmentId).toBe(c.deptos.midia.id);
   });
 });

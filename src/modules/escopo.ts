@@ -97,7 +97,9 @@ async function descendentes(
 export async function escopoDe(s: SessionPayload): Promise<Escopo> {
   if (s.isSuperAdmin) return ESCOPO_TOTAL;
 
-  const vinculos = await db.select({ roleId: userRoles.roleId, unidadeId: userRoles.locationId })
+  const vinculos = await db.select({
+    roleId: userRoles.roleId, unidadeId: userRoles.locationId, setorId: userRoles.departmentId,
+  })
     .from(userRoles)
     .innerJoin(roles, eq(roles.id, userRoles.roleId))
     .where(and(
@@ -136,7 +138,10 @@ export async function escopoDe(s: SessionPayload): Promise<Escopo> {
     ...doPapel.map((r) => r.locationId),
     ...comUnidade.map((v) => v.unidadeId),
   ].filter((x): x is number => x != null))];
-  const raizesDepto = [...new Set(doPapel.map((r) => r.departmentId).filter((x): x is number => x != null))];
+  const raizesDepto = [...new Set([
+    ...doPapel.map((r) => r.departmentId),
+    ...vinculos.map((v) => v.setorId),
+  ].filter((x): x is number => x != null))];
 
   const [locaisPorRaiz0, departamentosPorRaiz] = await Promise.all([
     descendentes(locations, s.orgId, raizesLocal),
@@ -150,26 +155,48 @@ export async function escopoDe(s: SessionPayload): Promise<Escopo> {
   for (const v of vinculos) {
     const base = doPapel.filter((r) => r.roleId === v.roleId);
 
-    // Grupo sem recorte: vale a unidade do vínculo, se houver. Sem uma nem
-    // outra, o grupo é geral — e basta um geral para o usuário enxergar tudo.
+    // Grupo sem recorte: vale a unidade e o setor do vínculo, se houver. Sem
+    // nenhum dos dois, o grupo é geral — e basta um geral para enxergar tudo.
     if (!base.length) {
-      if (v.unidadeId == null) { irrestrito = true; break; }
+      if (v.unidadeId == null && v.setorId == null) { irrestrito = true; break; }
       recortes.push({
-        roleId: v.roleId, locationId: v.unidadeId,
-        departmentId: null, companyId: null, categoryId: null, somenteLeitura: false,
+        roleId: v.roleId, locationId: v.unidadeId, departmentId: v.setorId,
+        companyId: null, categoryId: null, somenteLeitura: false,
       });
       continue;
     }
 
-    for (const r of base) {
-      if (v.unidadeId == null) { recortes.push(r); continue; }
-      // Vínculo estreita o recorte do grupo, nunca o alarga: a unidade só vale
-      // se estiver dentro do que o grupo já alcançava.
-      if (r.locationId == null) { recortes.push({ ...r, locationId: v.unidadeId }); continue; }
-      if (locaisPorRaiz0[r.locationId]?.includes(v.unidadeId)) {
-        recortes.push({ ...r, locationId: v.unidadeId });
+    for (const r0 of base) {
+      let r = r0;
+      // A unidade do vínculo estreita todo recorte (leitura e escrita); nunca
+      // o alarga: só vale se estiver dentro do que o grupo já alcançava.
+      if (v.unidadeId != null) {
+        if (r.locationId == null) r = { ...r, locationId: v.unidadeId };
+        else if (locaisPorRaiz0[r.locationId]?.includes(v.unidadeId)) r = { ...r, locationId: v.unidadeId };
+        else continue; // fora da subárvore do grupo: o recorte não se aplica a este vínculo
       }
-      // fora da subárvore do grupo: o recorte não se aplica a este vínculo
+      // O setor do vínculo estreita só a ESCRITA (docs/21, 4.2): "vê tudo,
+      // altera só o seu". A leitura continua do tamanho do recorte do grupo —
+      // por isso ele fica como recorte de leitura, e a versão estreitada pelo
+      // setor entra como a de escrita.
+      if (v.setorId != null && !r.somenteLeitura) {
+        recortes.push({ ...r, somenteLeitura: true });
+        if (r.departmentId == null) recortes.push({ ...r, departmentId: v.setorId });
+        else if (departamentosPorRaiz[r.departmentId]?.includes(v.setorId)) recortes.push({ ...r, departmentId: v.setorId });
+        // setor fora do recorte do grupo: só a leitura vale (o vínculo nunca alarga)
+        continue;
+      }
+      recortes.push(r);
+    }
+
+    // Grupo só de leitura (o "vê tudo") com setor no vínculo: o setor é onde a
+    // pessoa altera. É o caso do Agente patrimonial setorial — um grupo só
+    // serve a todos os setores, e o vínculo diz de qual setor é cada pessoa.
+    if (v.setorId != null && base.every((r) => r.somenteLeitura)) {
+      recortes.push({
+        roleId: v.roleId, locationId: v.unidadeId, departmentId: v.setorId,
+        companyId: null, categoryId: null, somenteLeitura: false,
+      });
     }
   }
 
@@ -347,11 +374,23 @@ export function exigirAlcance(escopo: Escopo, item: Parameters<typeof alcanca>[1
   }
 }
 
-/** Recusa alteração quando todos os recortes do usuário são de leitura. */
-export function exigirEscrita(escopo: Escopo) {
-  if (escopo.soLeitura) {
-    throw new Error("Seu grupo tem acesso somente de leitura nesta área.");
-  }
+/**
+ * O mesmo escopo, só com os recortes que permitem ALTERAR (docs/21, 4.1).
+ *
+ * Cada recorte decide por si: um recorte de leitura amplo ("vê tudo") ao lado de
+ * um de escrita estreito (o setor) dá leitura em tudo e alteração só no setor.
+ * Até a PERF-02 a regra era "recusa só quando TODOS são de leitura", e quem
+ * tinha os dois alterava tudo o que enxergava.
+ */
+export function escritaDe(escopo: Escopo): Escopo {
+  if (escopo.irrestrito) return escopo;
+  const recortes = escopo.recortes.filter((r) => !r.somenteLeitura);
+  return { ...escopo, recortes, soLeitura: false };
+}
+
+/** O item pode ser alterado por quem tem este escopo? */
+export function alcancaParaAlterar(escopo: Escopo, item: Parameters<typeof alcanca>[1]): boolean {
+  return alcanca(escritaDe(escopo), item);
 }
 
 // ------------------------------------------------------------------ leitura
@@ -415,9 +454,12 @@ export async function adicionarRecorte(ctx: AuditContext, roleId: number, data: 
   const org = ctx.orgId!;
   const vazio = data.locationId == null && data.departmentId == null
     && data.companyId == null && data.categoryId == null;
-  if (vazio) {
+  // Vazio e de escrita seria o mesmo que não ter recorte. Vazio e só leitura é
+  // o "vê tudo, não altera" (docs/21, 4.2), base do Agente setorial.
+  if (vazio && !data.somenteLeitura) {
     throw new Error("Escolha ao menos uma dimensão: filial, departamento, empresa ou categoria. "
-      + "Grupo sem nenhum recorte já enxerga a organização inteira.");
+      + "Grupo sem nenhum recorte já enxerga e altera a organização inteira. "
+      + "Para enxergar tudo sem alterar, marque \"somente leitura\" sem escolher dimensão.");
   }
 
   const [papel] = await db.select({ id: roles.id }).from(roles)

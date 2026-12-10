@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { assets, vehicles, kits, accessories, consumables, components, realEstate, people } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
-import { escopoDe, alcanca, exigirEscrita, type Escopo } from "@/modules/escopo";
+import { escopoDe, alcanca, alcancaParaAlterar, type Escopo } from "@/modules/escopo";
 import type { SessionPayload } from "@/lib/session";
 
 /**
@@ -85,11 +85,13 @@ export async function autorizar(
   const escopo = await escopoDe(s);
 
   if (!escopo.irrestrito) {
-    exigirEscrita(escopo);
     const recorte = await recorteDoRegistro(alvo.tipo, alvo.id, s.orgId);
     if (!recorte) throw new Error("Registro não encontrado.");
-    if (!alcanca(escopo, recorte)) {
-      throw new Error(`${NOME[alvo.tipo]} está fora da sua área de atuação. Fale com quem administra o sistema se precisar de acesso.`);
+    // Cada recorte decide por si (docs/21, 4.1): enxergar não é poder alterar.
+    if (!alcancaParaAlterar(escopo, recorte)) {
+      throw new Error(alcanca(escopo, recorte)
+        ? `Você pode consultar, mas não alterar: ${NOME[alvo.tipo].toLowerCase()} é de outra área. Quem altera é a área responsável por ele.`
+        : `${NOME[alvo.tipo]} está fora da sua área de atuação. Fale com quem administra o sistema se precisar de acesso.`);
     }
   }
   return { s, escopo };
@@ -109,11 +111,10 @@ export async function autorizarCriacao(
   await assertCan(s, permissao);
   const escopo = await escopoDe(s);
 
-  if (!escopo.irrestrito) {
-    exigirEscrita(escopo);
-    if (!alcanca(escopo, destino)) {
-      throw new Error("O local, departamento ou categoria escolhido está fora da sua área de atuação.");
-    }
+  if (!escopo.irrestrito && !alcancaParaAlterar(escopo, destino)) {
+    throw new Error(alcanca(escopo, destino)
+      ? "Você pode consultar essa área, mas não cadastrar nela: escolha um local ou departamento da sua área."
+      : "O local, departamento ou categoria escolhido está fora da sua área de atuação.");
   }
   return { s, escopo };
 }

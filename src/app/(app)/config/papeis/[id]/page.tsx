@@ -81,6 +81,12 @@ export default async function PapelPermissoesPage({
             Louvor quer dizer “o que é do louvor na filial B”. Entre linhas os alcances se juntam.
             Escolher uma filial inclui os prédios e salas abaixo dela.
           </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Cada linha decide por si se permite alterar: uma área “só leitura” deixa ver, não alterar.
+            <b> Somente leitura sem escolher nada</b> quer dizer “enxerga a organização inteira, sem
+            alterar”; junte com o <b>setor no vínculo</b> de cada pessoa (tela do usuário) para ela
+            alterar só o próprio setor.
+          </p>
         </div>
 
         {recortes.length === 0 ? (
