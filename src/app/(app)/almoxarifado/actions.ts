@@ -2,7 +2,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
 import { autorizar, autorizarCriacao } from "@/lib/guarda";
 import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import { createConsumable, stockMove, softDeleteConsumable } from "@/modules/inventory";
@@ -33,11 +32,10 @@ export async function createConsumableAction(formData: FormData) {
 }
 
 async function move(formData: FormData, type: "in" | "out" | "adjust", perm: string) {
-  const s = await requireUser();
-  await assertCan(s, perm);
   const id = Number(formData.get("id"));
   const qty = Number(formData.get("qty"));
   if (!id || Number.isNaN(qty)) return;
+  const { s } = await autorizar(perm, { tipo: "consumable", id });
   const ctx = await auditContextFrom(s);
   await stockMove(ctx, {
     consumableId: id, type, qty,

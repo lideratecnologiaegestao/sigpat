@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
-import { autorizar, autorizarCriacao } from "@/lib/guarda";
+import { autorizar, autorizarCriacao, autorizarGeral, recusaDeArea, recusaDeDestino } from "@/lib/guarda";
+import { escopoDe } from "@/modules/escopo";
 import { contextoAtivo, comContexto } from "@/modules/contexto";
 import {
   createAsset, updateAsset, checkoutAsset, checkinAsset, softDeleteAsset, bulkSetField, type AssetInput,
@@ -85,9 +86,15 @@ export async function updateAssetAction(formData: FormData) {
   if (!id) return;
   // confere permissão E abrangência: poder editar bens não é poder editar
   // *este* bem, se ele for de outra filial
-  const { s } = await autorizar("asset:update", { tipo: "asset", id });
+  const { s, escopo } = await autorizar("asset:update", { tipo: "asset", id });
   const data = parseAsset(formData);
   if (!data.name) redirect(`/ativos/${id}/editar?erro=` + encodeURIComponent("Informe o nome do bem."));
+  // Mudar o bem de área é tirá-lo da sua e pôr na de outro: o destino também
+  // precisa ser seu. Transferência entre áreas é com quem altera as duas (PERF-03).
+  const recusa = recusaDeDestino(escopo, {
+    locationId: data.locationId, departmentId: data.departmentId, categoryId: data.categoryId,
+  });
+  if (recusa) redirect(`/ativos/${id}/editar?erro=${encodeURIComponent(recusa)}`);
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => updateAsset(ctx, id, data));
   if (erro) redirect(`/ativos/${id}/editar?erro=${encodeURIComponent(erro)}`);
@@ -152,8 +159,8 @@ export async function checkinAssetAction(formData: FormData) {
 }
 
 export async function importAssetsAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:create");
+  // os bens entram sem local: só quem altera a organização inteira importa
+  const { s } = await autorizarGeral("asset:create");
   const raw = String(formData.get("csv") ?? "").trim();
   if (!raw) redirect("/ativos/importar?erro=vazio");
   const ctx = await auditContextFrom(s);
@@ -181,6 +188,7 @@ export async function importAssetsAction(formData: FormData) {
  */
 export async function bulkAssetsAction(formData: FormData) {
   const s = await requireUser();
+  const escopo = await escopoDe(s);
   const acao = String(formData.get("acao") ?? "");
   const ids = formData.getAll("ids").map((v) => Number(v)).filter((n) => Number.isFinite(n) && n > 0);
   if (!ids.length) redirect(`/ativos?erro=${encodeURIComponent("Selecione ao menos um bem.")}`);
@@ -192,6 +200,9 @@ export async function bulkAssetsAction(formData: FormData) {
   if (acao === "desativar") {
     await assertCan(s, "asset:delete");
     for (const id of ids) {
+      // cada bem confere a sua área: o lote não pode ser porta dos fundos
+      const recusa = await recusaDeArea(s, escopo, { tipo: "asset", id });
+      if (recusa) { falhas.push(`#${id}: ${recusa}`); continue; }
       const e = await tentar(() => softDeleteAsset(ctx, id));
       if (e) falhas.push(`#${id}: ${e}`); else ok++;
     }
@@ -199,7 +210,13 @@ export async function bulkAssetsAction(formData: FormData) {
     await assertCan(s, "asset:update");
     const valor = Number(formData.get("valor"));
     if (!valor) redirect(`/ativos?erro=${encodeURIComponent("Escolha o valor a aplicar.")}`);
+    if (acao === "local") {
+      const recusa = recusaDeDestino(escopo, { locationId: valor });
+      if (recusa) redirect(`/ativos?erro=${encodeURIComponent(recusa)}`);
+    }
     for (const id of ids) {
+      const recusa = await recusaDeArea(s, escopo, { tipo: "asset", id });
+      if (recusa) { falhas.push(`#${id}: ${recusa}`); continue; }
       const e = await tentar(() => bulkSetField(ctx, id, acao === "status" ? "statusId" : "locationId", valor));
       if (e) falhas.push(`#${id}: ${e}`); else ok++;
     }
@@ -217,10 +234,9 @@ export async function bulkAssetsAction(formData: FormData) {
 }
 
 export async function deactivateAssetAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:delete");
   const id = Number(formData.get("id"));
   if (!id) return;
+  const { s } = await autorizar("asset:delete", { tipo: "asset", id });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => softDeleteAsset(ctx, id));
   revalidatePath("/ativos"); revalidatePath("/lixeira");

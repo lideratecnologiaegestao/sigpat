@@ -2,7 +2,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
 import { autorizar, autorizarCriacao } from "@/lib/guarda";
 import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import {
@@ -94,19 +93,28 @@ export async function atualizarKitAction(formData: FormData) {
   redirect(erro ? `/kits/${id}?erro=${encodeURIComponent(erro)}` : `/kits/${id}?ok=${encodeURIComponent("Kit atualizado.")}`);
 }
 
+/** Tipos de peça do kit que apontam para um cadastro com área ("avulso" não aponta). */
+const ITEM_DO_KIT = {
+  asset: "asset", accessory: "accessory", consumable: "consumable", component: "component", location: "location",
+} as const;
+
 export async function adicionarItemAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "kit:update");
   const kitId = Number(formData.get("kitId"));
   if (!kitId) return;
   const tipo = String(formData.get("itemType") ?? "asset") as TipoItem;
+  const { s } = await autorizar("kit:update", { tipo: "kit", id: kitId });
+  // a peça incluída não muda de área, mas precisa estar à vista de quem monta
+  const itemId = num(formData.get(`itemId_${tipo}`)) ?? num(formData.get("itemId"));
+  if (itemId && tipo in ITEM_DO_KIT) {
+    await autorizar("kit:update", { tipo: ITEM_DO_KIT[tipo as keyof typeof ITEM_DO_KIT], id: itemId }, { basta: "ver" });
+  }
 
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => adicionarItem(ctx, {
     kitId,
     itemType: tipo,
     // cada tipo tem seu próprio seletor no formulário
-    itemId: num(formData.get(`itemId_${tipo}`)) ?? num(formData.get("itemId")),
+    itemId,
     descricao: String(formData.get("descricao") ?? "").trim() || null,
     qty: Number(formData.get("qty") ?? 1),
     unidade: String(formData.get("unidade") ?? "un"),
@@ -117,11 +125,11 @@ export async function adicionarItemAction(formData: FormData) {
 }
 
 export async function removerItemAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "kit:update");
   const kitId = Number(formData.get("kitId"));
   const rowId = Number(formData.get("rowId"));
   if (!rowId) return;
+  // a área é a do kit DA LINHA, não a do `kitId` do formulário
+  const { s } = await autorizar("kit:update", { tipo: "kit_item", id: rowId });
   const ctx = await auditContextFrom(s);
   await removerItem(ctx, rowId);
   revalidatePath(`/kits/${kitId}`);
@@ -141,13 +149,12 @@ export async function desativarKitAction(formData: FormData) {
 }
 
 export async function emprestarKitAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkout");
   const kitId = Number(formData.get("kitId"));
   const alvo = String(formData.get("target") ?? "");
   const m = alvo.match(/^(person|user|location|department):(\d+)$/);
   if (!kitId) redirect(`/kits?erro=${encodeURIComponent("Kit não informado.")}`);
   if (!m) redirect(`/kits/${kitId}?erro=${encodeURIComponent("Escolha para quem será o empréstimo.")}`);
+  const { s } = await autorizar("asset:checkout", { tipo: "kit", id: kitId });
 
   const exp = String(formData.get("expectedReturn") ?? "");
   const ctx = await auditContextFrom(s);
@@ -180,10 +187,9 @@ export async function emprestarKitAction(formData: FormData) {
 }
 
 export async function devolverKitAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkin");
   const kitId = Number(formData.get("kitId"));
   if (!kitId) return;
+  const { s } = await autorizar("asset:checkin", { tipo: "kit", id: kitId });
 
   const ctx = await auditContextFrom(s);
 

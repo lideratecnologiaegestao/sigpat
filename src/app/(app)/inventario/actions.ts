@@ -1,18 +1,18 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { auditContextFrom } from "@/lib/auth";
+import { autorizar, autorizarCriacao } from "@/lib/guarda";
 import { createSession, countByTag, toggleCount, recordCount, closeSession } from "@/modules/inventory-sessions";
 import { contarKitNoInventario } from "@/modules/kits";
 import { saveUpload } from "@/lib/uploads";
 
 export async function createSessionAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:audit");
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return;
   const loc = Number(formData.get("scopeLocationId"));
+  // inventário sem local é o da organização inteira: só quem altera tudo abre
+  const { s } = await autorizarCriacao("asset:audit", { locationId: loc || null });
   const ctx = await auditContextFrom(s);
   const id = await createSession(ctx, { name, scopeLocationId: loc || null });
   revalidatePath("/inventario");
@@ -20,11 +20,10 @@ export async function createSessionAction(formData: FormData) {
 }
 
 export async function countAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:audit");
   const sessionId = Number(formData.get("sessionId"));
   const tag = String(formData.get("tag") ?? "").trim();
   if (!sessionId || !tag) return;
+  const { s } = await autorizar("asset:audit", { tipo: "inventory_session", id: sessionId });
   const ctx = await auditContextFrom(s);
   try {
     await countByTag(ctx, sessionId, tag);
@@ -36,11 +35,10 @@ export async function countAction(formData: FormData) {
 
 /** Conta um kit inteiro: todos os bens dele entram como encontrados de uma vez. */
 export async function contarKitAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:audit");
   const sessionId = Number(formData.get("sessionId"));
   const kitId = Number(formData.get("kitId"));
   if (!sessionId || !kitId) return;
+  const { s } = await autorizar("asset:audit", { tipo: "inventory_session", id: sessionId });
 
   const ctx = await auditContextFrom(s);
   let msg = "";
@@ -57,23 +55,21 @@ export async function contarKitAction(formData: FormData) {
 }
 
 export async function toggleCountAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:audit");
   const sessionId = Number(formData.get("sessionId"));
   const countId = Number(formData.get("countId"));
   const found = formData.get("found") === "1";
   if (!countId) return;
+  const { s } = await autorizar("asset:audit", { tipo: "inventory_count", id: countId });
   const ctx = await auditContextFrom(s);
   await toggleCount(ctx, countId, found);
   revalidatePath(`/inventario/${sessionId}`);
 }
 
 export async function recordCountAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:audit");
   const sessionId = Number(formData.get("sessionId"));
   const countId = Number(formData.get("countId"));
   if (!countId) return;
+  const { s } = await autorizar("asset:audit", { tipo: "inventory_count", id: countId });
 
   const condition = (String(formData.get("condition") ?? "") || null) as "good" | "fair" | "damaged" | "repair" | "discard" | null;
   const note = String(formData.get("note") ?? "").trim() || null;
@@ -90,10 +86,9 @@ export async function recordCountAction(formData: FormData) {
 }
 
 export async function closeSessionAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:audit");
   const id = Number(formData.get("sessionId"));
   if (!id) return;
+  const { s } = await autorizar("asset:audit", { tipo: "inventory_session", id });
   const ctx = await auditContextFrom(s);
   await closeSession(ctx, id);
   revalidatePath(`/inventario/${id}`); revalidatePath("/inventario");

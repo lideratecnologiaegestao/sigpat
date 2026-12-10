@@ -1,8 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { auditContextFrom } from "@/lib/auth";
+import { autorizar } from "@/lib/guarda";
 import { createMaintenance, setMaintenanceStatus, softDeleteMaintenance, type MaintenanceInput } from "@/modules/maintenance";
 
 const num = (v: FormDataEntryValue | null) => {
@@ -15,11 +15,10 @@ const date = (v: FormDataEntryValue | null) => {
 };
 
 export async function createMaintenanceAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:update");
   const itemId = Number(formData.get("itemId"));
   const title = String(formData.get("title") ?? "").trim();
   if (!itemId || !title) return;
+  const { s } = await autorizar("asset:update", { tipo: "asset", id: itemId });
   const ctx = await auditContextFrom(s);
   const data: MaintenanceInput = {
     itemId, title,
@@ -37,21 +36,19 @@ export async function createMaintenanceAction(formData: FormData) {
 }
 
 export async function setStatusAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:update");
   const id = Number(formData.get("id"));
   const status = String(formData.get("status") ?? "") as "scheduled" | "in_progress" | "done" | "canceled";
   if (!id || !status) return;
+  const { s } = await autorizar("asset:update", { tipo: "maintenance", id });
   const ctx = await auditContextFrom(s);
   await setMaintenanceStatus(ctx, id, status);
   revalidatePath(`/manutencao/${id}`); revalidatePath("/manutencao");
 }
 
 export async function deactivateMaintenanceAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:delete");
   const id = Number(formData.get("id"));
   if (!id) return;
+  const { s } = await autorizar("asset:delete", { tipo: "maintenance", id });
   const ctx = await auditContextFrom(s);
   await softDeleteMaintenance(ctx, id);
   revalidatePath("/manutencao");

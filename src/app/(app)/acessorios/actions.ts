@@ -2,7 +2,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
 import { autorizar, autorizarCriacao } from "@/lib/guarda";
 import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import { tentar } from "@/lib/acao";
@@ -56,12 +55,11 @@ export async function atualizarAcessorioAction(formData: FormData) {
 }
 
 export async function entregarAcessorioAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkout");
   const id = Number(formData.get("id"));
   const alvo = String(formData.get("target") ?? "");
   const m = alvo.match(/^(person|user|location|department|asset):(\d+)$/);
   if (!id || !m) redirect(`/acessorios/${id}?erro=${encodeURIComponent("Escolha para quem entregar.")}`);
+  const { s } = await autorizar("asset:checkout", { tipo: "accessory", id });
 
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => checkoutAccessory(ctx, {
@@ -75,11 +73,11 @@ export async function entregarAcessorioAction(formData: FormData) {
 }
 
 export async function devolverAcessorioAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:checkin");
   const checkoutId = Number(formData.get("checkoutId"));
   const id = Number(formData.get("id"));
   if (!checkoutId) return;
+  // a área é a do acessório DA ENTREGA, não a do `id` do formulário
+  const { s } = await autorizar("asset:checkin", { tipo: "accessory_checkout", id: checkoutId });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => checkinAccessory(ctx, checkoutId));
   revalidatePath(`/acessorios/${id}`); revalidatePath("/acessorios"); revalidatePath("/auditoria");

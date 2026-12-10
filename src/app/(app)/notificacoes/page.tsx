@@ -3,6 +3,7 @@ import { and, eq, isNull, or, desc } from "drizzle-orm";
 import { db } from "@/db";
 import { notifications } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { can } from "@/lib/rbac";
 import { Button, Card } from "@/components/ui";
 import { formatDateTime } from "@/lib/utils";
 import { markReadAction, markAllReadAction, generateAction } from "./actions";
@@ -18,6 +19,7 @@ export default async function NotificacoesPage() {
     ))
     .orderBy(desc(notifications.id)).limit(100);
   const unread = rows.filter((r) => !r.readAt).length;
+  const podeGerar = await can(s, "org:manage");
 
   return (
     <div className="flex flex-col gap-4">
@@ -27,7 +29,7 @@ export default async function NotificacoesPage() {
           <p className="text-sm text-muted-foreground">{unread} não lida(s) de {rows.length}.</p>
         </div>
         <div className="ml-auto flex gap-2">
-          <form action={generateAction}><Button variant="outline" size="sm" type="submit"><RefreshCw size={14} /> Gerar agora</Button></form>
+          {podeGerar && <form action={generateAction}><Button variant="outline" size="sm" type="submit"><RefreshCw size={14} /> Gerar agora</Button></form>}
           {unread > 0 && <form action={markAllReadAction}><Button variant="outline" size="sm" type="submit"><CheckCheck size={14} /> Marcar todas</Button></form>}
         </div>
       </div>

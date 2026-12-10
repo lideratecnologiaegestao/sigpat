@@ -1,7 +1,11 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, vehicles, kits, accessories, consumables, components, realEstate, people } from "@/db/schema";
+import {
+  assets, vehicles, kits, accessories, consumables, components, realEstate, people, locations,
+  vehicleTrips, kitItems, accessoryCheckouts, componentAssets, maintenances, maintenanceSchedules,
+  reservas, requests, checkoutAcceptances, inventorySessions, inventoryCounts,
+} from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { escopoDe, alcanca, alcancaParaAlterar, type Escopo } from "@/modules/escopo";
@@ -16,10 +20,39 @@ import type { SessionPayload } from "@/lib/session";
  * editar veículos, não que pode editar *aquele* veículo.
  */
 
-type Tabela = "asset" | "vehicle" | "kit" | "accessory" | "consumable" | "component" | "real_estate" | "person";
+/** Cadastros com área própria. */
+type Principal = "asset" | "vehicle" | "kit" | "accessory" | "consumable" | "component" | "real_estate" | "person";
 
-/** Colunas de abrangência de cada cadastro. */
-async function recorteDoRegistro(tipo: Tabela, id: number, orgId: number) {
+/**
+ * Registros sem área própria, que herdam a do cadastro a que pertencem
+ * (PERF-03). O id do pai nunca vem do formulário: é lido do registro, senão
+ * bastaria trocar o `vehicleId` escondido na página para alterar a viagem de
+ * um veículo de outra área.
+ */
+type Derivado =
+  | "trip" | "kit_item" | "accessory_checkout" | "component_assignment"
+  | "maintenance" | "schedule" | "reserva" | "request" | "acceptance"
+  | "inventory_session" | "inventory_count" | "location";
+
+export type Tabela = Principal | Derivado;
+
+type Recorte = { locationId?: number | null; departmentId?: number | null; companyId?: number | null; categoryId?: number | null };
+
+/** `itemType` gravado nas tabelas polimórficas → cadastro do guarda. */
+const DO_ITEM: Record<string, Tabela> = {
+  asset: "asset", vehicle: "vehicle", kit: "kit", accessory: "accessory",
+  consumable: "consumable", component: "component", real_estate: "real_estate",
+  location: "location",
+};
+
+async function doItem(itemType: string | null, itemId: number | null, orgId: number): Promise<Recorte | null> {
+  const tipo = itemType ? DO_ITEM[itemType] : undefined;
+  if (!tipo || !itemId) return null;
+  return recorteDoRegistro(tipo, itemId, orgId);
+}
+
+/** Colunas de abrangência de cada cadastro (ou do cadastro-pai). */
+async function recorteDoRegistro(tipo: Tabela, id: number, orgId: number): Promise<Recorte | null> {
   switch (tipo) {
     case "asset": {
       const [r] = await db.select({
@@ -63,14 +96,110 @@ async function recorteDoRegistro(tipo: Tabela, id: number, orgId: number) {
         .from(people).where(and(eq(people.id, id), eq(people.organizationId, orgId)));
       return r ?? null;
     }
+    // a sala (ou unidade) reservada é ela mesma um local
+    case "location": {
+      const [r] = await db.select({ id: locations.id }).from(locations)
+        .where(and(eq(locations.id, id), eq(locations.organizationId, orgId)));
+      return r ? { locationId: r.id } : null;
+    }
+    case "trip": {
+      const [r] = await db.select({ pai: vehicleTrips.vehicleId }).from(vehicleTrips)
+        .where(and(eq(vehicleTrips.id, id), eq(vehicleTrips.organizationId, orgId)));
+      return r ? recorteDoRegistro("vehicle", r.pai, orgId) : null;
+    }
+    case "kit_item": {
+      const [r] = await db.select({ pai: kitItems.kitId }).from(kitItems)
+        .where(and(eq(kitItems.id, id), eq(kitItems.organizationId, orgId)));
+      return r ? recorteDoRegistro("kit", r.pai, orgId) : null;
+    }
+    case "accessory_checkout": {
+      const [r] = await db.select({ pai: accessoryCheckouts.accessoryId }).from(accessoryCheckouts)
+        .where(and(eq(accessoryCheckouts.id, id), eq(accessoryCheckouts.organizationId, orgId)));
+      return r ? recorteDoRegistro("accessory", r.pai, orgId) : null;
+    }
+    case "component_assignment": {
+      const [r] = await db.select({ pai: componentAssets.componentId }).from(componentAssets)
+        .where(and(eq(componentAssets.id, id), eq(componentAssets.organizationId, orgId)));
+      return r ? recorteDoRegistro("component", r.pai, orgId) : null;
+    }
+    case "maintenance": {
+      const [r] = await db.select({ t: maintenances.itemType, i: maintenances.itemId }).from(maintenances)
+        .where(and(eq(maintenances.id, id), eq(maintenances.organizationId, orgId)));
+      return r ? doItem(r.t, r.i, orgId) : null;
+    }
+    case "schedule": {
+      const [r] = await db.select({ t: maintenanceSchedules.itemType, i: maintenanceSchedules.itemId }).from(maintenanceSchedules)
+        .where(and(eq(maintenanceSchedules.id, id), eq(maintenanceSchedules.organizationId, orgId)));
+      return r ? doItem(r.t, r.i, orgId) : null;
+    }
+    case "reserva": {
+      const [r] = await db.select({ t: reservas.itemType, i: reservas.itemId }).from(reservas)
+        .where(and(eq(reservas.id, id), eq(reservas.organizationId, orgId)));
+      return r ? doItem(r.t, r.i, orgId) : null;
+    }
+    case "acceptance": {
+      const [r] = await db.select({ t: checkoutAcceptances.itemType, i: checkoutAcceptances.itemId }).from(checkoutAcceptances)
+        .where(and(eq(checkoutAcceptances.id, id), eq(checkoutAcceptances.organizationId, orgId)));
+      return r ? doItem(r.t, r.i, orgId) : null;
+    }
+    // Pedido sem item cadastrado ("preciso de 3 cadeiras") não tem área: vale
+    // como da organização inteira, e só quem altera tudo decide.
+    case "request": {
+      const [r] = await db.select({ t: requests.itemType, i: requests.itemId }).from(requests)
+        .where(and(eq(requests.id, id), eq(requests.organizationId, orgId)));
+      if (!r) return null;
+      return r.t && r.i ? doItem(r.t, r.i, orgId) : { locationId: null, departmentId: null };
+    }
+    // Sessão sem local é o inventário da organização inteira.
+    case "inventory_session": {
+      const [r] = await db.select({ loc: inventorySessions.scopeLocationId }).from(inventorySessions)
+        .where(and(eq(inventorySessions.id, id), eq(inventorySessions.organizationId, orgId)));
+      return r ? { locationId: r.loc } : null;
+    }
+    case "inventory_count": {
+      const [r] = await db.select({ pai: inventoryCounts.sessionId }).from(inventoryCounts)
+        .where(and(eq(inventoryCounts.id, id), eq(inventoryCounts.organizationId, orgId)));
+      return r ? recorteDoRegistro("inventory_session", r.pai, orgId) : null;
+    }
   }
 }
 
 const NOME: Record<Tabela, string> = {
   asset: "Este bem", vehicle: "Este veículo", kit: "Este kit",
   accessory: "Este acessório", consumable: "Este item", component: "Este componente",
-  real_estate: "Este imóvel", person: "Esta pessoa",
+  real_estate: "Este imóvel", person: "Esta pessoa", location: "Este local",
+  trip: "Esta viagem", kit_item: "Este kit", accessory_checkout: "Este acessório",
+  component_assignment: "Este componente", maintenance: "Esta ordem de manutenção",
+  schedule: "Este plano de manutenção", reserva: "Esta reserva", request: "Esta solicitação",
+  acceptance: "Este termo", inventory_session: "Este inventário", inventory_count: "Este inventário",
 };
+
+/**
+ * Confere a área de um registro já com a sessão e o escopo em mãos. Devolve
+ * a mensagem de recusa, ou `null` se pode. Serve às ações em lote, que
+ * contam a falha e seguem para o próximo item em vez de parar.
+ *
+ * `basta: "ver"` é para o que não altera o registro — pedir uma reserva,
+ * reenviar um termo: enxergar já basta.
+ */
+export async function recusaDeArea(
+  s: SessionPayload, escopo: Escopo, alvo: { tipo: Tabela; id: number },
+  basta: "alterar" | "ver" = "alterar",
+): Promise<string | null> {
+  if (escopo.irrestrito) return null;
+  const recorte = await recorteDoRegistro(alvo.tipo, alvo.id, s.orgId);
+  if (!recorte) return "Registro não encontrado.";
+  const nome = NOME[alvo.tipo];
+  if (basta === "ver") {
+    return alcanca(escopo, recorte) ? null
+      : `${nome} está fora da sua área de atuação. Fale com quem administra o sistema se precisar de acesso.`;
+  }
+  // Cada recorte decide por si (docs/21, 4.1): enxergar não é poder alterar.
+  if (alcancaParaAlterar(escopo, recorte)) return null;
+  return alcanca(escopo, recorte)
+    ? `Você pode consultar, mas não alterar: ${nome.toLowerCase()} é de outra área. Quem altera é a área responsável por ele.`
+    : `${nome} está fora da sua área de atuação. Fale com quem administra o sistema se precisar de acesso.`;
+}
 
 /**
  * Confere sessão, permissão e abrangência de um registro existente.
@@ -79,22 +208,38 @@ const NOME: Record<Tabela, string> = {
 export async function autorizar(
   permissao: string,
   alvo: { tipo: Tabela; id: number },
+  opcoes?: { basta?: "alterar" | "ver" },
 ): Promise<{ s: SessionPayload; escopo: Escopo }> {
   const s = await requireUser();
   await assertCan(s, permissao);
   const escopo = await escopoDe(s);
+  const recusa = await recusaDeArea(s, escopo, alvo, opcoes?.basta);
+  if (recusa) throw new Error(recusa);
+  return { s, escopo };
+}
 
+/**
+ * Para as operações que alcançam a organização inteira de uma vez — importar
+ * planilha, numerar todos os bens pendentes. Não há como conferir item a item
+ * antes, então só faz quem altera tudo (escopo irrestrito).
+ */
+export async function autorizarGeral(permissao: string): Promise<{ s: SessionPayload; escopo: Escopo }> {
+  const s = await requireUser();
+  await assertCan(s, permissao);
+  const escopo = await escopoDe(s);
   if (!escopo.irrestrito) {
-    const recorte = await recorteDoRegistro(alvo.tipo, alvo.id, s.orgId);
-    if (!recorte) throw new Error("Registro não encontrado.");
-    // Cada recorte decide por si (docs/21, 4.1): enxergar não é poder alterar.
-    if (!alcancaParaAlterar(escopo, recorte)) {
-      throw new Error(alcanca(escopo, recorte)
-        ? `Você pode consultar, mas não alterar: ${NOME[alvo.tipo].toLowerCase()} é de outra área. Quem altera é a área responsável por ele.`
-        : `${NOME[alvo.tipo]} está fora da sua área de atuação. Fale com quem administra o sistema se precisar de acesso.`);
-    }
+    throw new Error("Esta operação alcança a organização inteira, e sua área é parte dela. "
+      + "Peça a quem administra o patrimônio da organização toda.");
   }
   return { s, escopo };
+}
+
+/** Recusa do destino de um cadastro ou de uma mudança de área, ou `null`. */
+export function recusaDeDestino(escopo: Escopo, destino: Recorte): string | null {
+  if (escopo.irrestrito || alcancaParaAlterar(escopo, destino)) return null;
+  return alcanca(escopo, destino)
+    ? "Você pode consultar essa área, mas não cadastrar nela: escolha um local ou departamento da sua área."
+    : "O local, departamento ou categoria escolhido está fora da sua área de atuação.";
 }
 
 /**
@@ -105,16 +250,12 @@ export async function autorizar(
  */
 export async function autorizarCriacao(
   permissao: string,
-  destino: { locationId?: number | null; departmentId?: number | null; companyId?: number | null; categoryId?: number | null },
+  destino: Recorte,
 ): Promise<{ s: SessionPayload; escopo: Escopo }> {
   const s = await requireUser();
   await assertCan(s, permissao);
   const escopo = await escopoDe(s);
-
-  if (!escopo.irrestrito && !alcancaParaAlterar(escopo, destino)) {
-    throw new Error(alcanca(escopo, destino)
-      ? "Você pode consultar essa área, mas não cadastrar nela: escolha um local ou departamento da sua área."
-      : "O local, departamento ou categoria escolhido está fora da sua área de atuação.");
-  }
+  const recusa = recusaDeDestino(escopo, destino);
+  if (recusa) throw new Error(recusa);
   return { s, escopo };
 }

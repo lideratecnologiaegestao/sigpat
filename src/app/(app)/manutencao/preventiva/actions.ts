@@ -1,8 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { auditContextFrom } from "@/lib/auth";
+import { autorizar } from "@/lib/guarda";
 import { createSchedule, completeSchedule, softDeleteSchedule, type TipoIntervalo } from "@/modules/maintenance";
 
 /** Para onde voltar depois de salvar — a ficha do bem ou a lista de planos. */
@@ -13,12 +13,12 @@ function destino(formData: FormData) {
 }
 
 export async function createScheduleAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:update");
   const itemId = Number(formData.get("itemId"));
+  const itemType = String(formData.get("itemType") ?? "asset");
   const title = String(formData.get("title") ?? "").trim();
   const volta = destino(formData);
-  if (!itemId || !title) return redirect(volta);
+  if (!itemId || !title || (itemType !== "asset" && itemType !== "vehicle")) return redirect(volta);
+  const { s } = await autorizar("asset:update", { tipo: itemType, id: itemId });
 
   // Os botões de atalho ("Semestral") mandam `preset=months:6` e mandam junto o
   // resto do formulário; o atalho tem precedência sobre os campos.
@@ -29,7 +29,7 @@ export async function createScheduleAction(formData: FormData) {
   const ctx = await auditContextFrom(s);
   await createSchedule(ctx, {
     itemId,
-    itemType: String(formData.get("itemType") ?? "asset"),
+    itemType,
     title,
     maintenanceType: String(formData.get("maintenanceType") ?? "preventive"),
     intervalType: (tipoPreset ?? String(formData.get("intervalType") ?? "months")) as TipoIntervalo,
@@ -42,10 +42,9 @@ export async function createScheduleAction(formData: FormData) {
 }
 
 export async function completeScheduleAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:update");
   const id = Number(formData.get("id"));
   if (!id) return;
+  const { s } = await autorizar("asset:update", { tipo: "schedule", id });
   const ctx = await auditContextFrom(s);
   await completeSchedule(ctx, id);
   const volta = destino(formData);
@@ -54,10 +53,9 @@ export async function completeScheduleAction(formData: FormData) {
 }
 
 export async function deleteScheduleAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "asset:delete");
   const id = Number(formData.get("id"));
   if (!id) return;
+  const { s } = await autorizar("asset:delete", { tipo: "schedule", id });
   const ctx = await auditContextFrom(s);
   await softDeleteSchedule(ctx, id);
   const volta = destino(formData);

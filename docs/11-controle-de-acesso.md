@@ -115,8 +115,11 @@ de escrita (`escritaDe`). Quando o registro é visível mas não alterável, a m
 ("você pode consultar, mas não alterar"), em vez de "fora da sua área". Listagem e ficha seguem
 com `condicaoDeEscopo` / `alcanca`, que consideram todos os recortes.
 
-**Atenção:** só as ações que passam por esses guardas respeitam a área na gravação. A lista das que
-ainda usam só `assertCan` está em docs/21, 4.3 — é a PERF-03.
+Desde a PERF-03, **toda** ação que altera algo passa por um guarda — `autorizar`,
+`autorizarCriacao`, `autorizarGeral` ou `recusaDeArea` (nas ações em lote) — ou é exceção com
+motivo em `tests/guarda-das-acoes.test.ts`, que falha quando aparece ação nova sem nenhum dos dois.
+Registros sem área própria (viagem, ordem de manutenção, reserva…) herdam a do cadastro-pai lido
+do banco; o detalhe está em docs/21, 4.3.
 
 ### Dimensão ausente não recorta
 
