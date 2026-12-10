@@ -347,6 +347,29 @@ dura é decisão da PERF-09 (hoje a sessão segue a regra geral de expiração).
 | PERF-08 | Ao vivo: `pg_notify` + SSE + recarga por cartão, com recuo para 60 s |
 | PERF-09 | Modo TV |
 
+### 8.1 Portão PERF no HML (10/12/2026, `a3d5828`)
+
+**Como foi feito.** No HML só havia o administrador, então foram criados um usuário de teste por
+perfil (`portao-perf-<slug>@…`, sem senha utilizável) e dois setores com um bem em cada, tudo com
+"Portão PERF" no nome. A sessão de cada um foi assinada dentro do contêiner do HML, válida por 2 h:
+o portão testa a **autorização** (o que cada perfil abre e altera), não o login. As telas foram
+abertas pelo endereço público, passando pelo Cloudflare e pelos dois nginx.
+
+| Item | Resultado |
+| --- | --- |
+| Cada perfil abre só o que este documento diz | 10 perfis × 47 telas, comparadas com `podeAbrir` e os modelos: tudo bate. `/contabil` manda para as Preferências em quem tem `contabil:view` porque o módulo está desligado na organização do HML (comportamento esperado). A conta da TV só abre `/dashboard/tv` e Personalizar; o resto volta para a TV |
+| Agente setorial consulta bem de outro setor e não altera | O agente do Setor A abre o bem do Setor B, inclusive o formulário; ao gravar, a ação recusa ("Você pode consultar, mas não alterar: este bem é de outra área") e o bem fica como estava. O bem do Setor A grava |
+| Relatório de quem perderia o quê | `npm run -s relatorio:acessos-perf` (só leitura) numa cópia do dump de produção de 10/12 restaurada num Postgres descartável no `.4`, migrada com o código novo, antes do `db:permissoes`. Resultado: 1 pessoa ativa (a organização de demonstração), **ninguém perde**; os papéis de sistema vazios Gestor de Patrimônio e Operador seriam completados pelo modelo, **sem membros**; 6 papéis novos, vazios. Aplicar o `db:permissoes` na cópia deu o previsto ("6 criados, 2 completados"). O contêiner foi apagado no fim |
+| Painel atualiza em até 5 s | Gestor com o canal ao vivo aberto, agente alterando um bem, ambos pelo endereço público: aviso em 2,7 s depois do envio nas 3 rodadas (2 s são a janela de agrupamento), mais a recarga dos cartões (o painel inteiro leva ≤ 0,4 s): ~3,1 s |
+| TV num aparelho de verdade | Falta: com o usuário |
+
+**Achado para depois (não trava o portão):** o formulário de edição de um bem de outra área abre e só
+recusa ao gravar. O certo é a tela já dizer "só consulta" e esconder Editar e Desativar.
+
+**Produção:** o `main` leva a AUD-04/05, e a aplicação não sobe sem o banco de auditoria. Publicar a
+PERF em produção depende da AUD-05 em produção (portão em 17/12/2026 e nova autorização). Como a
+produção hoje só tem a organização de demonstração, não há entidade a avisar.
+
 ## 9. Riscos
 
 | Risco | Medida |

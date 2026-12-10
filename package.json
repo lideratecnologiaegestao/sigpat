@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "docs:manual": "tsx scripts/gerar-manual.ts",
     "exportar:acessos": "tsx scripts/exportar-acessos.ts",
+    "relatorio:acessos-perf": "tsx scripts/relatorio-acessos-perf.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:push": "drizzle-kit push",

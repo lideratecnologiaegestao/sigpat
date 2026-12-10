@@ -267,12 +267,24 @@ com o que o sistema já tem (agente, RFID e rastreador entram com as frentes del
   - Pronto quando: `pg_notify` no `audit_outbox`, uma conexão `LISTEN` por processo, SSE em
     `/api/painel/eventos` com avisos agrupados, recarga só dos cartões afetados, recuo para 60 s;
     teste de que o aviso não carrega dado.
-- [ ] **PERF-09 · Modo TV** — em PR desde 10/12/2026 (`feature/perf-09-modo-tv`)
+- [x] **PERF-09 · Modo TV** — feito em 10/12/2026 (#24)
   - Pronto quando: `/dashboard/tv` em tela cheia, com rodízio de cartões e conta própria de só leitura.
 
 **Portão PERF:** no HML, um usuário de cada perfil abre só o que o `docs/21` diz; um agente setorial
 consulta um bem de outro setor e não consegue alterá-lo; o relatório de "quem perderia o quê" foi
 visto antes de publicar; o painel atualiza sozinho em até 5 s depois de uma alteração.
+
+**Portão PERF no HML — 10/12/2026 (`a3d5828`), detalhes no `docs/21` §8.1:**
+- [x] um usuário de teste por perfil (10), 47 telas cada, pelo endereço público: tudo como o `docs/21` diz
+  (a única diferença, `/contabil`, é o módulo contábil desligado na organização do HML);
+- [x] o agente do Setor A abre o bem do Setor B e não consegue gravá-lo ("pode consultar, mas não
+  alterar"); o do próprio setor grava;
+- [x] "quem perderia o quê": `npm run relatorio:acessos-perf` numa cópia da produção (dump de 10/12)
+  em Postgres descartável — ninguém perde; 2 papéis de sistema vazios seriam completados, sem membros;
+- [x] o painel atualiza em ~3,1 s (aviso em 2,7 s pelo túnel + recarga ≤ 0,4 s);
+- [ ] a TV num aparelho de verdade (com o usuário);
+- [ ] produção: depende da AUD-05 em produção (o `main` não sobe sem o banco de auditoria), que tem
+  portão em 17/12/2026 e pede nova autorização.
 
 ---
 
