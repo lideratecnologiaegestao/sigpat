@@ -11,6 +11,7 @@ import { Paginacao } from "@/components/pagination";
 import { PAGE_SIZE, offsetFor, pageFrom } from "@/lib/paginate";
 import { formatDateTime } from "@/lib/utils";
 import { resumoFrota, viagensAbertas, trocasPendentes } from "@/modules/frota";
+import { alcanceDeViagens } from "@/lib/guarda";
 import { opcoesDe, rotulosDe } from "@/modules/tipos";
 import { Car, Plus, AlertTriangle, LogOut, LogIn, Users, Wrench } from "lucide-react";
 
@@ -29,6 +30,8 @@ export default async function FrotaPage({
     escopoDe_.vehicles(abrangencia),
     unidade?.length ? inArray(vehicles.locationId, unidade) : undefined);
 
+  // a lista de quem está na rua segue o alcance de viagens (PERF-04)
+  const alcanceViagens = await alcanceDeViagens(s);
   const [rows, [{ total }], resumo, abertas, trocas] = await Promise.all([
     db.select({
       id: vehicles.id, plate: vehicles.plate, tag: vehicles.assetTag,
@@ -42,7 +45,8 @@ export default async function FrotaPage({
       .limit(PAGE_SIZE).offset(offsetFor(page)),
     db.select({ total: sql<number>`count(*)::int` }).from(vehicles).where(escopo),
     resumoFrota(s.orgId),
-    viagensAbertas(s.orgId),
+    alcanceViagens === "nenhuma" ? Promise.resolve([])
+      : viagensAbertas(s.orgId, alcanceViagens === "proprias" ? s.userId : null),
     trocasPendentes(s.orgId),
   ]);
 

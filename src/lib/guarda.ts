@@ -7,8 +7,9 @@ import {
   reservas, requests, checkoutAcceptances, inventorySessions, inventoryCounts,
 } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { assertCan, can } from "@/lib/rbac";
 import { escopoDe, alcanca, alcancaParaAlterar, type Escopo } from "@/modules/escopo";
+import { ehCondutorDaViagem, viagemAberta } from "@/modules/frota";
 import type { SessionPayload } from "@/lib/session";
 
 /**
@@ -258,4 +259,55 @@ export async function autorizarCriacao(
   const recusa = recusaDeDestino(escopo, destino);
   if (recusa) throw new Error(recusa);
   return { s, escopo };
+}
+
+// ------------------------------------------------------------------ viagens
+
+/**
+ * Até onde a pessoa alcança as viagens (PERF-04):
+ *  - `todas`: tem `trip:view` (ou `trip:manage`), recortado pela área como sempre;
+ *  - `proprias`: só `trip:own` — o Condutor, que vê só onde ele dirige;
+ *  - `nenhuma`.
+ */
+export async function alcanceDeViagens(s: SessionPayload): Promise<"todas" | "proprias" | "nenhuma"> {
+  if (s.isSuperAdmin || await can(s, "trip:view")) return "todas";
+  return await can(s, "trip:own") ? "proprias" : "nenhuma";
+}
+
+/**
+ * Porteiro das ações de viagem: abrir (`checkout`), fechar (`checkin`) e
+ * lançar abastecimento (`update`).
+ *
+ * Quem tem `trip:<ação>` passa pela conferência de área de sempre. Quem só tem
+ * `trip:own` passa se for o condutor: da viagem (fechar) ou da viagem aberta
+ * no veículo (abastecer). Na abertura, a ação força o condutor a ser ele
+ * mesmo — `propria: true` avisa isso. O veículo precisa estar à vista dele.
+ */
+export async function autorizarViagem(
+  acao: "checkout" | "checkin" | "update",
+  alvo: { tipo: "trip" | "vehicle"; id: number },
+): Promise<{ s: SessionPayload; escopo: Escopo; propria: boolean }> {
+  const s = await requireUser();
+  const escopo = await escopoDe(s);
+  if (s.isSuperAdmin || await can(s, `trip:${acao}`)) {
+    const recusa = await recusaDeArea(s, escopo, alvo);
+    if (recusa) throw new Error(recusa);
+    return { s, escopo, propria: false };
+  }
+  if (await can(s, "trip:own")) {
+    const recusa = await recusaDeArea(s, escopo, alvo, "ver");
+    if (recusa) throw new Error(recusa);
+    if (alvo.tipo === "trip" && !(await ehCondutorDaViagem(s.orgId, alvo.id, s.userId))) {
+      throw new Error("Você só registra as viagens em que é o condutor.");
+    }
+    if (alvo.tipo === "vehicle" && acao === "update") {
+      const aberta = await viagemAberta(s.orgId, alvo.id);
+      if (!aberta || !(await ehCondutorDaViagem(s.orgId, aberta.id, s.userId))) {
+        throw new Error("Você só lança abastecimento no veículo que está dirigindo agora.");
+      }
+    }
+    return { s, escopo, propria: true };
+  }
+  await assertCan(s, `trip:${acao}`); // recusa com a mensagem de sempre
+  throw new Error("Sem permissão.");
 }

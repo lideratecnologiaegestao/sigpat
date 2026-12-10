@@ -19,6 +19,7 @@ const RESOURCES = [
   "asset", "movement", "location", "department", "category", "manufacturer",
   "supplier", "asset_model", "status", "user", "role", "org", "audit", "report",
   "contabil", "vehicle", "real_estate", "kit", "person", "tag", "webhook", "license",
+  "trip", "fine",
 ];
 const ACTIONS = ["view", "create", "update", "delete", "restore", "checkout", "checkin", "export", "audit", "manage"];
 
@@ -55,9 +56,12 @@ async function main() {
     }).returning();
 
     // Permissões (catálogo global)
-    const permRows = RESOURCES.flatMap((resource) =>
-      ACTIONS.map((action) => ({ resource, action, label: `${resource}:${action}` })),
-    );
+    const permRows = [
+      ...RESOURCES.flatMap((resource) =>
+        ACTIONS.map((action) => ({ resource, action, label: `${resource}:${action}` }))),
+      // a viagem do próprio condutor (PERF-04)
+      { resource: "trip", action: "own", label: "trip:own" },
+    ];
     const perms = await tx.insert(s.permissions).values(permRows).returning();
 
     // Papéis

@@ -184,7 +184,7 @@ export const GRUPOS: GrupoDef[] = [
   {
     chave: "pastores", nome: "Pastores", departamento: "Pastoral", tipoPessoa: "pastor",
     permissoes: [...OPERA_BENS, "asset:delete", "person:view", "person:create", "person:update",
-      "vehicle:view", "vehicle:checkout", "vehicle:checkin", "real_estate:view", "report:view", "kit:view"],
+      "vehicle:view", "trip:view", "trip:checkout", "trip:checkin", "real_estate:view", "report:view", "kit:view"],
   },
   {
     chave: "diaconos", nome: "Diáconos", departamento: "Diaconia", tipoPessoa: "diacono",

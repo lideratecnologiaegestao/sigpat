@@ -17,7 +17,7 @@ import { join, relative, sep } from "node:path";
  */
 
 const RAIZ = join(__dirname, "..", "src", "app");
-const GUARDA = /\b(autorizar|autorizarCriacao|autorizarGeral|recusaDeArea)\(/;
+const GUARDA = /\b(autorizar|autorizarCriacao|autorizarGeral|autorizarViagem|recusaDeArea)\(/;
 
 /** Pastas inteiras sem área: administração da organização. */
 const PASTAS_SEM_AREA: Record<string, string> = {

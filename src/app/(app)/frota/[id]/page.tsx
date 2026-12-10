@@ -5,6 +5,8 @@ import { db } from "@/db";
 import { vehicles, vehicleFuelings, users, suppliers, maintenances } from "@/db/schema";
 import { requireUserComEscopo } from "@/lib/auth";
 import { alcanca } from "@/modules/escopo";
+import { alcanceDeViagens } from "@/lib/guarda";
+import { can } from "@/lib/rbac";
 import { getOrgSettings } from "@/modules/org-settings";
 import {
   viagemAberta, historicoViagens, consumoDoVeiculo, pneusDoVeiculo, segurosDoVeiculo,
@@ -44,7 +46,7 @@ export default async function VeiculoFichaPage({
   const { s, escopo: abrangencia } = await requireUserComEscopo();
   const sp = await searchParams;
   const vid = Number(id);
-  const aba = ABAS.find((a) => a.id === sp.aba)?.id ?? "resumo";
+  let aba = ABAS.find((a) => a.id === sp.aba)?.id ?? "resumo";
 
   const [v] = await db.select().from(vehicles)
     .where(and(eq(vehicles.id, vid), eq(vehicles.organizationId, s.orgId)));
@@ -53,16 +55,24 @@ export default async function VeiculoFichaPage({
   // id para abrir a ficha pela barra de endereços
   if (!alcanca(abrangencia, { locationId: v.locationId, categoryId: v.categoryId })) notFound();
 
+  // PERF-04: viagens e multas são recursos próprios. O Condutor (trip:own) vê
+  // só as viagens em que dirigiu; quem não tem fine:view não vê as multas.
+  const [alcanceViagens, veMultas] = await Promise.all([alcanceDeViagens(s), can(s, "fine:view")]);
+  const soDoCondutor = alcanceViagens === "proprias" ? s.userId : null;
+  const abas = ABAS.filter((a) =>
+    (a.id !== "viagens" || alcanceViagens !== "nenhuma") && (a.id !== "multas" || veMultas));
+  if (!abas.some((a) => a.id === aba)) aba = "resumo";
+
   const [settings, aberta, viagens, consumo, pneus, seguros, pecas, multas, docs, custos, fuelings, drivers, fornecedores, ordens] =
     await Promise.all([
       getOrgSettings(s.orgId),
       viagemAberta(s.orgId, vid),
-      historicoViagens(s.orgId, vid, 30),
+      alcanceViagens === "nenhuma" ? Promise.resolve([]) : historicoViagens(s.orgId, vid, 30, soDoCondutor),
       consumoDoVeiculo(s.orgId, vid),
       pneusDoVeiculo(s.orgId, vid),
       segurosDoVeiculo(s.orgId, vid),
       pecasDoVeiculo(s.orgId, vid),
-      multasDoVeiculo(s.orgId, vid),
+      veMultas ? multasDoVeiculo(s.orgId, vid) : Promise.resolve([]),
       documentosDoVeiculo(s.orgId, vid),
       custoTotalDoVeiculo(s.orgId, vid),
       db.select().from(vehicleFuelings).where(and(eq(vehicleFuelings.vehicleId, vid), isNull(vehicleFuelings.deletedAt)))
@@ -135,7 +145,7 @@ export default async function VeiculoFichaPage({
       )}
 
       <nav aria-label="Seções do veículo" className="flex flex-wrap gap-1 border-b pb-2 text-sm">
-        {ABAS.map((a) => (
+        {abas.map((a) => (
           <Link key={a.id} href={link(a.id)}
             className={`rounded-md px-3 py-1.5 ${a.id === aba ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
             {a.rotulo}

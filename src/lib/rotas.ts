@@ -21,6 +21,10 @@ export const PERMISSAO_DA_ROTA: Record<string, string> = {
   // cadastrar é outra conversa: quem só consulta o acervo não abre o campo
   "/ativos/campo": "asset:create",
   "/frota": "vehicle:view",
+  // viagem é recurso próprio desde a PERF-04; o Condutor (trip:own) também abre
+  "/frota/saida": "trip:checkout",
+  "/frota/retorno": "trip:checkin",
+  "/frota/condutores": "trip:view",
   "/imoveis": "real_estate:view",
   "/licencas": "license:view",
   "/kits": "kit:view",
@@ -68,6 +72,16 @@ export const PERMISSAO_DA_ROTA: Record<string, string> = {
 };
 
 /**
+ * Outras permissões que também abrem a tela, além da exigida. É o caso do
+ * Condutor: sem `trip:checkout`, abre a saída com `trip:own` — e lá só sai
+ * como ele mesmo.
+ */
+export const ALTERNATIVAS_DA_ROTA: Record<string, string[]> = {
+  "/frota/saida": ["trip:own"],
+  "/frota/retorno": ["trip:own"],
+};
+
+/**
  * Telas que qualquer pessoa autenticada abre. Painel e manual não pedem nada —
  * o painel já mostra só os cartões que o acesso alcança, e negar o manual a
  * quem está aprendendo o sistema seria absurdo. A segurança da própria conta
@@ -102,6 +116,11 @@ export function podeAbrir(caminho: string, permissoes: Set<string> | string[], i
   const exigida = permissaoDaRota(caminho);
   if (!exigida) return true;
   const tem = permissoes instanceof Set ? permissoes : new Set(permissoes);
-  const [recurso] = exigida.split(":");
-  return tem.has(exigida) || tem.has(`${recurso}:manage`);
+  const atende = (p: string) => tem.has(p) || tem.has(`${p.split(":")[0]}:manage`);
+  if (atende(exigida)) return true;
+  // as alternativas valem para o mesmo prefixo que decidiu a exigência
+  const prefixo = Object.keys(PERMISSAO_DA_ROTA)
+    .filter((r) => caminho === r || caminho.startsWith(`${r}/`))
+    .sort((a, b) => b.length - a.length)[0];
+  return (ALTERNATIVAS_DA_ROTA[prefixo] ?? []).some(atende);
 }

@@ -124,3 +124,23 @@ describe("menu e guarda contam a mesma história", () => {
     expect(semRota).toEqual([]);
   });
 });
+
+describe("frota em três recursos (PERF-04)", () => {
+  it("saída e retorno pedem o recurso da viagem, não o do veículo", () => {
+    expect(permissaoDaRota("/frota/saida")).toBe("trip:checkout");
+    expect(permissaoDaRota("/frota/retorno")).toBe("trip:checkin");
+    expect(permissaoDaRota("/frota/123")).toBe("vehicle:view");
+    expect(podeAbrir("/frota/saida", ["vehicle:view", "vehicle:checkout"])).toBe(false);
+    expect(podeAbrir("/frota/saida", ["trip:checkout"])).toBe(true);
+    expect(podeAbrir("/frota/saida", ["trip:manage"])).toBe(true);
+  });
+
+  it("o condutor (trip:own) abre saída e retorno, e só elas", () => {
+    const condutor = ["vehicle:view", "trip:own"];
+    expect(podeAbrir("/frota/saida", condutor)).toBe(true);
+    expect(podeAbrir("/frota/retorno", condutor)).toBe(true);
+    expect(podeAbrir("/frota/condutores", condutor)).toBe(false);
+    expect(podeAbrir("/frota/novo", condutor)).toBe(true); // tela; a ação pede vehicle:create
+    expect(podeAbrir("/frota/saida", ["vehicle:view"])).toBe(false);
+  });
+});

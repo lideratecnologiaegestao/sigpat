@@ -4,6 +4,7 @@ import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { PhotoCapture } from "@/components/photo-capture";
 import { viagensAbertas } from "@/modules/frota";
+import { alcanceDeViagens } from "@/lib/guarda";
 import { opcoesDe } from "@/modules/tipos";
 import { formatDateTime } from "@/lib/utils";
 import { registrarRetornoAction, cancelarViagemAction } from "../actions";
@@ -23,8 +24,10 @@ export default async function RetornoPage({
 }: { searchParams: Promise<{ viagem?: string; erro?: string }> }) {
   const s = await requireUser();
   const sp = await searchParams;
+  // o Condutor vê só as viagens em que ele dirige
+  const soProprias = (await alcanceDeViagens(s)) === "proprias";
   const [abertas, NIVEIS_TANQUE] = await Promise.all([
-    viagensAbertas(s.orgId), opcoesDe(s.orgId, "nivel_tanque"),
+    viagensAbertas(s.orgId, soProprias ? s.userId : null), opcoesDe(s.orgId, "nivel_tanque"),
   ]);
   const escolhida = abertas.find((t) => t.id === Number(sp.viagem)) ?? (abertas.length === 1 ? abertas[0] : undefined);
   const agora = new Date();
@@ -166,7 +169,8 @@ export default async function RetornoPage({
                 </div>
               </form>
 
-              <form action={cancelarViagemAction} className="mt-4 flex flex-wrap items-end gap-2 border-t pt-4">
+              {/* cancelar devolve o hodômetro: fica com quem fecha as viagens de todos */}
+              {!soProprias && <form action={cancelarViagemAction} className="mt-4 flex flex-wrap items-end gap-2 border-t pt-4">
                 <input type="hidden" name="tripId" value={escolhida.id} />
                 <input type="hidden" name="vehicleId" value={escolhida.vehicleId} />
                 <Field label="Cancelar esta saída" htmlFor="motivo"
@@ -176,7 +180,7 @@ export default async function RetornoPage({
                 <Button variant="ghost" size="sm" type="submit" className="text-destructive hover:bg-destructive/10">
                   Cancelar saída
                 </Button>
-              </form>
+              </form>}
             </Card>
           )}
         </div>

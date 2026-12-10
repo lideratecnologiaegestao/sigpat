@@ -248,10 +248,10 @@ com o que o sistema já tem (agente, RFID e rastreador entram com as frentes del
     - testes: lê fora do setor, não altera fora do setor; altera dentro; `docs/11` corrigido.
   - Feito: migração 0036; ficha do usuário (`/config/usuarios/[id]`) com papéis, unidade, setor e a
     área efetiva (vê / vê e altera); ninguém edita os próprios vínculos, exceto o super-admin.
-- [ ] **PERF-03 · Toda alteração confere a área** — em PR desde 10/12/2026 (`feature/perf-03-gravacao-confere-area`)
+- [x] **PERF-03 · Toda alteração confere a área** — feito em 10/12/2026 (#18)
   - Pronto quando: as ações da seção 4.3 do `docs/21` passam por `autorizar`/`autorizarCriacao` (ou
     têm a exceção comentada), e um teste percorre os `actions.ts` e falha se aparecer escrita sem guarda.
-- [ ] **PERF-04 · Frota em três recursos** — livre
+- [ ] **PERF-04 · Frota em três recursos** — em PR desde 10/12/2026 (`feature/perf-04-frota-tres-recursos`)
   - Pronto quando: `trip` e `fine` no catálogo, concessões espelhadas de `vehicle` sem revogar nada,
     `trip:own` (só as próprias viagens, condutor preenchido com o próprio usuário), com testes.
 - [ ] **PERF-05 · Perfis como modelos** — depende de PERF-02 e PERF-04

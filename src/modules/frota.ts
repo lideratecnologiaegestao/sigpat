@@ -21,6 +21,47 @@ export const POSICOES_PNEU = [
   "Estepe",
 ];
 
+// ------------------------------------------------- viagens do próprio condutor
+
+/**
+ * Condição "viagem em que este usuário é o condutor" (PERF-04, `trip:own`).
+ *
+ * O condutor da viagem é polimórfico: um usuário do sistema, ou uma pessoa do
+ * cadastro — e a pessoa pode estar ligada a uma conta (`people.user_id`). As
+ * duas formas contam: o motorista cadastrado como pessoa que ganhou login vê
+ * as viagens de antes e as de depois do login.
+ */
+export function condicaoDoCondutor(orgId: number, userId: number) {
+  return sql`(
+    (${vehicleTrips.condutorTipo} = 'user' and ${vehicleTrips.condutorId} = ${userId})
+    or (${vehicleTrips.condutorTipo} = 'person' and ${vehicleTrips.condutorId} in (
+      select ${people.id} from ${people}
+       where ${people.userId} = ${userId} and ${people.organizationId} = ${orgId}
+         and ${people.deletedAt} is null
+    ))
+  )`;
+}
+
+/**
+ * Quem o usuário é ao volante: a pessoa do cadastro ligada à conta dele (com
+ * a CNH, que vai para o registro da viagem), ou a própria conta.
+ */
+export async function condutorDoUsuario(orgId: number, userId: number): Promise<{ tipo: "person" | "user"; id: number }> {
+  const [p] = await db.select({ id: people.id }).from(people)
+    .where(and(eq(people.organizationId, orgId), eq(people.userId, userId),
+      isNull(people.deletedAt), eq(people.active, true)))
+    .orderBy(asc(people.id)).limit(1);
+  return p ? { tipo: "person", id: p.id } : { tipo: "user", id: userId };
+}
+
+/** O usuário é o condutor desta viagem? */
+export async function ehCondutorDaViagem(orgId: number, tripId: number, userId: number) {
+  const [r] = await db.select({ id: vehicleTrips.id }).from(vehicleTrips)
+    .where(and(eq(vehicleTrips.id, tripId), eq(vehicleTrips.organizationId, orgId),
+      condicaoDoCondutor(orgId, userId)));
+  return Boolean(r);
+}
+
 // ---------------------------------------------------------------- condutores
 
 /** Quem pode dirigir: pessoas do cadastro e usuários do sistema. */
@@ -246,8 +287,11 @@ export async function viagemAberta(orgId: number, vehicleId: number) {
   return t ?? null;
 }
 
-/** Veículos na rua agora, com há quanto tempo e previsão. */
-export async function viagensAbertas(orgId: number) {
+/**
+ * Veículos na rua agora, com há quanto tempo e previsão. `soDoCondutor` (o id
+ * do usuário) limita às viagens em que ele dirige — o perfil Condutor.
+ */
+export async function viagensAbertas(orgId: number, soDoCondutor?: number | null) {
   return db.select({
     id: vehicleTrips.id,
     vehicleId: vehicleTrips.vehicleId,
@@ -269,16 +313,18 @@ export async function viagensAbertas(orgId: number) {
       isNull(vehicleTrips.retornoEm),
       eq(vehicleTrips.status, "em_andamento"),
       isNull(vehicleTrips.deletedAt),
+      soDoCondutor != null ? condicaoDoCondutor(orgId, soDoCondutor) : undefined,
     ))
     .orderBy(asc(vehicleTrips.saidaEm));
 }
 
-export async function historicoViagens(orgId: number, vehicleId: number, limite = 50) {
+export async function historicoViagens(orgId: number, vehicleId: number, limite = 50, soDoCondutor?: number | null) {
   return db.select().from(vehicleTrips)
     .where(and(
       eq(vehicleTrips.organizationId, orgId),
       eq(vehicleTrips.vehicleId, vehicleId),
       isNull(vehicleTrips.deletedAt),
+      soDoCondutor != null ? condicaoDoCondutor(orgId, soDoCondutor) : undefined,
     ))
     .orderBy(desc(vehicleTrips.saidaEm)).limit(limite);
 }

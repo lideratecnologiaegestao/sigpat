@@ -14,16 +14,36 @@ process.loadEnvFile(".env");
 const s = await import("./schema");
 const { withAudit } = await import("./context");
 const { and, isNull, inArray } = await import("drizzle-orm");
+const { espelharRecursosNovos } = await import("./permissoes-espelho");
 
 const RESOURCES = [
   "asset", "movement", "location", "department", "category", "manufacturer",
   "supplier", "asset_model", "status", "user", "role", "org", "audit", "report",
   "contabil", "vehicle", "real_estate", "kit", "person", "tag", "webhook", "license",
+  // PERF-04: a frota em três recursos — veículo, viagem e multa
+  "trip", "fine",
 ];
 const ACTIONS = [
   "view", "create", "update", "delete", "restore",
   "checkout", "checkin", "export", "audit", "manage",
 ];
+
+/**
+ * Ações que existem só em alguns recursos. `trip:own` é a viagem do próprio
+ * condutor: quem a tem sem `trip:view` vê e registra só onde ele dirige.
+ */
+const EXTRAS: { resource: string; action: string }[] = [
+  { resource: "trip", action: "own" },
+];
+
+/**
+ * Recursos que nasceram de outro: na PRIMEIRA vez em que aparecem no catálogo,
+ * cada papel recebe neles o que já tinha no recurso de origem (mesma ação,
+ * mesmo efeito, inclusive `deny`). Ninguém perde o que fazia no dia em que a
+ * frota se dividiu. Depois disso o espelho não se repete: o que a entidade
+ * tirar de `trip`/`fine` fica tirado.
+ */
+const NASCIDOS_DE: Record<string, string> = { trip: "vehicle", fine: "vehicle" };
 
 /** Só leitura e conferência — é o que o papel Auditor precisa. */
 const ACOES_AUDITOR = ["view", "export", "audit"];
@@ -37,10 +57,14 @@ async function main() {
     const chave = (r: string, a: string) => `${r}:${a}`;
     const jaTem = new Set(existentes.map((p) => chave(p.resource, p.action)));
 
-    const faltando = RESOURCES.flatMap((resource) =>
-      ACTIONS.filter((action) => !jaTem.has(chave(resource, action)))
-        .map((action) => ({ resource, action, label: `${resource}:${action}` })),
-    );
+    const faltando = [
+      ...RESOURCES.flatMap((resource) => ACTIONS.map((action) => ({ resource, action }))),
+      ...EXTRAS,
+    ].filter((p) => !jaTem.has(chave(p.resource, p.action)))
+      .map((p) => ({ ...p, label: `${p.resource}:${p.action}` }));
+    // recursos que aparecem agora pela primeira vez (nenhuma ação deles existia)
+    const recursosNovos = new Set(faltando.map((f) => f.resource)
+      .filter((r) => !existentes.some((e) => e.resource === r)));
 
     let todas = existentes;
     if (faltando.length) {
@@ -54,6 +78,10 @@ async function main() {
     } else {
       console.log("  · catálogo de permissões já completo");
     }
+
+    // 1b. espelho único dos recursos que nasceram de outro (ver NASCIDOS_DE)
+    const espelhadas = await espelharRecursosNovos(tx, NASCIDOS_DE, recursosNovos);
+    if (espelhadas) console.log(`  ✓ ${espelhadas} concessão(ões) espelhada(s) nos recursos novos`);
 
     // 2. concessões aos papéis do sistema, em cada organização
     const papeis = await tx.select({ id: s.roles.id, slug: s.roles.slug, orgId: s.roles.organizationId })
