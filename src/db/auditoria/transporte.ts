@@ -54,7 +54,7 @@ export async function montarLote(executor: Executor, tabela: string, ids: readon
       'request_id', request_id, 'occurred_at', occurred_at
     ) order by id), '[]'::jsonb)::text as lote
     from ${sql.identifier(nomeDeTabela(tabela))}
-    where id = any(${literalDeIds(ids)}::bigint[])`);
+    where id = any(${literalDeIds(ids)}::text::bigint[])`);
   return r.lote;
 }
 
@@ -69,7 +69,7 @@ export async function gravarNaAuditoria(lote: string): Promise<number> {
       new_data, changed_fields, actor_id, actor_ip, actor_user_agent, request_id, occurred_at)
     select id, organization_id, table_name, record_id, action, old_data,
       new_data, changed_fields, actor_id, actor_ip, actor_user_agent, request_id, occurred_at
-    from jsonb_to_recordset($1::jsonb) as r(
+    from jsonb_to_recordset($1::text::jsonb) as r(
       id bigint, organization_id bigint, table_name varchar(120), record_id bigint,
       action varchar(32), old_data jsonb, new_data jsonb, changed_fields text[],
       actor_id bigint, actor_ip varchar(64), actor_user_agent text, request_id varchar(64),
@@ -82,7 +82,7 @@ export async function gravarNaAuditoria(lote: string): Promise<number> {
 /** Impressões das linhas dos ids pedidos, no banco de auditoria. */
 export async function impressoesNaAuditoria(ids: readonly (string | number)[]): Promise<Map<string, string>> {
   const linhas = await clienteAuditoria().unsafe<{ id: string; h: string }[]>(
-    `select id::text as id, ${IMPRESSAO} as h from audit_log where id = any($1::bigint[])`,
+    `select id::text as id, ${IMPRESSAO} as h from audit_log where id = any($1::text::bigint[])`,
     [literalDeIds(ids)],
   );
   return new Map(linhas.map((l) => [l.id, l.h]));

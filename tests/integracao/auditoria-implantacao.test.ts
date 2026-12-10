@@ -42,9 +42,9 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO || !process.env.SIGPAT_TESTE_AUD
         insert into ${sql.identifier(nome)} (id, organization_id, table_name, record_id, action,
           old_data, new_data, changed_fields, actor_id, actor_ip, actor_user_agent, request_id, occurred_at)
         values (${id}::bigint, ${c.org.id}, 'assets', ${i + 1}, 'UPDATE',
-          ${i % 2 ? null : '{"antes": 1.10}'}::jsonb, ${DADOS_DIFICEIS}::jsonb,
-          ${i % 2 ? null : "{nome,valor}"}::text[], 4242, '10.0.0.1', 'teste/1.0', ${`req-${i}`},
-          ${HORA_COM_MICROSSEGUNDOS}::timestamptz + ${`${i} seconds`}::interval)`);
+          ${i % 2 ? null : '{"antes": 1.10}'}::text::jsonb, ${DADOS_DIFICEIS}::text::jsonb,
+          ${i % 2 ? null : "{nome,valor}"}::text::text[], 4242, '10.0.0.1', 'teste/1.0', ${`req-${i}`},
+          ${HORA_COM_MICROSSEGUNDOS}::text::timestamptz + ${`${i} seconds`}::interval)`);
     }
     if (comDesvio) {
       await db.execute(sql.raw(`create trigger trg_audit_desviar before insert on "${nome}"
@@ -70,10 +70,10 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO || !process.env.SIGPAT_TESTE_AUD
   it("o envio leva a linha idêntica: microssegundos e números do jsonb intactos", async () => {
     const [{ id }] = await db.execute<{ id: string }>(sql`
       insert into audit_outbox (organization_id, table_name, record_id, action, new_data, occurred_at)
-      values (${c.org.id}, 'teste', 1, 'UPDATE', ${DADOS_DIFICEIS}::jsonb, ${HORA_COM_MICROSSEGUNDOS}::timestamptz)
+      values (${c.org.id}, 'teste', 1, 'UPDATE', ${DADOS_DIFICEIS}::text::jsonb, ${HORA_COM_MICROSSEGUNDOS}::text::timestamptz)
       returning id::text as id`);
     const [{ esperado }] = await db.execute<{ esperado: string }>(
-      sql`select ${DADOS_DIFICEIS}::jsonb::text as esperado`,
+      sql`select ${DADOS_DIFICEIS}::text::jsonb::text as esperado`,
     );
 
     await esvaziarFila();

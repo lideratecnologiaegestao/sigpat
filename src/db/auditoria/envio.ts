@@ -44,7 +44,7 @@ export async function enviarLote({ limite = LOTE_PADRAO, depoisDeGravarNaAuditor
 
     await depoisDeGravarNaAuditoria?.();
 
-    await tx.execute(sql`delete from audit_outbox where id = any(${literalDeIds(ids)}::bigint[])`);
+    await tx.execute(sql`delete from audit_outbox where id = any(${literalDeIds(ids)}::text::bigint[])`);
     return ids.length;
   });
 }
