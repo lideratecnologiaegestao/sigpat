@@ -89,6 +89,8 @@ export const ALTERNATIVAS_DA_ROTA: Record<string, string[]> = {
  */
 export const ROTAS_LIVRES = [
   "/dashboard", "/manual", "/notificacoes", "/alertas", "/config/seguranca", "/perfil",
+  // o que está com a própria pessoa, os termos dela e as solicitações (PERF-06)
+  "/comigo",
 ];
 
 /** A permissão exigida por um caminho, ou `null` quando a tela é livre. */

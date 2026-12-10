@@ -51,6 +51,7 @@ describe("quem pode abrir", () => {
   it("sem permissão nenhuma, ainda abre o que é de todos", () => {
     expect(podeAbrir("/dashboard", [])).toBe(true);
     expect(podeAbrir("/manual/acessos", [])).toBe(true);
+    expect(podeAbrir("/comigo", [])).toBe(true); // o Colaborador (PERF-06)
     expect(podeAbrir("/ativos", [])).toBe(false);
   });
 });
@@ -75,6 +76,7 @@ describe("menu e guarda contam a mesma história", () => {
     expect(hrefs).toContain("/pessoas");
     expect(hrefs).toContain("/dashboard");   // livre
     expect(hrefs).toContain("/manual");      // livre
+    expect(hrefs).toContain("/comigo");      // livre
 
     expect(hrefs).not.toContain("/frota");       // vehicle:view
     expect(hrefs).not.toContain("/auditoria");   // audit:view

@@ -17,7 +17,7 @@ import { join, relative, sep } from "node:path";
  */
 
 const RAIZ = join(__dirname, "..", "src", "app");
-const GUARDA = /\b(autorizar|autorizarCriacao|autorizarGeral|autorizarViagem|recusaDeArea)\(/;
+const GUARDA = /\b(autorizar|autorizarCriacao|autorizarGeral|autorizarViagem|recusaDeArea|recusaDoTermo)\(/;
 
 /** Pastas inteiras sem área: administração da organização. */
 const PASTAS_SEM_AREA: Record<string, string> = {
@@ -52,7 +52,7 @@ const EXCECOES: Record<string, string> = {
   "(app)/rfid/actions.ts::simulateScanAction": "só registra a leitura; não altera o bem",
   "(app)/rfid/dispositivos/actions.ts::criarDispositivoAction": "leitor RFID é da organização (org:manage)",
   "(app)/rfid/dispositivos/actions.ts::revogarDispositivoAction": "leitor RFID é da organização (org:manage)",
-  "(app)/solicitacoes/actions.ts::createRequestAction": "pedir não altera nada; quem decide passa pelo guarda",
+  "(app)/solicitacoes/actions.ts::createRequestAction": "pedir é de todos e não altera nada (PERF-06); quem decide passa pelo guarda",
 };
 
 function arquivos(dir: string): string[] {

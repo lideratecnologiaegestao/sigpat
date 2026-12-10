@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { assertCan, can } from "@/lib/rbac";
 import { escopoDe, alcanca, alcancaParaAlterar, type Escopo } from "@/modules/escopo";
 import { ehCondutorDaViagem, viagemAberta } from "@/modules/frota";
+import { ehMeuTermo, identidadeDe } from "@/modules/comigo";
 import type { SessionPayload } from "@/lib/session";
 
 /**
@@ -310,4 +311,19 @@ export async function autorizarViagem(
   }
   await assertCan(s, `trip:${acao}`); // recusa com a mensagem de sempre
   throw new Error("Sem permissão.");
+}
+
+// ------------------------------------------------------------------- termos
+
+/**
+ * Quem abre um termo de responsabilidade (página, PDF, reenvio por e-mail):
+ * o dono dele, ou quem tem `asset:view` e enxerga o item. Até a PERF-06
+ * bastava estar logado — e o termo traz documento e telefone do responsável.
+ * Devolve a recusa, ou `null`.
+ */
+export async function recusaDoTermo(s: SessionPayload, termoId: number): Promise<string | null> {
+  if (s.isSuperAdmin) return null;
+  if (await ehMeuTermo(s.orgId, termoId, await identidadeDe(s.orgId, s.userId))) return null;
+  if (!(await can(s, "asset:view"))) return "Este termo não é seu.";
+  return recusaDeArea(s, await escopoDe(s), { tipo: "acceptance", id: termoId }, "ver");
 }

@@ -254,11 +254,11 @@ com o que o sistema já tem (agente, RFID e rastreador entram com as frentes del
 - [x] **PERF-04 · Frota em três recursos** — feito em 10/12/2026 (#19)
   - Pronto quando: `trip` e `fine` no catálogo, concessões espelhadas de `vehicle` sem revogar nada,
     `trip:own` (só as próprias viagens, condutor preenchido com o próprio usuário), com testes.
-- [ ] **PERF-05 · Perfis como modelos** — em PR desde 10/12/2026 (`feature/perf-05-perfis-modelo`)
+- [x] **PERF-05 · Perfis como modelos** — feito em 10/12/2026 (#20)
   - Pronto quando: `src/modules/perfis.ts` com os nove perfis; organização nova já nasce com eles;
     `npm run db:perfis` cria o que falta e completa só papel vazio; "Restaurar o modelo" na tela de
     papéis mostra a diferença e pede confirmação.
-- [ ] **PERF-06 · Colaborador** — depende de PERF-05
+- [ ] **PERF-06 · Colaborador** — em PR desde 10/12/2026 (`feature/perf-06-colaborador`)
   - Pronto quando: o colaborador vê o que está com ele, os termos e abre solicitação sem `asset:view`.
 - [ ] **PERF-07 · Cartões e painel por perfil** — depende de PERF-05
   - Pronto quando: os cartões da seção 7.1 do `docs/21` existem, com permissão e recorte, e cada

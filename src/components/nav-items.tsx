@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, BarChart3, Package, Contact, Boxes, KeyRound, Car, Building2, ClipboardList,
   Wrench, Inbox, ScanLine, QrCode, ArrowLeftRight, FileBarChart, ScrollText, Trash2, Settings, Bell,
-  Headphones, Cpu, Upload, HandCoins, CalendarDays, Landmark, CarFront, Undo2, BookOpen,
+  Headphones, Cpu, Upload, HandCoins, CalendarDays, Landmark, CarFront, Undo2, BookOpen, HandHeart,
 } from "lucide-react";
 import { podeAbrir } from "@/lib/rotas";
 
@@ -52,6 +52,7 @@ export const NAV_GROUPS: NavGroup[] = [
     titulo: "",
     itens: [
       { href: "/dashboard", label: "Painel", icon: LayoutDashboard },
+      { href: "/comigo", label: "Comigo", icon: HandHeart },
     ],
   },
   {
