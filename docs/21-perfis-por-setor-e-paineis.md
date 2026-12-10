@@ -148,6 +148,25 @@ de exceções comentada. Sem isso, o próximo módulo reabre o buraco.
   'person'` de uma pessoa com `people.user_id` igual ao dele. Na saída, o condutor já vem preenchido
   com ele mesmo e não muda.
 
+**Como ficou (PERF-04, 10/12/2026):**
+
+| Ação | Antes | Agora |
+| --- | --- | --- |
+| Saída de veículo | `vehicle:checkout` | `trip:checkout`, ou `trip:own` saindo como ele mesmo |
+| Retorno | `vehicle:checkin` | `trip:checkin`, ou `trip:own` na viagem em que é o condutor |
+| Cancelar saída | `vehicle:checkin` | `trip:checkin` (o condutor não cancela: o hodômetro volta) |
+| Abastecimento | `vehicle:update` | `trip:update`, ou `trip:own` no veículo que está dirigindo agora |
+| Multa | `vehicle:update` | `fine:update`; a aba Multas pede `fine:view` |
+| Desempenho dos condutores | `vehicle:view` | `trip:view` |
+| Cadastro, documentos, seguro, pneus, peças | `vehicle:*` | sem mudança |
+
+- O espelho é feito pelo `db:permissoes` (que o `publicar*.sh` já roda) **uma vez só**, quando
+  `trip`/`fine` entram no catálogo: cada papel recebe neles o que tinha em `vehicle`, com o mesmo
+  efeito — inclusive `deny`. Lógica em `src/db/permissoes-espelho.ts`.
+- `alcanceDeViagens` (guarda) decide entre todas / só as próprias / nenhuma, e as listas
+  (`viagensAbertas`, `historicoViagens`) recebem o id do condutor quando é "só as próprias".
+- Quem só tem `trip:own` precisa **enxergar** o veículo (área de leitura); não precisa alterá-lo.
+
 ## 6. Perfis como modelos
 
 - Os modelos ficam no código (`src/modules/perfis.ts`), com nome, slug e lista de permissões.

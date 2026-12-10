@@ -2,11 +2,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { autorizar, autorizarCriacao } from "@/lib/guarda";
+import { autorizar, autorizarCriacao, autorizarViagem } from "@/lib/guarda";
 import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import { tentar } from "@/lib/acao";
 import { saveUpload } from "@/lib/uploads";
-import { veiculoDaViagem } from "@/modules/frota";
+import { veiculoDaViagem, condutorDoUsuario } from "@/modules/frota";
 import { createVehicle, updateVehicle, addFueling, setDriver, softDeleteVehicle, type VehicleInput } from "@/modules/vehicles";
 import {
   registrarSaida, registrarRetorno, cancelarViagem, registrarPneu, registrarSeguro,
@@ -140,9 +140,12 @@ export async function deactivateVehicleAction(formData: FormData) {
 export async function registrarSaidaAction(formData: FormData) {
   const vehicleId = Number(formData.get("vehicleId"));
   if (!vehicleId) redirect("/frota/saida?erro=" + encodeURIComponent("Escolha o veículo."));
-  const { s } = await autorizar("vehicle:checkout", { tipo: "vehicle", id: vehicleId });
+  const { s, propria } = await autorizarViagem("checkout", { tipo: "vehicle", id: vehicleId });
 
-  const alvo = String(formData.get("condutor") ?? "");
+  // Quem só tem `trip:own` (o Condutor) sai sempre como ele mesmo: o campo do
+  // formulário é ignorado, senão abriria viagem no nome de outro.
+  const eu = propria ? await condutorDoUsuario(s.orgId, s.userId) : null;
+  const alvo = eu ? `${eu.tipo}:${eu.id}` : String(formData.get("condutor") ?? "");
   const m = alvo.match(/^(person|user):(\d+)$/);
   if (!m) redirect(`/frota/saida?veiculo=${vehicleId}&erro=` + encodeURIComponent("Escolha o condutor."));
 
@@ -182,7 +185,7 @@ export async function registrarRetornoAction(formData: FormData) {
   const tripId = Number(formData.get("tripId"));
   if (!tripId) redirect("/frota/retorno?erro=" + encodeURIComponent("Viagem não informada."));
   // a área é a do veículo DA VIAGEM, lido do banco — não o do formulário
-  const { s } = await autorizar("vehicle:checkin", { tipo: "trip", id: tripId });
+  const { s } = await autorizarViagem("checkin", { tipo: "trip", id: tripId });
   const vehicleId = await veiculoDaViagem(s.orgId, tripId);
 
   const odometro = num(formData.get("odometroRetorno"));
@@ -220,7 +223,8 @@ export async function registrarRetornoAction(formData: FormData) {
 export async function cancelarViagemAction(formData: FormData) {
   const tripId = Number(formData.get("tripId"));
   if (!tripId) return;
-  const { s } = await autorizar("vehicle:checkin", { tipo: "trip", id: tripId });
+  // cancelar devolve o hodômetro: é de quem fecha as viagens de todos, não do condutor
+  const { s } = await autorizar("trip:checkin", { tipo: "trip", id: tripId });
   const vehicleId = await veiculoDaViagem(s.orgId, tripId);
   const motivo = txt(formData, "motivo") ?? "Cancelada sem motivo informado.";
   const ctx = await auditContextFrom(s);
@@ -235,7 +239,7 @@ export async function cancelarViagemAction(formData: FormData) {
 export async function addFuelingAction(formData: FormData) {
   const vehicleId = Number(formData.get("vehicleId"));
   if (!vehicleId) return;
-  const { s } = await autorizar("vehicle:update", { tipo: "vehicle", id: vehicleId });
+  const { s } = await autorizarViagem("update", { tipo: "vehicle", id: vehicleId });
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => addFueling(ctx, {
     vehicleId, odometer: num(formData.get("odometer")),
@@ -327,7 +331,7 @@ export async function registrarPecaAction(formData: FormData) {
 export async function registrarMultaAction(formData: FormData) {
   const vehicleId = Number(formData.get("vehicleId"));
   if (!vehicleId) return;
-  const { s } = await autorizar("vehicle:update", { tipo: "vehicle", id: vehicleId });
+  const { s } = await autorizar("fine:update", { tipo: "vehicle", id: vehicleId });
   const ctx = await auditContextFrom(s);
   let res: { condutorIdentificado: boolean } | null = null;
   const erro = await tentar(async () => {

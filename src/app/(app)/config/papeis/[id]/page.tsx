@@ -13,10 +13,12 @@ import { ChevronLeft, Globe, MapPin, Trash2, Eye } from "lucide-react";
 const ACTION_LABEL: Record<string, string> = {
   view: "Ver", create: "Criar", update: "Editar", delete: "Desativar", restore: "Restaurar",
   checkout: "Entregar", checkin: "Devolver", export: "Exportar", audit: "Auditar", manage: "Gerenciar",
+  own: "Só as próprias",
 };
 
 const RECURSO_LABEL: Record<string, string> = {
-  asset: "Bens móveis", vehicle: "Frota", real_estate: "Bens imóveis", kit: "Kits",
+  asset: "Bens móveis", vehicle: "Frota — veículos", trip: "Frota — viagens", fine: "Frota — multas",
+  real_estate: "Bens imóveis", kit: "Kits",
   license: "Licenças", movement: "Movimentações", location: "Locais", department: "Departamentos",
   category: "Categorias", manufacturer: "Fabricantes", supplier: "Fornecedores",
   asset_model: "Modelos", status: "Rótulos de status", user: "Usuários", role: "Grupos",

@@ -5,7 +5,8 @@ import { FiltroDeUnidade } from "@/components/filtro-unidade";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { PhotoCapture } from "@/components/photo-capture";
-import { veiculosDisponiveis, condutoresDisponiveis } from "@/modules/frota";
+import { veiculosDisponiveis, condutoresDisponiveis, condutorDoUsuario } from "@/modules/frota";
+import { alcanceDeViagens } from "@/lib/guarda";
 import { opcoesDe, rotulosDe } from "@/modules/tipos";
 import { assetFormOptions } from "@/modules/lookups";
 import { registrarSaidaAction } from "../actions";
@@ -30,6 +31,12 @@ export default async function SaidaPage({
   ]);
   const locais = opts.locations;
   const escolhido = disponiveis.find((v) => v.id === Number(sp.veiculo));
+  // o Condutor (só trip:own) sai como ele mesmo — não escolhe quem dirige
+  const soProprias = (await alcanceDeViagens(s)) === "proprias";
+  const eu = soProprias ? await condutorDoUsuario(s.orgId, s.userId) : null;
+  const euNome = eu
+    ? (eu.tipo === "person" ? condutores.pessoas.find((p) => p.id === eu.id)?.nome : condutores.usuarios.find((u) => u.id === eu.id)?.nome) ?? s.name
+    : null;
   const hoje = new Date();
   const vencidas = condutores.pessoas.filter((p) => p.validade && p.validade < hoje);
 
@@ -97,6 +104,12 @@ export default async function SaidaPage({
               <form action={registrarSaidaAction} className="grid gap-4 sm:grid-cols-2">
                 <input type="hidden" name="vehicleId" value={escolhido.id} />
 
+                {eu ? (
+                  <Field label="Condutor" htmlFor="condutor"
+                    hint="A viagem é registrada no seu nome.">
+                    <Input id="condutor" value={euNome ?? ""} readOnly />
+                  </Field>
+                ) : (
                 <Field label="Condutor" htmlFor="condutor" required
                   hint={escolhido.cnhExigida ? `Este veículo exige CNH categoria ${escolhido.cnhExigida}.` : "Quem vai dirigir."}>
                   <Select id="condutor" name="condutor" required defaultValue="">
@@ -116,6 +129,7 @@ export default async function SaidaPage({
                     </optgroup>
                   </Select>
                 </Field>
+                )}
 
                 <Field label="Hodômetro na saída (km)" htmlFor="odometroSaida" required
                   hint={`Registrado: ${escolhido.odometro.toLocaleString("pt-BR")} km. Não aceita valor menor.`}>
@@ -173,7 +187,7 @@ export default async function SaidaPage({
         </div>
       )}
 
-      {vencidas.length > 0 && (
+      {!eu && vencidas.length > 0 && (
         <p className="flex items-start gap-2 rounded-md bg-amber-500/10 p-3 text-sm">
           <TriangleAlert size={16} className="mt-0.5 shrink-0 text-amber-600" />
           <span>
