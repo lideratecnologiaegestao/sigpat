@@ -228,6 +228,52 @@ produção.*
 
 ---
 
+## PERF · Perfis de acesso por setor e painéis ao vivo (desde 10/12/2026)
+
+*Decisão (10/12/2026): perfis prontos para Patrimônio, Frotas, Contabilidade e controle e Equipe de
+TI; **a Equipe de TI administra tudo**; **cada setor vê tudo e altera só o seu**; painéis ao vivo
+com o que o sistema já tem (agente, RFID e rastreador entram com as frentes deles). Desenho em
+`docs/21`. Mexe em controle de acesso em todo o SIGPAT: cada PR passa pelo `seguranca-auditoria`.*
+
+- [x] **PERF-01 · Desenho** — feito em 10/12/2026
+  - Onde: `docs/21-perfis-por-setor-e-paineis.md`.
+  - Pronto quando: o desenho foi revisado. As perguntas da seção 10 (assinatura da comissão,
+    condutor sem login, cartões da TV) não travam a PERF-02 a PERF-06.
+- [ ] **PERF-02 · Leitura × escrita por recorte** — livre
+  - Pronto quando:
+    - `alcancaParaAlterar()` usa só os recortes sem `somenteLeitura`, e `autorizar`/`autorizarCriacao`
+      passam a usá-la; `exigirEscrita` sai;
+    - o recorte sem dimensão e só leitura ("vê tudo") é aceito na tela e no cálculo;
+    - `user_roles.department_id`: o setor no vínculo, como já é a unidade;
+    - testes: lê fora do setor, não altera fora do setor; altera dentro; `docs/11` corrigido.
+- [ ] **PERF-03 · Toda alteração confere a área** — depende de PERF-02
+  - Pronto quando: as ações da seção 4.3 do `docs/21` passam por `autorizar`/`autorizarCriacao` (ou
+    têm a exceção comentada), e um teste percorre os `actions.ts` e falha se aparecer escrita sem guarda.
+- [ ] **PERF-04 · Frota em três recursos** — livre
+  - Pronto quando: `trip` e `fine` no catálogo, concessões espelhadas de `vehicle` sem revogar nada,
+    `trip:own` (só as próprias viagens, condutor preenchido com o próprio usuário), com testes.
+- [ ] **PERF-05 · Perfis como modelos** — depende de PERF-02 e PERF-04
+  - Pronto quando: `src/modules/perfis.ts` com os nove perfis; organização nova já nasce com eles;
+    `npm run db:perfis` cria o que falta e completa só papel vazio; "Restaurar o modelo" na tela de
+    papéis mostra a diferença e pede confirmação.
+- [ ] **PERF-06 · Colaborador** — depende de PERF-05
+  - Pronto quando: o colaborador vê o que está com ele, os termos e abre solicitação sem `asset:view`.
+- [ ] **PERF-07 · Cartões e painel por perfil** — depende de PERF-05
+  - Pronto quando: os cartões da seção 7.1 do `docs/21` existem, com permissão e recorte, e cada
+    perfil tem o seu conjunto pronto ("Usar o painel do meu perfil").
+- [ ] **PERF-08 · Ao vivo** — depende de PERF-07
+  - Pronto quando: `pg_notify` no `audit_outbox`, uma conexão `LISTEN` por processo, SSE em
+    `/api/painel/eventos` com avisos agrupados, recarga só dos cartões afetados, recuo para 60 s;
+    teste de que o aviso não carrega dado.
+- [ ] **PERF-09 · Modo TV** — depende de PERF-08
+  - Pronto quando: `/dashboard/tv` em tela cheia, com rodízio de cartões e conta própria de só leitura.
+
+**Portão PERF:** no HML, um usuário de cada perfil abre só o que o `docs/21` diz; um agente setorial
+consulta um bem de outro setor e não consegue alterá-lo; o relatório de "quem perderia o quê" foi
+visto antes de publicar; o painel atualiza sozinho em até 5 s depois de uma alteração.
+
+---
+
 ## F7 · Frente paralela: embarcações e fiscalização em campo (desde 09/12/2026)
 
 *Corre ao lado da F1, da F2, da FP e da FD. Plano em `docs/16`, seção 16. Começa pelo estudo
