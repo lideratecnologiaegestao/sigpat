@@ -130,8 +130,13 @@ export async function copiarTrilhaAntiga(banco: typeof Db, opcoes: OpcoesDaCopia
     // A sequência numera a fila (o `id` da audit_outbox): ela não pode morrer
     // junto com a tabela antiga se um dia alguém a apagar por engano.
     if (seq?.nome) await tx.execute(sql.raw(`alter sequence ${seq.nome} owned by none`));
-    // Só leitura: UPDATE e DELETE já são recusados (trg_audit_immutable); o
-    // TRUNCATE não dispara gatilho de linha e precisa do seu.
+    // Só leitura, garantido aqui e não suposto: UPDATE e DELETE pelo gatilho de
+    // linha (o db:triggers já o põe na audit_log, mas não custa refazer), e o
+    // TRUNCATE, que não dispara gatilho de linha, pelo de comando.
+    await tx.execute(sql`drop trigger if exists trg_audit_immutable on ${sql.identifier(novoNome)}`);
+    await tx.execute(sql`
+      create trigger trg_audit_immutable before update or delete on ${sql.identifier(novoNome)}
+      for each row execute function fn_audit_immutable()`);
     await tx.execute(sql`
       create trigger trg_audit_sem_truncate before truncate on ${sql.identifier(novoNome)}
       for each statement execute function fn_audit_immutable()`);
