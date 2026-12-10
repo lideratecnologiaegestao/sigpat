@@ -9,11 +9,17 @@ import { organizations, users } from "./org";
 /**
  * Trilha **antiga**, no banco principal. Desde a AUD-04 não recebe mais nada:
  * a gravação vai para a `audit_outbox` e a leitura vem do banco de auditoria
- * separado (`docs/20`). Fica até a AUD-05 copiar as linhas com os mesmos ids e
- * renomeá-la para `audit_log_ate_AAAAMMDD` — nunca é apagada.
+ * separado (`docs/20`). Na publicação da AUD-05, `npm run db:auditoria:copiar-antiga`
+ * copia as linhas com os mesmos ids, confere e a renomeia para
+ * `audit_log_ate_AAAAMMDD` — nunca é apagada.
+ *
+ * A declaração fica aqui mesmo depois da renomeação: tirá-la faria o
+ * drizzle-kit gerar um `DROP TABLE audit_log`. Nenhum código lê esta tabela; só
+ * os testes, num banco novo, onde ela continua com o nome original.
  *
  * A sequência dela (`audit_log_id_seq`) continua viva: é ela que numera a fila,
- * para que os ids novos nunca colidam com os antigos no banco de auditoria.
+ * para que os ids novos nunca colidam com os antigos no banco de auditoria. Na
+ * renomeação, deixa de pertencer à tabela (`OWNED BY NONE`).
  */
 export const auditLog = pgTable("audit_log", {
   id: bigserial("id", { mode: "number" }).primaryKey(),

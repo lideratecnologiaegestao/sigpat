@@ -17,6 +17,7 @@ HOST=lidera@192.168.130.4
 DESTINO=/opt/lidera/sigpat-hml
 FONTE=/opt/lidera/build/SIGPAT-hml
 URL=https://sigpat-hml.lidera.app.br
+ENVIO=sigpat-hml-auditoria-envio
 REF=${1:-HEAD}
 RAIZ=$(cd "$(dirname "$0")/.." && pwd)
 cd "$RAIZ"
@@ -26,8 +27,8 @@ echo "→ publicando $REF ($COMMIT) na homologação"
 git diff --quiet HEAD -- || [ "$REF" != "HEAD" ] \
   || echo "  aviso: há alterações não commitadas — elas NÃO vão (só o commit $COMMIT)."
 
-ssh "$HOST" "test -f $DESTINO/env/sigpat.env" \
-  || { echo "ERRO: falta $DESTINO/env/sigpat.env no servidor (ver deploy/LEIA-ME.md, seção Homologação)."; exit 1; }
+ssh "$HOST" "test -f $DESTINO/env/sigpat.env && test -f $DESTINO/env/auditoria.env && test -f $DESTINO/env/auditoria-migracao.env" \
+  || { echo "ERRO: falta $DESTINO/env/{sigpat,auditoria,auditoria-migracao}.env no servidor (ver deploy/LEIA-ME.md, seção Homologação)."; exit 1; }
 
 echo "→ enviando o código"
 git archive --format=tar.gz "$COMMIT" \
@@ -47,8 +48,26 @@ ssh "$HOST" "cd $DESTINO \
   && docker compose run --rm -T app npm run -s db:triggers > /dev/null \
   && docker compose run --rm -T app npm run -s db:permissoes"
 
+echo "→ banco de auditoria: migrações (papel dono, só neste passo)"
+ssh "$HOST" "cd $DESTINO && docker compose run --rm -T auditoria-migracao"
+
 echo "→ subindo"
 ssh "$HOST" "cd $DESTINO && docker compose up -d && docker compose ps --format 'table {{.Name}}\t{{.Status}}'"
+
+# Uma vez só, na primeira publicação com a AUD-05; depois diz onde a trilha
+# antiga ficou e não faz nada. Se a conferência falhar, a tabela antiga só não
+# é renomeada: a trilha nova já corre pela fila.
+echo "→ trilha antiga: cópia para o banco de auditoria e conferência"
+ssh "$HOST" "cd $DESTINO && docker compose run --rm -T app npm run -s db:auditoria:copiar-antiga"
+
+echo "→ envio da auditoria"
+SAUDE=
+for i in $(seq 1 24); do
+  SAUDE=$(ssh "$HOST" "docker inspect --format '{{.State.Health.Status}}' $ENVIO" 2>/dev/null || true)
+  [ "$SAUDE" = "healthy" ] && { echo "  ✔ $ENVIO saudável"; break; }
+  sleep 5
+done
+[ "$SAUDE" = "healthy" ] || { echo "✖ $ENVIO está '$SAUDE' — ver: ssh $HOST 'docker logs --tail 50 $ENVIO'"; exit 1; }
 
 echo "→ conferindo pela internet"
 for i in $(seq 1 20); do

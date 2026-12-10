@@ -159,6 +159,19 @@ se atrasar a entrega.
 - **Backup:** a rotina diária faz o `pg_dump` dos dois bancos.
 - **Restaurar o principal sem a auditoria** deixa o sistema sem a trilha. O `deploy/LEIA-ME.md`
   ganha a ordem de restauração: auditoria primeiro, depois o principal, e a fila esvazia sozinha.
+- **Ordem dos dumps (visto na AUD-05):** o da auditoria tem de ser feito **depois** do principal.
+  Um registro só sai da fila depois de gravado na auditoria; com a auditoria despejada depois,
+  o que não está na fila do dump principal está no dump da auditoria. O backup global do `.4`
+  segue a ordem alfabética, que acerta na produção e erra no HML (`deploy/LEIA-ME.md`).
+
+### 4.7.1 Transporte sem perda (AUD-05)
+
+O envio da AUD-03 passava as linhas por objetos JavaScript: `occurred_at` perdia os
+microssegundos, e o `jsonb` era relido e regravado (`1500.50` chegava como `1500.5`; um inteiro
+acima de 2^53 chegaria arredondado). Desde a AUD-05 o lote atravessa como **texto**: o banco
+principal monta o JSON e o de auditoria o desmonta com `jsonb_to_recordset`
+(`src/db/auditoria/transporte.ts`). A cópia da trilha antiga usa o mesmo caminho e confere cada
+linha pela mesma impressão digital (`md5` da linha, com a hora fixa em UTC) nos dois bancos.
 
 ### 4.8 Testes
 

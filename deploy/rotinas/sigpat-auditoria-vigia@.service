@@ -1,0 +1,14 @@
+# /etc/systemd/system/sigpat-auditoria-vigia@.service
+# Instância = pasta do ambiente em /opt/lidera: sigpat-auditoria-vigia@sigpat
+# (produção, contêiner sigpat-app) ou sigpat-auditoria-vigia@sigpat-hml
+# (homologação, contêiner sigpat-hml-app). Cada ambiente usa o seu script.
+[Unit]
+Description=Vigia da fila da auditoria do SIGPAT (%i)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=lidera
+ExecStart=/bin/sh /opt/lidera/%i/rotinas/sigpat-auditoria-vigia.sh %i-app
+TimeoutStartSec=120

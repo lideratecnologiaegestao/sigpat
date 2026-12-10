@@ -1,0 +1,12 @@
+# /etc/systemd/system/sigpat-auditoria-vigia@.timer
+# Ativar:  sudo systemctl enable --now sigpat-auditoria-vigia@sigpat-hml.timer   (ou @sigpat)
+[Unit]
+Description=Confere a fila da auditoria do SIGPAT a cada 5 minutos (%i)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+Unit=sigpat-auditoria-vigia@%i.service
+
+[Install]
+WantedBy=timers.target

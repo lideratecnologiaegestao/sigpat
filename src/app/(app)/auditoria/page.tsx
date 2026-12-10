@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { desc, sql } from "drizzle-orm";
 import { ShieldAlert, Eye, Hourglass } from "lucide-react";
 import { dbAuditoria } from "@/db/auditoria";
+import { estadoDaFila } from "@/db/auditoria/envio";
+import { ALARME_FILA_SEGUNDOS } from "@/modules/alarme-auditoria";
 import { requireUserComEscopo } from "@/lib/auth";
 import { assertCan, can } from "@/lib/rbac";
 import {
@@ -69,7 +71,10 @@ export default async function AuditoriaPage({ searchParams }: { searchParams: Pr
   ]);
   const linhas = await comNomes(semNomes);
 
-  const consultas = podeAdministrar ? await consultasRecentes(s.orgId, 8) : [];
+  const [consultas, fila] = podeAdministrar
+    ? await Promise.all([consultasRecentes(s.orgId, 8), estadoDaFila()])
+    : [[], null];
+  const filaParada = !!fila && fila.atrasoSegundos >= ALARME_FILA_SEGUNDOS;
 
   const q = (extra: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
@@ -154,6 +159,24 @@ export default async function AuditoriaPage({ searchParams }: { searchParams: Pr
           <span>
             <strong className="tabular-nums text-foreground">{naFila}</strong>{" "}
             {naFila === 1 ? "alteração a caminho" : "alterações a caminho"} da trilha. Atualize a página em instantes.
+          </span>
+        </div>
+      )}
+
+      {/* Painel do envio (docs/20, seção 4.4), para quem administra a
+          auditoria: a fila inteira do sistema, não só a da sua área. */}
+      {fila && (fila.itens > 0 || filaParada) && (
+        <div
+          role={filaParada ? "alert" : "status"}
+          className={filaParada
+            ? "flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+            : "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs text-muted-foreground"}
+        >
+          <ShieldAlert size={15} className="shrink-0" />
+          <span>
+            Envio da trilha: <strong className="tabular-nums">{fila.itens}</strong> item(ns) na fila do sistema,
+            o mais antigo há <strong className="tabular-nums">{fila.atrasoSegundos}</strong> s.
+            {filaParada && " O envio parou ou o banco de auditoria está fora: nada se perde, mas a trilha está atrasada. Avise a equipe técnica."}
           </span>
         </div>
       )}
