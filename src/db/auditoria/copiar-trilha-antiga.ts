@@ -91,10 +91,12 @@ export async function copiarTrilhaAntiga(banco: typeof Db, opcoes: OpcoesDaCopia
     const divergentes: string[] = [];
 
     for (;;) {
+      // `t.id`, e não `id`: o `order by id` pegaria o apelido em TEXTO e
+      // ordenaria "1, 10, 100, …, 99" — a paginação pularia linhas.
       const pedaco = await tx.execute<{ id: string; h: string }>(sql`
-        select id::text as id, ${sql.raw(IMPRESSAO)} as h from ${sql.identifier(tabela)}
-        where id > ${depoisDe}::bigint
-        order by id limit ${tamanhoDoLote}`);
+        select t.id::text as id, ${sql.raw(IMPRESSAO)} as h from ${sql.identifier(tabela)} t
+        where t.id > ${depoisDe}::bigint
+        order by t.id limit ${tamanhoDoLote}`);
       if (!pedaco.length) break;
       const ids = pedaco.map((l) => l.id);
 

@@ -34,8 +34,8 @@ export type OpcoesDoLote = {
 export async function enviarLote({ limite = LOTE_PADRAO, depoisDeGravarNaAuditoria }: OpcoesDoLote = {}) {
   return db.transaction(async (tx) => {
     const travadas = await tx.execute<{ id: string }>(sql`
-      select id::text as id from audit_outbox
-      order by id limit ${limite}
+      select f.id::text as id from audit_outbox f
+      order by f.id limit ${limite}
       for update skip locked`);
     if (!travadas.length) return 0;
     const ids = travadas.map((l) => l.id);

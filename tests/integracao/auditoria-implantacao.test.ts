@@ -137,6 +137,25 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO || !process.env.SIGPAT_TESTE_AUD
     expect(await existe("audit_log_teste_sem_desvio")).toBe(true);
   });
 
+  it("a paginação da cópia segue a ordem numérica dos ids, não a de texto", async () => {
+    // Em texto, "1000000000000" vem antes de "999999999999". Paginando pela
+    // ordem de texto, com lote 2, o 999999999999 ficaria de fora (achado no HML
+    // em 10/12/2026). Ids muito acima da sequência: não colidem com os outros testes.
+    const ids = ["999999999999", "1000000000000", "1000000000001", "1000000000002"];
+    await db.execute(sql.raw(`drop table if exists audit_log_teste_ordem`));
+    await db.execute(sql.raw(`create table audit_log_teste_ordem (like audit_log including all)`));
+    for (const id of ids) {
+      await db.execute(sql`insert into audit_log_teste_ordem (id, organization_id, table_name, action, occurred_at)
+        values (${id}::bigint, ${c.org.id}, 'assets', 'UPDATE', now())`);
+    }
+    await db.execute(sql.raw(`create trigger trg_audit_desviar before insert on audit_log_teste_ordem
+      for each row execute function fn_audit_desviar_para_fila()`));
+
+    const r = await copiarTrilhaAntiga(db, { tabela: "audit_log_teste_ordem", novoNome: "audit_log_teste_ordem_ate_x", lote: 2 });
+    expect(r).toMatchObject({ situacao: "copiada", linhas: 4, novas: 4 });
+    expect([...(await impressoesNaAuditoria(ids)).keys()].sort()).toEqual([...ids].sort());
+  });
+
   it("o db:triggers continua funcionando depois que a audit_log foi renomeada", async () => {
     const funcoes = readFileSync("src/db/triggers/001_functions.sql", "utf8");
     // Numa transação que volta atrás: a audit_log de verdade é dos outros testes.
