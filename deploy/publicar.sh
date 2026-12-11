@@ -57,7 +57,8 @@ echo "→ banco: migrações, gatilhos e permissões"
 ssh "$HOST" "cd $DESTINO \
   && docker compose run --rm -T app npm run -s db:migrate \
   && docker compose run --rm -T app npm run -s db:triggers > /dev/null \
-  && docker compose run --rm -T app npm run -s db:permissoes"
+  && docker compose run --rm -T app npm run -s db:permissoes \
+  && docker compose run --rm -T app npm run -s db:guia"
 
 echo "→ banco de auditoria: migrações (papel dono, só neste passo)"
 ssh "$HOST" "cd $DESTINO && docker compose run --rm -T auditoria-migracao"

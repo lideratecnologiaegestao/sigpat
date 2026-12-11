@@ -13,7 +13,11 @@ import { join, relative, sep } from "node:path";
  */
 
 const RAIZ = join(__dirname, "..");
-const DERIVADOS = ["src/lib/rede/importar.ts", "src/lib/rede/netcalc.ts", "src/lib/rede/mac.ts"];
+const DERIVADOS = [
+  "src/lib/rede/importar.ts", "src/lib/rede/netcalc.ts", "src/lib/rede/mac.ts",
+  "src/lib/rede/risco.ts", "src/lib/rede/busca.ts", "src/lib/rede/busca-dicionario.ts",
+  "src/conteudo/guia/linux.ts", "src/conteudo/guia/sql.ts",
+];
 
 function arquivos(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {

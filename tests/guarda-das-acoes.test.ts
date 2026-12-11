@@ -50,6 +50,7 @@ const EXCECOES: Record<string, string> = {
   "(app)/contabil/actions.ts::vincularCategoriaAction": "plano de contas é da organização",
   "(app)/relatorios/construtor/actions.ts::saveTemplateAction": "modelo de relatório não tem área; o relatório gerado é que recorta",
   "(app)/relatorios/construtor/actions.ts::deleteTemplateAction": "modelo de relatório não tem área; apaga o próprio, ou todos com report:manage",
+  "(app)/rede/guia/actions.ts::conferirEntradaAction": "o guia de consulta é da organização inteira, sem área (network:execute)",
   "(app)/rfid/actions.ts::simulateScanAction": "só registra a leitura; não altera o bem",
   "(app)/rfid/dispositivos/actions.ts::criarDispositivoAction": "leitor RFID é da organização (org:manage)",
   "(app)/rfid/dispositivos/actions.ts::revogarDispositivoAction": "leitor RFID é da organização (org:manage)",

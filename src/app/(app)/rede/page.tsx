@@ -6,7 +6,7 @@ import { nomeDaPlataforma } from "@/lib/rede/plataformas";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Input } from "@/components/form";
 import { formatDate } from "@/lib/utils";
-import { Network, Upload, Search, Calculator } from "lucide-react";
+import { Network, Upload, Search, Calculator, BookOpen } from "lucide-react";
 
 export default async function RedePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
@@ -28,6 +28,7 @@ export default async function RedePage({ searchParams }: { searchParams: Promise
           </p>
         </div>
         <div className="ml-auto flex gap-2">
+          <Button asChild variant="outline"><Link href="/rede/guia"><BookOpen size={16} /> Guia de consulta</Link></Button>
           <Button asChild variant="outline"><Link href="/rede/ferramentas"><Calculator size={16} /> Ferramentas</Link></Button>
           {podeGerir && (
             <Button asChild><Link href="/rede/importar"><Upload size={16} /> Importar</Link></Button>

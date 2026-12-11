@@ -23,6 +23,7 @@
     "db:permissoes": "tsx src/db/seed-permissoes.ts",
     "db:perfis": "tsx src/db/seed-perfis.ts",
     "db:tipos": "tsx src/db/seed-tipos-cli.ts",
+    "db:guia": "tsx src/db/seed-guia.ts",
     "db:triggers": "tsx src/db/apply-triggers.ts",
     "db:backfill-terms": "tsx src/db/backfill-terms.ts",
     "db:rede-exemplo": "tsx src/db/seed-cristo-salva.ts",

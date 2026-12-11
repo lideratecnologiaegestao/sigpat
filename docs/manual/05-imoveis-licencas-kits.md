@@ -50,6 +50,10 @@ Para muitos de uma vez, use **Patrimônio › Rede › Importar**. Entram planil
 
 Na tela **Rede**, o botão **Ferramentas** abre a **calculadora de sub-rede** — aceita 10.0.5.17/26, a máscara (255.255.255.192) ou o wildcard de ACL (0.0.0.63); mostra rede, broadcast, faixa de hosts e o tipo do endereço; divide a rede em sub-redes e diz o menor prefixo para uma quantidade de hosts — e o **conversor de MAC**, que escreve o endereço no formato de cada fabricante e acha os MACs no texto colado de uma tabela MAC ou ARP. Nada ali é gravado; o endereço da página pode ser enviado a um colega com o cálculo pronto.
 
+O botão **Guia de consulta** reúne centenas de comandos de Linux e de bancos de dados (MySQL, MariaDB e PostgreSQL): o comando, para que serve, as opções, exemplos, onde digitar e quem pode. Escreva o que você quer fazer, do seu jeito — a busca entende "reiniciar", "reiniciando" e "reboot", apelidos como "postgres" e pequenos erros de digitação. Cada comando traz o **risco**: Consulta (só mostra), Alteração, Perigoso (pode parar um serviço ou apagar dados) e Crítico (pode destruir dados ou derrubar o equipamento).
+
+> **Nota —** Todo comando nasce **Requer conferência**: o conteúdo foi traduzido e ninguém da sua equipe o testou ainda. Quem testou num equipamento abre o comando e clica em **Marcar como conferido** — fica registrado quem conferiu, quando e onde. Se o comando mudar numa atualização do sistema, ele volta a pedir conferência sozinho.
+
 <a id="kits"></a>
 
 ## Kits

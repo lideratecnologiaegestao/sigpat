@@ -267,6 +267,13 @@
       "when": 1796953732376,
       "tag": "0037_rede_perfil",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796993366578,
+      "tag": "0038_guia_de_consulta",
+      "breakpoints": true
     }
   ]
 }
