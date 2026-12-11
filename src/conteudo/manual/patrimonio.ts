@@ -496,6 +496,11 @@ export const OUTROS_BENS: Capitulo = {
             "O guia também traz os equipamentos de rede: **Cisco** (IOS e linha Small Business), **HPE Aruba** (ArubaOS-Switch e AOS-CX), **Huawei**, **Intelbras**, **TP-Link**, **MikroTik**, **Fortinet** e **pfSense**. Todas têm o mesmo núcleo — ver as portas, criar VLAN, porta de acesso e tronco, PoE, achar um MAC, salvar e fazer backup —, e o botão **Redes por plataforma** mostra esse núcleo numa tabela, com o comando de cada fabricante lado a lado. Onde aparece um traço, a plataforma não faz aquilo pela linha de comando: passe o mouse para ver o motivo e onde se faz pela tela web. Cada comando diz **a base** dele (o manual do fabricante, ou a versão que pede cuidado); antes de usar num equipamento, confira o modelo e a versão.",
         },
         {
+          t: "p",
+          texto:
+            "O guia de consulta é a parte de busca do **Manual de TI**, que tem mais duas: os **Guias**, textos curtos para aprender um assunto (primeiros passos com SSH e console, VLAN e tronco, PoE, Linux, bancos de dados, o que fazer quando um equipamento não responde, glossário), e os **Roteiros**, o passo a passo de uma tarefa na sintaxe de cada equipamento — passar uma porta para outra VLAN, reiniciar uma câmera pelo PoE, salvar e copiar a configuração, checar um servidor Linux. Cada tarefa aparece uma vez, com as plataformas que a têm. O roteiro de **mudança** (que altera o equipamento) vem marcado: leia os passos antes, tenha um caminho de volta pelo console e salve só depois de conferir. Guias e roteiros também se marcam como conferidos pela equipe.",
+        },
+        {
           t: "nota",
           tom: "info",
           texto:

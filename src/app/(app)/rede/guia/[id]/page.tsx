@@ -44,7 +44,7 @@ export default async function EntradaDoGuiaPage({
     <div className="flex flex-col gap-4">
       <div>
         <Link href="/rede/guia" className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ChevronLeft size={14} /> Guia de consulta
+          <ChevronLeft size={14} /> Manual de TI
         </Link>
         <h1 className="text-xl font-bold">{e.title}</h1>
         <div className="mt-2 flex flex-wrap gap-1.5">

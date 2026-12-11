@@ -1,5 +1,6 @@
 /**
- * Leva o guia de consulta do repositório (src/conteudo/guia) ao banco (FR-04).
+ * Leva o Manual de TI do repositório (src/conteudo/guia) ao banco: comandos
+ * (FR-04/05), guias de aprendizado e roteiros (FR-06).
  * Idempotente: cria as entradas novas, altera as que mudaram e retira as que
  * saíram. Roda a cada publicação. `npm run db:guia`
  */
@@ -7,9 +8,16 @@ export {}; // sem isto o arquivo não é módulo e o top-level await não compil
 process.loadEnvFile(".env");
 
 const { withAudit } = await import("./context");
-const { sincronizarGuia } = await import("./guia-sistema");
+const { sincronizarGuia, sincronizarGuias, sincronizarRoteiros } = await import("./guia-sistema");
 
-const r = await withAudit({ userId: null, requestId: "seed-guia", ip: "127.0.0.1" }, (tx) => sincronizarGuia(tx));
-console.log(`✔ guia de consulta: ${r.criadas} nova(s), ${r.alteradas} alterada(s), `
-  + `${r.retiradas} retirada(s), ${r.iguais} sem mudança.`);
+const ctx = { userId: null, requestId: "seed-guia", ip: "127.0.0.1" };
+const r = await withAudit(ctx, async (tx) => ({
+  comandos: await sincronizarGuia(tx),
+  guias: await sincronizarGuias(tx),
+  roteiros: await sincronizarRoteiros(tx),
+}));
+for (const [nome, c] of Object.entries(r)) {
+  console.log(`✔ manual de TI (${nome}): ${c.criadas} nova(s), ${c.alteradas} alterada(s), `
+    + `${c.retiradas} retirada(s), ${c.iguais} sem mudança.`);
+}
 process.exit(0);

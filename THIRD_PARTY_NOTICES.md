@@ -18,7 +18,12 @@ licença, reproduzida abaixo como ela pede.
     Linux e de bancos de dados, traduzidas do russo e adaptadas ao Brasil (FR-04);
   - `src/conteudo/guia/redes.ts` — as entradas de equipamentos de rede: as de Cisco IOS, Cisco SB,
     ArubaOS-Switch e TP-Link partem do NetAdminDesk, traduzidas do russo; as demais plataformas
-    foram escritas a partir da documentação dos fabricantes (FR-05).
+    foram escritas a partir da documentação dos fabricantes (FR-05);
+  - `src/conteudo/guia/aprender.ts` — os guias de aprendizado do Manual de TI, traduzidos do russo e
+    adaptados ao Brasil e às plataformas do SIGPAT (FR-06);
+  - `src/conteudo/guia/roteiros-rede.ts` e `src/conteudo/guia/roteiros-linux.ts` — os roteiros
+    (cenários) de rede, refeitos sobre o núcleo do SIGPAT, e os de Linux, traduzidos (FR-06);
+  - `src/lib/rede/marcacao.ts` — leitura da marcação simples dos guias (FR-06).
 - O catálogo de plataformas (`src/lib/rede/plataformas.ts`) só reconhece os
   códigos do NetAdminDesk para importar o arquivo `.nadevices`.
 - Os textos foram traduzidos e adaptados para o português; o código roda só no

@@ -6,11 +6,12 @@ import { ROTULO_DO_RISCO } from "@/lib/rede/risco";
 import { SeloDoRisco } from "./selo";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Input, Select } from "@/components/form";
-import { BookOpen, CheckCircle2, ChevronLeft, Network, Search } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronLeft, GraduationCap, ListChecks, Network, Search } from "lucide-react";
 
 /**
- * Guia de consulta (FR-04): comandos de Linux e de bancos de dados, com o
- * risco de cada um e a conferência da equipe. A busca roda no servidor
+ * Manual de TI: o guia de consulta (FR-04/05) — comandos de Linux, bancos de
+ * dados e equipamentos de rede, com o risco de cada um e a conferência da
+ * equipe — e os atalhos para os guias e roteiros (FR-06). A busca roda no servidor
  * (radical, apelidos e erro de digitação), por GET: o link pode ser enviado a
  * um colega.
  */
@@ -43,11 +44,16 @@ export default async function GuiaDeConsultaPage({
           <ChevronLeft size={14} /> Rede
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="flex items-center gap-2 text-xl font-bold"><BookOpen size={20} /> Guia de consulta</h1>
-          <Button asChild variant="outline" className="ml-auto"><Link href="/rede/guia/redes"><Network size={16} /> Redes por plataforma</Link></Button>
+          <h1 className="flex items-center gap-2 text-xl font-bold"><BookOpen size={20} /> Manual de TI</h1>
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Button asChild variant="outline"><Link href="/rede/guia/aprender"><GraduationCap size={16} /> Guias</Link></Button>
+            <Button asChild variant="outline"><Link href="/rede/guia/roteiros"><ListChecks size={16} /> Roteiros</Link></Button>
+            <Button asChild variant="outline"><Link href="/rede/guia/redes"><Network size={16} /> Redes por plataforma</Link></Button>
+          </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          {r.noGuia.toLocaleString("pt-BR")} comandos de Linux, bancos de dados e equipamentos de rede, com o risco de cada um.
+          Busca de comandos: {r.noGuia.toLocaleString("pt-BR")} comandos de Linux, bancos de dados e equipamentos de rede, com o risco de cada um.
+          Para aprender um assunto, abra os <b>Guias</b>; para fazer uma tarefa passo a passo, os <b>Roteiros</b>.
           Tudo vem traduzido e marcado “requer conferência” até alguém da equipe testar no equipamento
           ({r.conferidas.toLocaleString("pt-BR")} conferido(s) até agora).
         </p>
