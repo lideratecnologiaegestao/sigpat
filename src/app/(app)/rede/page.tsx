@@ -28,7 +28,7 @@ export default async function RedePage({ searchParams }: { searchParams: Promise
           </p>
         </div>
         <div className="ml-auto flex gap-2">
-          <Button asChild variant="outline"><Link href="/rede/guia"><BookOpen size={16} /> Guia de consulta</Link></Button>
+          <Button asChild variant="outline"><Link href="/rede/guia"><BookOpen size={16} /> Manual de TI</Link></Button>
           <Button asChild variant="outline"><Link href="/rede/ferramentas"><Calculator size={16} /> Ferramentas</Link></Button>
           {podeGerir && (
             <Button asChild><Link href="/rede/importar"><Upload size={16} /> Importar</Link></Button>

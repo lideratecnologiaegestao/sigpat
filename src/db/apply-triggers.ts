@@ -33,8 +33,10 @@ const DOMAIN_TABLES = [
   "tipos", "role_scopes",
   // FR-02: como o técnico chega ao equipamento (nunca a senha)
   "net_profiles",
-  // FR-04: guia de consulta (entradas do sistema e da organização)
+  // FR-04/FR-06: Manual de TI — comandos, guias e roteiros (do sistema e da organização)
   "kb_commands",
+  "kb_guides",
+  "kb_scenarios",
 ];
 
 /**

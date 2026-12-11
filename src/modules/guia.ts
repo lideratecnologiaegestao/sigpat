@@ -1,7 +1,7 @@
 import "server-only";
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { kbCommands, kbReviews, users } from "@/db/schema";
+import { kbCommands, kbGuides, kbReviews, kbScenarios, users } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
 import { nomeDaCategoria, nomeDaPlataformaDoGuia } from "@/conteudo/guia/categorias";
 import { IndiceDeBusca, type DocDeBusca } from "@/lib/rede/busca";
@@ -72,15 +72,33 @@ export interface Conferencia {
   nota?: string | null;
 }
 
-/** A conferência atual de cada entrada, para a organização. */
-async function conferenciasDa(orgId: number) {
-  const ultimas = await db.selectDistinctOn([kbReviews.commandId], {
-    commandId: kbReviews.commandId, status: kbReviews.status, contentHash: kbReviews.contentHash,
+/** O que se confere no Manual de TI: um comando, um guia ou um roteiro. */
+export type AlvoDaConferencia = "comando" | "guia" | "roteiro";
+
+const COLUNA_DO_ALVO = {
+  comando: kbReviews.commandId, guia: kbReviews.guideId, roteiro: kbReviews.scenarioId,
+} as const;
+
+/** A conferência atual de cada comando (ou guia, ou roteiro), para a organização. */
+async function conferenciasDa(orgId: number, alvo: AlvoDaConferencia = "comando") {
+  const coluna = COLUNA_DO_ALVO[alvo];
+  const ultimas = await db.selectDistinctOn([coluna], {
+    alvoId: coluna, status: kbReviews.status, contentHash: kbReviews.contentHash,
     note: kbReviews.note, em: kbReviews.createdAt, por: users.name,
   }).from(kbReviews).innerJoin(users, eq(users.id, kbReviews.reviewedBy))
-    .where(eq(kbReviews.organizationId, orgId))
-    .orderBy(kbReviews.commandId, desc(kbReviews.id));
-  return new Map(ultimas.map((u) => [u.commandId, u]));
+    .where(and(eq(kbReviews.organizationId, orgId), isNotNull(coluna)))
+    .orderBy(coluna, desc(kbReviews.id));
+  return new Map(ultimas.map((u) => [u.alvoId!, u]));
+}
+
+/** O histórico de conferências de um item, do mais novo para o mais velho. */
+async function historicoDe(orgId: number, alvo: AlvoDaConferencia, id: number) {
+  return db.select({
+    id: kbReviews.id, status: kbReviews.status, note: kbReviews.note, contentHash: kbReviews.contentHash,
+    em: kbReviews.createdAt, por: users.name,
+  }).from(kbReviews).innerJoin(users, eq(users.id, kbReviews.reviewedBy))
+    .where(and(eq(kbReviews.organizationId, orgId), eq(COLUNA_DO_ALVO[alvo], id)))
+    .orderBy(desc(kbReviews.id));
 }
 
 interface UltimaConferencia { status: string; contentHash: string; note: string | null; em: Date; por: string }
@@ -136,32 +154,35 @@ export async function opcoesDoGuia(orgId: number) {
 export async function entradaDoGuia(orgId: number, id: number) {
   const [e] = await db.select().from(kbCommands).where(and(eq(kbCommands.id, id), visivel(orgId)));
   if (!e) return null;
-  const historico = await db.select({
-    id: kbReviews.id, status: kbReviews.status, note: kbReviews.note, contentHash: kbReviews.contentHash,
-    em: kbReviews.createdAt, por: users.name,
-  }).from(kbReviews).innerJoin(users, eq(users.id, kbReviews.reviewedBy))
-    .where(and(eq(kbReviews.organizationId, orgId), eq(kbReviews.commandId, id)))
-    .orderBy(desc(kbReviews.id));
+  const historico = await historicoDe(orgId, "comando", id);
   const u = historico[0];
   const conferencia = situacao(e.contentHash, u);
   return { entrada: e, conferencia, historico };
 }
 
 /**
- * Marca (ou desmarca) a entrada como conferida pela organização. Só acrescenta:
- * o histórico inteiro fica, com quem e quando.
+ * Marca (ou desmarca) um comando, guia ou roteiro como conferido pela
+ * organização. Só acrescenta: o histórico inteiro fica, com quem e quando.
  */
 export async function registrarConferencia(
-  ctx: AuditContext, orgId: number, userId: number, commandId: number,
-  dados: { conferido: boolean; nota?: string },
+  ctx: AuditContext, orgId: number, userId: number, id: number,
+  dados: { conferido: boolean; nota?: string; alvo?: AlvoDaConferencia },
 ) {
+  const alvo = dados.alvo ?? "comando";
   const nota = dados.nota?.trim().slice(0, 1000) || null;
   return withAudit(ctx, async (tx) => {
-    const [e] = await tx.select({ id: kbCommands.id, hash: kbCommands.contentHash })
-      .from(kbCommands).where(and(eq(kbCommands.id, commandId), visivel(orgId)));
-    if (!e) throw new Error("Entrada do guia não encontrada.");
+    const tabela = alvo === "guia" ? kbGuides : alvo === "roteiro" ? kbScenarios : kbCommands;
+    const [e] = await tx.select({ id: tabela.id, hash: tabela.contentHash }).from(tabela).where(and(
+      eq(tabela.id, id), isNull(tabela.deletedAt),
+      or(isNull(tabela.organizationId), eq(tabela.organizationId, orgId)),
+    ));
+    if (!e) throw new Error("Item do Manual de TI não encontrado.");
     await tx.insert(kbReviews).values({
-      organizationId: orgId, commandId, contentHash: e.hash,
+      organizationId: orgId,
+      commandId: alvo === "comando" ? id : null,
+      guideId: alvo === "guia" ? id : null,
+      scenarioId: alvo === "roteiro" ? id : null,
+      contentHash: e.hash,
       status: dados.conferido ? "conferido" : "requer-conferencia",
       note: nota, reviewedBy: userId, createdBy: userId, updatedBy: userId,
     });
@@ -187,4 +208,100 @@ export async function matrizDoNucleo(orgId: number) {
     });
   }
   return celulas;
+}
+
+// ------------------------------------------------------------ guias de aprendizado (FR-06)
+
+const guiaVisivel = (orgId: number) => and(
+  isNull(kbGuides.deletedAt),
+  or(isNull(kbGuides.organizationId), eq(kbGuides.organizationId, orgId)),
+);
+
+/** Os guias de aprendizado, sem o texto, com a conferência da organização. */
+export async function listarGuias(orgId: number) {
+  const linhas = await db.select({
+    id: kbGuides.id, key: kbGuides.key, section: kbGuides.section, level: kbGuides.level,
+    title: kbGuides.title, summary: kbGuides.summary, tags: kbGuides.tags, contentHash: kbGuides.contentHash,
+  }).from(kbGuides).where(guiaVisivel(orgId)).orderBy(asc(kbGuides.id));
+  const confs = await conferenciasDa(orgId, "guia");
+  return linhas.map((l) => ({
+    ...l, slug: l.key.replace(/^guia:/, ""), conferencia: situacao(l.contentHash, confs.get(l.id)),
+  }));
+}
+
+/** Um guia pelo apelido ("net-vlan"), com a conferência e o histórico. */
+export async function guiaDoManual(orgId: number, slug: string) {
+  const [g] = await db.select().from(kbGuides).where(and(eq(kbGuides.key, `guia:${slug}`), guiaVisivel(orgId)))
+    .orderBy(sql`${kbGuides.organizationId} IS NULL`).limit(1);
+  if (!g) return null;
+  const historico = await historicoDe(orgId, "guia", g.id);
+  return { guia: g, conferencia: situacao(g.contentHash, historico[0]), historico };
+}
+
+/** Título de cada guia pelo apelido, para mostrar os links [[id]] do texto. */
+export async function titulosDosGuias(orgId: number) {
+  const linhas = await db.select({ key: kbGuides.key, title: kbGuides.title }).from(kbGuides).where(guiaVisivel(orgId));
+  return new Map(linhas.map((l) => [l.key.replace(/^guia:/, ""), l.title]));
+}
+
+// ------------------------------------------------------------ roteiros (FR-06)
+
+const roteiroVisivel = (orgId: number) => and(
+  isNull(kbScenarios.deletedAt),
+  or(isNull(kbScenarios.organizationId), eq(kbScenarios.organizationId, orgId)),
+);
+
+export interface FiltroDeRoteiros {
+  tipo?: string;
+  plataforma?: string;
+  tarefa?: string;
+  /** "mudanca" = só os que alteram algo; "consulta" = só os que não alteram. */
+  natureza?: "mudanca" | "consulta";
+}
+
+/** Os roteiros, sem os passos, com a conferência da organização. */
+export async function listarRoteiros(orgId: number, f: FiltroDeRoteiros = {}) {
+  const linhas = await db.select({
+    id: kbScenarios.id, kind: kbScenarios.kind, platform: kbScenarios.platform, task: kbScenarios.task,
+    title: kbScenarios.title, description: kbScenarios.description, risk: kbScenarios.risk,
+    change: kbScenarios.change, contentHash: kbScenarios.contentHash,
+    passos: sql<number>`jsonb_array_length(${kbScenarios.steps})`,
+  }).from(kbScenarios).where(and(
+    roteiroVisivel(orgId),
+    f.tipo ? eq(kbScenarios.kind, f.tipo) : undefined,
+    f.plataforma ? eq(kbScenarios.platform, f.plataforma) : undefined,
+    f.tarefa ? eq(kbScenarios.task, f.tarefa) : undefined,
+    f.natureza ? eq(kbScenarios.change, f.natureza === "mudanca") : undefined,
+  )).orderBy(asc(kbScenarios.id));
+  const confs = await conferenciasDa(orgId, "roteiro");
+  return linhas.map((l) => ({ ...l, conferencia: situacao(l.contentHash, confs.get(l.id)) }));
+}
+
+/**
+ * Um roteiro com os passos. Nos de rede, cada passo traz a entrada do guia de
+ * onde veio (para abrir o comando) e se ela já foi conferida pela equipe.
+ */
+export async function roteiroDoManual(orgId: number, id: number) {
+  const [r] = await db.select().from(kbScenarios).where(and(eq(kbScenarios.id, id), roteiroVisivel(orgId)));
+  if (!r) return null;
+  const chaves = r.steps.map((p) => p.entrada).filter((k): k is string => Boolean(k));
+  const entradas = new Map<string, { id: number; conferido: boolean }>();
+  if (chaves.length) {
+    const linhas = await db.select({ id: kbCommands.id, key: kbCommands.key, contentHash: kbCommands.contentHash })
+      .from(kbCommands).where(and(visivel(orgId), isNull(kbCommands.organizationId),
+        sql`${kbCommands.key} = ANY(${chaves})`));
+    const confs = await conferenciasDa(orgId);
+    for (const l of linhas) entradas.set(l.key, { id: l.id, conferido: situacao(l.contentHash, confs.get(l.id)).conferido });
+  }
+  const outras = await db.select({ id: kbScenarios.id, platform: kbScenarios.platform })
+    .from(kbScenarios).where(and(roteiroVisivel(orgId), eq(kbScenarios.task, r.task), eq(kbScenarios.kind, r.kind)))
+    .orderBy(asc(kbScenarios.id));
+  const historico = await historicoDe(orgId, "roteiro", r.id);
+  return {
+    roteiro: r,
+    passos: r.steps.map((p) => ({ ...p, entradaDoGuia: p.entrada ? entradas.get(p.entrada) : undefined })),
+    outrasPlataformas: outras.filter((o) => o.id !== r.id),
+    conferencia: situacao(r.contentHash, historico[0]),
+    historico,
+  };
 }

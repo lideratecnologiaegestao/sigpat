@@ -99,3 +99,21 @@ export const TIPOS_DO_GUIA: Record<string, string> = {
 
 export const nomeDaCategoria = (c: string) => CATEGORIAS_DO_GUIA[c] ?? c;
 export const nomeDaPlataformaDoGuia = (p: string) => PLATAFORMAS_DO_GUIA[p] ?? p;
+
+// FR-06: guias de aprendizado e roteiros
+export const SECOES_DO_APRENDER: readonly { id: string; nome: string }[] = [
+  { id: "inicio", nome: "Primeiros passos" },
+  { id: "redes", nome: "Fundamentos de redes" },
+  { id: "switch", nome: "Tarefas nos switches" },
+  { id: "monitoramento", nome: "Monitoramento (SNMP)" },
+  { id: "linux", nome: "Linux para iniciantes" },
+  { id: "banco", nome: "Bancos de dados" },
+  { id: "problemas", nome: "Resolver problemas" },
+  { id: "glossario", nome: "Glossário" },
+];
+
+export const NIVEIS_DO_APRENDER: Record<string, string> = {
+  iniciante: "Iniciante", basico: "Básico", experiente: "Experiente",
+};
+
+export const nomeDaSecao = (s: string) => SECOES_DO_APRENDER.find((x) => x.id === s)?.nome ?? s;

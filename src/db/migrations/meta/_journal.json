@@ -274,6 +274,13 @@
       "when": 1796993366578,
       "tag": "0038_guia_de_consulta",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797007589183,
+      "tag": "0039_manual_de_ti",
+      "breakpoints": true
     }
   ]
 }

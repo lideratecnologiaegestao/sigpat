@@ -17,6 +17,8 @@ const DERIVADOS = [
   "src/lib/rede/importar.ts", "src/lib/rede/netcalc.ts", "src/lib/rede/mac.ts",
   "src/lib/rede/risco.ts", "src/lib/rede/busca.ts", "src/lib/rede/busca-dicionario.ts",
   "src/conteudo/guia/linux.ts", "src/conteudo/guia/sql.ts", "src/conteudo/guia/redes.ts",
+  "src/conteudo/guia/aprender.ts", "src/conteudo/guia/roteiros-rede.ts", "src/conteudo/guia/roteiros-linux.ts",
+  "src/lib/rede/marcacao.ts",
 ];
 
 function arquivos(dir: string): string[] {

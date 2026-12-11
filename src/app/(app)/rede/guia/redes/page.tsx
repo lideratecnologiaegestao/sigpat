@@ -21,7 +21,7 @@ export default async function NucleoDeRedesPage() {
     <div className="flex flex-col gap-4">
       <div>
         <Link href="/rede/guia" className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ChevronLeft size={14} /> Guia de consulta
+          <ChevronLeft size={14} /> Manual de TI
         </Link>
         <h1 className="flex items-center gap-2 text-xl font-bold"><Network size={20} /> Redes: o mesmo assunto em cada equipamento</h1>
         <p className="text-sm text-muted-foreground">

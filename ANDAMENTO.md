@@ -226,7 +226,17 @@ entra, com o aviso de copyright. Decisões do usuário (10/12/2026):*
     (Comware) e a MR L2+ ficam para depois de testadas em equipamento.
   - Pronto quando: Cisco, HPE Aruba, Huawei, Intelbras, TP-Link, MikroTik, Fortinet e pfSense, cada
     uma com o mesmo núcleo (VLAN, porta, trunk, PoE, MAC, salvar, backup); UserGate e OSNOVO fora.
-- [ ] **FR-06 · Guias de aprendizado e roteiros** — livre (depende de FR-05)
+- [x] **FR-06 · Guias de aprendizado e roteiros** — feito em 11/12/2026 (branch `feature/fr-06-guias-roteiros`)
+  - Entregue: o **Manual de TI** (`/rede/guia`) com busca de comandos, Redes por plataforma, **Guias**
+    (`/rede/guia/aprender`) e **Roteiros** (`/rede/guia/roteiros`). Tabelas `kb_guides` e `kb_scenarios`
+    (sistema = org nula, `npm run db:guia`); `kb_reviews` passa a conferir comando, guia OU roteiro
+    (CHECK de um alvo só). 57 guias (dos 67: fora os 6 de UserGate e 4 de recursos do programa de
+    origem que o SIGPAT ainda não tem — divisão de tela, mapa de monitoramento, alertas por e-mail,
+    cofre de senhas; voltam com FR-08/FR-09). 188 roteiros: 139 de rede (15 tarefas montadas do núcleo
+    da FR-05, em cada plataforma que tem todos os passos; o pfSense só nas 4 que se aplicam) e 49 de
+    Linux (dos 52: `zabbix-agent` virou `monitoring-agent` genérico; 3 duplicados fora). Roteiro de
+    mudança = algum passo com risco acima de Consulta (102). Marcação dos guias lida em blocos
+    (`src/lib/rede/marcacao.ts`) e montada com elementos React, sem HTML cru.
   - Pronto quando: os 67 guias e os 162 roteiros adaptados às plataformas do FR-05, no Manual de TI;
     roteiro de mudança marcado como tal.
 - [ ] **FR-07 · API do app** — livre (depende de FR-02)
