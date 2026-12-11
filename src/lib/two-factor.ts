@@ -1,9 +1,8 @@
 import "server-only";
 import crypto from "node:crypto";
-import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { selar, abrirSelo } from "./selo";
 
-const secret = new TextEncoder().encode(process.env.AUTH_SECRET ?? "dev-secret");
 const COOKIE = "sigpat_2fa";
 /** Tempo para responder o desafio antes de precisar entrar de novo. */
 const VALIDADE_MIN = 5;
@@ -48,11 +47,7 @@ export async function abrirDesafio(
   const conteudo = "tipo" in d
     ? { ...p, tipo: "totp" as const, resposta: 0, pergunta: "" }
     : { ...p, tipo: "conta" as const, resposta: d.resposta, pergunta: d.pergunta };
-  const token = await new SignJWT(conteudo)
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(`${VALIDADE_MIN}m`)
-    .sign(secret);
+  const token = await selar(conteudo, "segundo-fator", `${VALIDADE_MIN}m`);
   const c = await cookies();
   c.set(COOKIE, token, {
     httpOnly: true,
@@ -67,12 +62,8 @@ export async function lerDesafio(): Promise<Pendente | null> {
   const c = await cookies();
   const t = c.get(COOKIE)?.value;
   if (!t) return null;
-  try {
-    const { payload } = await jwtVerify(t, secret);
-    return payload as unknown as Pendente;
-  } catch {
-    return null;
-  }
+  const payload = await abrirSelo(t, "segundo-fator");
+  return payload ? (payload as unknown as Pendente) : null;
 }
 
 export async function fecharDesafio() {

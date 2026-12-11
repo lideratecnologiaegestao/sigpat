@@ -1,8 +1,7 @@
 import "server-only";
-import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { selar, abrirSelo } from "./selo";
 
-const secret = new TextEncoder().encode(process.env.AUTH_SECRET ?? "dev-secret");
 const COOKIE = "sigpat_session";
 
 export type SessionPayload = {
@@ -14,11 +13,7 @@ export type SessionPayload = {
 };
 
 export async function createSession(p: SessionPayload) {
-  const token = await new SignJWT({ ...p })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("7d")
-    .sign(secret);
+  const token = await selar({ ...p }, "sessao", "7d");
   const c = await cookies();
   c.set(COOKIE, token, {
     httpOnly: true,
@@ -33,12 +28,11 @@ export async function getSession(): Promise<SessionPayload | null> {
   const c = await cookies();
   const t = c.get(COOKIE)?.value;
   if (!t) return null;
-  try {
-    const { payload } = await jwtVerify(t, secret);
-    return payload as unknown as SessionPayload;
-  } catch {
-    return null;
-  }
+  // Só o selo de SESSÃO abre a sessão: o da etapa do 2º fator também traz
+  // userId e orgId, e aceitá-lo aqui pulava o código do autenticador.
+  const payload = await abrirSelo(t, "sessao");
+  if (!payload || typeof payload.userId !== "number" || typeof payload.orgId !== "number") return null;
+  return payload as unknown as SessionPayload;
 }
 
 export async function destroySession() {
