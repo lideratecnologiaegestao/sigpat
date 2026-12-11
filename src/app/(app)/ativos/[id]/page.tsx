@@ -19,7 +19,7 @@ import { getOrgSettings } from "@/modules/org-settings";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { SignaturePad } from "@/components/signature-pad";
-import { formatDateTime, formatBRL } from "@/lib/utils";
+import { formatDate, formatDateTime, formatBRL } from "@/lib/utils";
 import { planosDoItem } from "@/modules/maintenance";
 import { opcoesDe, rotulosDe } from "@/modules/tipos";
 import { PlanosPreventivos } from "@/components/planos-preventivos";
@@ -27,7 +27,9 @@ import {
   createScheduleAction, completeScheduleAction, deleteScheduleAction,
 } from "../../manutencao/preventiva/actions";
 import { checkoutAssetAction, checkinAssetAction, deactivateAssetAction } from "../actions";
-import { ChevronLeft, Pencil, LogIn, LogOut, Trash2, QrCode, FileSignature, Copy } from "lucide-react";
+import { ChevronLeft, Pencil, LogIn, LogOut, Trash2, QrCode, FileSignature, Copy, Network } from "lucide-react";
+import { perfilDoBem, trocaVencida } from "@/modules/rede";
+import { nomeDaPlataforma } from "@/lib/rede/plataformas";
 
 const COND: Record<string, string> = {
   good: "Bom", fair: "Regular", damaged: "Danificado", repair: "Em reparo", discard: "Para descarte",
@@ -82,10 +84,13 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
   const modo = modoDoItem(abrangencia, { locationId: a.locationId, departmentId: a.departmentId, companyId: a.companyId, categoryId: a.categoryId });
   if (modo === "fora") notFound();
   // Os botões só aparecem para quem consegue gravar: o resto é recusado na ação.
-  const [podeEditar, podeDesativar, podeDuplicar, podeEntregar, podeReceber] = await Promise.all([
+  const [podeEditar, podeDesativar, podeDuplicar, podeEntregar, podeReceber, veRede, geraRede] = await Promise.all([
     can(s, "asset:update"), can(s, "asset:delete"), can(s, "asset:create"),
     can(s, "asset:checkout"), can(s, "asset:checkin"),
+    can(s, "network:view"), can(s, "network:manage"),
   ]);
+  // perfil de rede (FR-02): só para quem vê a rede; a senha nunca está aqui
+  const rede = veRede ? await perfilDoBem(s.orgId, assetId) : null;
   const daArea = modo === "alterar";
 
   const targets = await checkoutTargets(s.orgId, abrangencia);
@@ -344,6 +349,47 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
         acaoRemover={deleteScheduleAction}
         podeEditar={daArea && podeEditar}
       />
+
+      {/* Rede (FR-02): como o técnico chega ao equipamento */}
+      {veRede && (rede || (daArea && geraRede)) && (
+        <Card className="p-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold"><Network size={16} /> Rede</h2>
+            {daArea && geraRede && (
+              <Button asChild size="sm" variant="outline" className="ml-auto">
+                <Link href={`/ativos/${a.id}/rede`}><Pencil size={14} /> {rede ? "Editar perfil de rede" : "Cadastrar perfil de rede"}</Link>
+              </Button>
+            )}
+          </div>
+          {rede ? (
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              <div><dt className="text-xs text-muted-foreground">Plataforma</dt><dd>{nomeDaPlataforma(rede.platform)}</dd></div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Acesso</dt>
+                <dd className="font-mono text-xs">
+                  {rede.protocol}://{rede.username ? `${rede.username}@` : ""}{rede.host}{rede.port ? `:${rede.port}` : ""}
+                  {rede.serialBaud && rede.protocol === "serial" ? ` · ${rede.serialBaud} bps` : ""}
+                  {rede.intermediario && <span className="block text-muted-foreground">via {rede.intermediario}</span>}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Credencial no cofre</dt>
+                <dd>{rede.credentialRef ?? "—"}{rede.responsavel ? ` · ${rede.responsavel}` : ""}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Última troca</dt>
+                <dd>
+                  {rede.credentialRotatedAt ? formatDate(rede.credentialRotatedAt) : "—"}
+                  {rede.credentialRef && trocaVencida(rede.credentialRotatedAt) && <Badge color="#d97706" className="ml-2">trocar</Badge>}
+                </dd>
+              </div>
+              {rede.readOnly && <div className="sm:col-span-2"><Badge>só consulta no terminal</Badge></div>}
+            </dl>
+          ) : (
+            <p className="text-sm text-muted-foreground">Sem perfil de rede. Cadastre se este bem é um equipamento gerenciável (switch, roteador, firewall, servidor).</p>
+          )}
+        </Card>
+      )}
 
       {/* Histórico / Auditoria do ativo */}
       <Card className="p-4">

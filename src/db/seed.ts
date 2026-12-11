@@ -19,7 +19,7 @@ const RESOURCES = [
   "asset", "movement", "location", "department", "category", "manufacturer",
   "supplier", "asset_model", "status", "user", "role", "org", "audit", "report",
   "contabil", "vehicle", "real_estate", "kit", "person", "tag", "webhook", "license",
-  "trip", "fine",
+  "trip", "fine", "network",
 ];
 const ACTIONS = ["view", "create", "update", "delete", "restore", "checkout", "checkin", "export", "audit", "manage"];
 
@@ -61,6 +61,7 @@ async function main() {
         ACTIONS.map((action) => ({ resource, action, label: `${resource}:${action}` }))),
       // a viagem do próprio condutor (PERF-04)
       { resource: "trip", action: "own", label: "trip:own" },
+      { resource: "network", action: "execute", label: "network:execute" },
     ];
     const perms = await tx.insert(s.permissions).values(permRows).returning();
 

@@ -19,3 +19,4 @@ export * from "./people";
 export * from "./terms";
 export * from "./app";
 export * from "./audit";
+export * from "./rede";

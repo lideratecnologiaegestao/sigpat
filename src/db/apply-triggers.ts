@@ -31,6 +31,8 @@ const DOMAIN_TABLES = [
   "contas_contabeis", "indices_economicos", "indice_valores", "bem_competencias", "fechamentos",
   "vehicle_trips", "vehicle_tires", "vehicle_insurances", "vehicle_parts", "vehicle_fines", "vehicle_docs",
   "tipos", "role_scopes",
+  // FR-02: como o técnico chega ao equipamento (nunca a senha)
+  "net_profiles",
 ];
 
 /**

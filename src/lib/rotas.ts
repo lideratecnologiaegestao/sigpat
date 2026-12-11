@@ -27,6 +27,9 @@ export const PERMISSAO_DA_ROTA: Record<string, string> = {
   "/frota/condutores": "trip:view",
   "/imoveis": "real_estate:view",
   "/licencas": "license:view",
+  // FR-02: rede da TI. Ver os perfis e importar são permissões diferentes.
+  "/rede": "network:view",
+  "/rede/importar": "network:manage",
   "/kits": "kit:view",
 
   "/almoxarifado": "asset:view",

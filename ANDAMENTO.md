@@ -178,7 +178,14 @@ entra, com o aviso de copyright. Decisões do usuário (10/12/2026):*
    Fortinet, pfSense, Linux e SQL), com tudo "Requer conferência" até alguém testar.*
 
 - [x] **FR-01 · Estudo e plano** — feito em 10/12/2026 (`docs/16` §17)
-- [ ] **FR-02 · Perfil de rede do bem e importação** 🟢 — livre
+- [x] **FR-02 · Perfil de rede do bem e importação** — feito em 10/12/2026 (#28)
+  - Entregue: tabela `net_profiles` (migração 0037, auditada), permissões `network:view|create|update|
+    delete|manage|execute` (TI e Administrador recebem tudo pelo `db:permissoes`), quadro **Rede** na
+    ficha do bem, `/ativos/[id]/rede`, `/rede` (lista com aviso de credencial sem troca há 180 dias) e
+    `/rede/importar` (prévia, depois grava; a gravação refaz a prévia no servidor e passa cada bem pelo
+    guarda de área). Bem fora da vista conta como "não achado" na prévia. Endereço único por organização
+    (menos serial); intermediário só SSH e sem ciclo. Plataformas em `src/lib/rede/plataformas.ts`.
+    Aviso MIT em `THIRD_PARTY_NOTICES.md`.
   - Pronto quando:
     - `net_profiles` (plataforma, IP de gerência, protocolo e porta, host intermediário, impressão
       digital, ponteiro da credencial, última troca) aparece na ficha do bem, com `network:view` e

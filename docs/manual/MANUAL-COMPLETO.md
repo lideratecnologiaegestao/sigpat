@@ -6,7 +6,7 @@
 2. **Estrutura da organização** — Filiais em níveis, departamentos, locais, categorias e o catálogo padrão.
 3. **Bens móveis** — Cadastro, etiquetas, folha de etiquetas, cadastro em campo, lote, importação e a ficha do bem.
 4. **Frota** — Veículos, saída e retorno, avaliação do condutor, abastecimento, pneus, seguro, peças e multas.
-5. **Imóveis, licenças e kits** — Bens imóveis, softwares com assentos e conjuntos que saem juntos.
+5. **Imóveis, licenças, rede e kits** — Bens imóveis, softwares com assentos, o acesso de rede aos equipamentos e conjuntos que saem juntos.
 6. **Estoque** — Almoxarifado por quantidade, acessórios e componentes.
 7. **Operação do dia a dia** — Empréstimos, agenda, movimentações, manutenção, solicitações, terminal e inventário.
 8. **Pessoas** — Cadastro de pessoas, tipos próprios da entidade e habilitação de condutor.
@@ -59,7 +59,7 @@ Pessoas não seguem a unidade: elas pertencem a um departamento, não a um ender
 
 A primeira tela depois de entrar é o **Painel**. Ele reúne os números, os gráficos e as pendências do seu dia — o que antes ficava dividido entre duas telas agora está em uma só.
 
-O painel já vem montado conforme o seu acesso: quem cuida do estoque encontra estoque, quem cuida da frota encontra frota, quem responde pela contabilidade encontra a última competência fechada. Ninguém precisa configurar nada para começar a trabalhar.
+O painel já vem montado conforme o seu **perfil**: o Gestor de Patrimônio encontra movimentações, empréstimos atrasados, inventário e bens sem responsável; o Gestor de Frota, viagens atrasadas, documentos vencendo, consumo do mês e multas sem condutor; a Equipe de TI, licenças, garantias e a saúde do sistema; o Contador, a posição contábil e as baixas; a administração e o controle interno, o valor do patrimônio, as baixas e perdas e o ranking por setor. Quem está em mais de um perfil recebe a soma. Ninguém precisa configurar nada para começar a trabalhar.
 
 Para deixá-lo do seu jeito, clique em **Personalizar**, no alto à direita:
 
@@ -67,9 +67,15 @@ Para deixá-lo do seu jeito, clique em **Personalizar**, no alto à direita:
 - **Remover** o que não interessa.
 - **Mover** para cima ou para baixo, definindo a ordem.
 - **Criar atalhos** para as telas que você mais usa; eles aparecem no cartão *Meus atalhos*.
-- **Voltar ao padrão** do seu grupo, quando quiser recomeçar.
+- **Usar o painel do meu perfil**, quando quiser recomeçar do conjunto pronto.
 
 > **Nota —** A personalização é **sua**: não muda o painel de mais ninguém. E os números respeitam a sua área de atuação — o painel nunca soma bens de uma filial que você não administra.
+
+O painel se atualiza **sozinho**: quando alguém registra uma entrega, uma viagem ou uma baixa, os cartões que dependem disso se refazem em poucos segundos, sem recarregar a página. O indicador **Ao vivo** fica abaixo do título; se a conexão cair, aparece **Atualiza a cada minuto** e o painel continua se atualizando nesse ritmo até a conexão voltar.
+
+**Modo TV:** o botão **Modo TV**, ao lado de Personalizar, abre o mesmo painel em tela cheia, sem menu, com letras grandes e os cartões trocando sozinhos a cada 20 segundos. As setas do teclado trocam a tela e a barra de espaço para o rodízio. Se a TV perder contato com o SIGPAT por mais de 3 minutos, aparece um aviso em vermelho dizendo desde quando os números podem estar desatualizados.
+
+Para a **TV da portaria**, crie um usuário só para a TV e dê a ele o papel **Tela de painel (TV)**. Essa conta abre direto no modo TV, não entra nas outras telas e, de início, mostra só contagens (bens, situação, categoria e frota), sem nome de pessoa, tombamento ou valor. Para mudar os cartões, use o botão **Cartões** na própria TV. Não dê esse papel a uma pessoa: ela ficaria presa à TV. A sessão da TV vence em 7 dias, como a de todos; quando vencer, entre de novo.
 
 > **Atenção —** O painel **não mostra a trilha de auditoria**. Ela contém dados pessoais e ferramenta de conferência, não informação de trabalho diário: fica em **Administração › Auditoria**, para quem tem permissão.
 
@@ -320,9 +326,9 @@ O painel de cada veículo soma tudo o que ele consumiu — combustível, manuten
 
 ---
 
-# 5. Imóveis, licenças e kits
+# 5. Imóveis, licenças, rede e kits
 
-> Bens imóveis, softwares com assentos e conjuntos que saem juntos.
+> Bens imóveis, softwares com assentos, o acesso de rede aos equipamentos e conjuntos que saem juntos.
 
 ## Bens imóveis
 
@@ -339,6 +345,23 @@ Quando o imóvel é **alugado ou cedido**, o cadastro guarda o contrato: locador
 Em **Patrimônio › Licenças** cada licença tem um número de **assentos**. Ao atribuir a licença a uma pessoa ou a um computador, um assento é consumido; ao liberar, ele volta.
 
 O relatório de conformidade mostra assentos usados contra o total e o vencimento de cada licença — é a resposta rápida para "estamos usando mais do que compramos?".
+
+## Rede: como chegar a cada equipamento
+
+Switch, roteador, firewall e servidor são bens como os outros, com uma ficha a mais: o **perfil de rede**. Ele diz como o técnico chega ao equipamento — plataforma, endereço de gerência, protocolo (SSH, Telnet ou cabo serial) e porta, usuário de login, host intermediário quando só se alcança passando por outro, e a impressão digital da chave do host.
+
+> **Importante —** **A senha não fica no SIGPAT.** Ela mora no cofre do computador do técnico (o app SIGPAT Rede). O perfil guarda só o **nome da entrada no cofre**, quem responde por ela e quando foi trocada. Credencial sem troca há mais de 180 dias aparece marcada em **Patrimônio › Rede**.
+
+1. Abra a ficha do bem e, no quadro **Rede**, use **Cadastrar perfil de rede**.
+2. Escolha a plataforma e o protocolo e informe o endereço. A porta em branco vira 22 no SSH e 23 no Telnet; na serial, o endereço é a porta do computador (COM3).
+3. Marque **Só consulta** nos equipamentos em que o terminal não deve enviar alteração.
+
+Para muitos de uma vez, use **Patrimônio › Rede › Importar**. Entram planilha CSV, lista em texto (um endereço por linha, com o tombamento ao lado), JSON, o arquivo de configuração do SSH e o arquivo de dispositivos do NetAdminDesk exportado sem senhas. Cada linha precisa achar um bem já cadastrado — pelo tombamento, pelo endereço ou pelo nome exato — e a prévia mostra, antes de gravar, o que acontece com cada uma.
+
+- Endereço que já é de outro bem não entra: o mesmo IP em dois bens é sempre erro de cadastro.
+- Bem que já tem perfil só é alterado se você marcar **Atualizar**; e o que o arquivo não traz (a credencial, por exemplo) fica como estava.
+- Coluna de senha, chave ou comunidade SNMP é descartada sem ser lida, e a prévia diz qual foi.
+- Como em todo o sistema, você só cadastra perfil em bem da sua área; bem de outra área aparece como **Bem de outra área** e fica de fora.
 
 ## Kits
 
