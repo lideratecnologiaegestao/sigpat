@@ -7,10 +7,15 @@ licença, reproduzida abaixo como ela pede.
 
 - Origem: https://github.com/uproxe/NetAdminDesk
 - Licença: MIT
-- Onde: `src/lib/rede/importar.ts` (leitura de CSV e de `ssh_config`, adaptadas
-  ao português e ao modelo do SIGPAT na FR-02). O catálogo de plataformas
-  (`src/lib/rede/plataformas.ts`) reconhece os códigos do NetAdminDesk para
-  importar o arquivo `.nadevices`.
+- Onde (cada arquivo traz o crédito no cabeçalho):
+  - `src/lib/rede/importar.ts` — leitura de CSV e de `ssh_config` (FR-02);
+  - `src/lib/rede/netcalc.ts` — calculadora de sub-rede IPv4 (FR-03);
+  - `src/lib/rede/mac.ts` — leitura e formatos de endereço MAC (FR-03).
+- O catálogo de plataformas (`src/lib/rede/plataformas.ts`) só reconhece os
+  códigos do NetAdminDesk para importar o arquivo `.nadevices`.
+- Os textos foram traduzidos e adaptados para o português; o código roda só no
+  servidor. "NetAdminDesk" é citado para dar o crédito e indicar o formato de
+  arquivo aceito; não indica vínculo nem endosso do autor.
 
 ```
 MIT License

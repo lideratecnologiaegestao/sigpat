@@ -193,7 +193,11 @@ entra, com o aviso de copyright. Decisões do usuário (10/12/2026):*
     - importa CSV, TXT, JSON, `~/.ssh/config` e `.nadevices` com prévia, sem duplicar (IP de gerência
       e patrimônio);
     - nenhum campo aceita senha (teste).
-- [ ] **FR-03 · Calculadora de sub-rede e conversor de MAC** 🟢 — livre
+- [x] **FR-03 · Calculadora de sub-rede e conversor de MAC** — feito em 10/12/2026 (#29)
+  - Entregue: `src/lib/rede/netcalc.ts` e `mac.ts` (porte com os testes do NetAdminDesk traduzidos; MAC
+    ganhou o formato Huawei e a leitura dos bits de grupo/local), tela `/rede/ferramentas` calculada no
+    servidor por GET. Conformidade MIT: `Manual › Licenças de terceiros` (`/manual/licencas`) mostra o
+    `THIRD_PARTY_NOTICES.md`; código adaptado não vai ao navegador (`tests/terceiros.test.ts`).
   - Pronto quando: porte de `netcalc.ts` e `mac.ts` com os testes deles traduzidos; tela em
     Ferramentas de TI; aviso MIT em `THIRD_PARTY_NOTICES.md`.
 - [ ] **FR-04 · Guia de consulta: modelo, busca e Linux + SQL** — livre

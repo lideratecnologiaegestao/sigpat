@@ -3,9 +3,8 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Textarea } from "@/components/form";
-import { ROTULO_DO_FORMATO } from "@/lib/rede/importar";
 import { nomeDaPlataforma } from "@/lib/rede/plataformas";
-import { ROTULO_DA_SITUACAO } from "@/lib/rede/situacao";
+import { ROTULO_DA_SITUACAO, ROTULO_DO_FORMATO } from "@/lib/rede/situacao";
 import { previaDaImportacaoAction, importarAction, type EstadoDaImportacao } from "../actions";
 
 const inicio: EstadoDaImportacao = { etapa: "inicio" };

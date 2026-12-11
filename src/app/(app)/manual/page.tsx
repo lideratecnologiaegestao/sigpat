@@ -74,6 +74,7 @@ export default async function ManualPage() {
       <p className="text-xs text-muted-foreground">
         O mesmo conteúdo está em <code className="rounded bg-muted px-1 py-0.5 font-mono">docs/manual/</code> no
         repositório, em Markdown, para imprimir ou distribuir.
+        {" "}O SIGPAT usa código aberto de terceiros: veja as <Link href="/manual/licencas" className="underline">licenças de terceiros</Link>.
       </p>
     </div>
   );

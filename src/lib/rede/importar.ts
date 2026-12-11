@@ -2,8 +2,8 @@
  * Leitura dos arquivos de equipamentos de rede (FR-02): CSV, TXT, JSON,
  * `~/.ssh/config` e o `.nadevices` do NetAdminDesk.
  *
- * O leitor de CSV (`separarCsv`) e o de `ssh_config` (`lerSshConfig`) foram
- * adaptados de NetAdminDesk (MIT, © 2026 uproxe) — ver THIRD_PARTY_NOTICES.md.
+ * Adaptado de NetAdminDesk (MIT, © 2026 uproxe) — ver THIRD_PARTY_NOTICES.md:
+ * o leitor de CSV (`separarCsv`) e o de `ssh_config` (`lerSshConfig`).
  *
  * Só lê e confere; quem casa cada linha com um bem e grava é src/modules/rede.ts.
  * Coluna de senha, chave ou outro segredo é descartada e listada na prévia:
@@ -12,12 +12,9 @@
 import { reconhecerPlataforma } from "./plataformas";
 import { validarPerfil, type Entrada, type PerfilDeRede } from "./validar";
 
-export type FormatoDeArquivo = "csv" | "txt" | "json" | "ssh-config" | "nadevices";
+import type { FormatoDeArquivo } from "./situacao";
 
-export const ROTULO_DO_FORMATO: Record<FormatoDeArquivo, string> = {
-  csv: "Planilha CSV", txt: "Lista em texto", json: "JSON",
-  "ssh-config": "Configuração do SSH (~/.ssh/config)", nadevices: "NetAdminDesk (.nadevices)",
-};
+export type { FormatoDeArquivo };
 
 export type LinhaLida = {
   /** Linha do arquivo (ou posição na lista do JSON), para o técnico achar. */
