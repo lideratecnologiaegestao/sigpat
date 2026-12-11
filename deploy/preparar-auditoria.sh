@@ -36,9 +36,10 @@ APP=${BANCO}_app
 ENV=/opt/lidera/$AMB/env
 PG=postgres
 
-# psql como superusuário, dentro do contêiner do banco. O usuário vem do
-# próprio contêiner (POSTGRES_USER), não deste script.
-super() { docker exec -i "$PG" sh -c 'exec psql -X -q -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-postgres}" -d postgres "$@"' psql "$@"; }
+# psql como superusuário, dentro do contêiner do banco. Usuário e senha vêm
+# do próprio contêiner (POSTGRES_USER, POSTGRES_PASSWORD) e não saem dele: o
+# soquete local do .4 também pede senha.
+super() { docker exec -i "$PG" sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -q -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-postgres}" -d postgres "$@"' psql "$@"; }
 
 test -d "$ENV" || { echo "ERRO: não achei $ENV"; exit 1; }
 for f in auditoria.env auditoria-migracao.env; do
