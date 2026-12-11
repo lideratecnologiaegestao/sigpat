@@ -1,7 +1,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
-import { SignJWT, jwtVerify } from "jose";
+import { selar, abrirSelo } from "@/lib/selo";
 import { db } from "@/db";
 import {
   assets, locations, netProfiles, netInstallations, netCommands, netConfigBackups, netDiagnostics,
@@ -33,8 +33,6 @@ import type { z } from "zod";
  * o app devolve (comandos, cópias de configuração e diagnósticos).
  */
 
-const segredo = new TextEncoder().encode(process.env.AUTH_SECRET ?? "dev-secret");
-const PUBLICO_DO_DESAFIO = "sigpat-rede:codigo";
 /** Tempo para digitar o código do autenticador depois da senha. */
 export const VALIDADE_DO_DESAFIO_MIN = 5;
 /** Teto por endereço: o MESMO balde da tela de acesso, para o app não virar atalho. */
@@ -95,12 +93,7 @@ export async function entrarNoApp(
     return falha(403, "sem-permissao", "Sua conta não tem acesso à Rede no SIGPAT. Fale com quem administra o sistema.");
   }
 
-  const desafio = await new SignJWT({ uid: u.id, org: u.organizationId })
-    .setProtectedHeader({ alg: "HS256" })
-    .setAudience(PUBLICO_DO_DESAFIO)
-    .setIssuedAt()
-    .setExpirationTime(`${VALIDADE_DO_DESAFIO_MIN}m`)
-    .sign(segredo);
+  const desafio = await selar({ uid: u.id, org: u.organizationId }, "rede-app:codigo", `${VALIDADE_DO_DESAFIO_MIN}m`);
   return { tipo: "codigo", desafio, validadeMin: VALIDADE_DO_DESAFIO_MIN };
 }
 
@@ -119,12 +112,9 @@ export async function confirmarCodigoNoApp(
   dados: { desafio: string; codigo: string; maquina: string; sistema?: string; versao?: string },
   ip: string, agente: string | null,
 ): Promise<Falha | ({ tipo: "ok" } & Conexao)> {
-  let uid: number, org: number;
-  try {
-    const { payload } = await jwtVerify(dados.desafio, segredo, { audience: PUBLICO_DO_DESAFIO });
-    uid = Number(payload.uid); org = Number(payload.org);
-    if (!uid || !org) throw new Error("desafio sem conta");
-  } catch {
+  const selo = await abrirSelo(dados.desafio, "rede-app:codigo");
+  const uid = Number(selo?.uid), org = Number(selo?.org);
+  if (!selo || !uid || !org) {
     return falha(401, "desafio-expirado", "O tempo para digitar o código expirou. Entre novamente.");
   }
 

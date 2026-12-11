@@ -1,8 +1,7 @@
 import "server-only";
-import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { selar, abrirSelo } from "./selo";
 
-const secret = new TextEncoder().encode(process.env.AUTH_SECRET ?? "dev-secret");
 const COOKIE = "sigpat_escolha_org";
 const VALIDADE_MIN = 5;
 
@@ -16,11 +15,7 @@ const VALIDADE_MIN = 5;
  * alheia.
  */
 export async function abrirEscolha(userIds: number[]) {
-  const token = await new SignJWT({ userIds })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(`${VALIDADE_MIN}m`)
-    .sign(secret);
+  const token = await selar({ userIds }, "escolha-organizacao", `${VALIDADE_MIN}m`);
   const c = await cookies();
   c.set(COOKIE, token, {
     httpOnly: true,
@@ -35,13 +30,9 @@ export async function lerEscolha(): Promise<number[] | null> {
   const c = await cookies();
   const t = c.get(COOKIE)?.value;
   if (!t) return null;
-  try {
-    const { payload } = await jwtVerify(t, secret);
-    const ids = (payload as { userIds?: unknown }).userIds;
-    return Array.isArray(ids) ? ids.map(Number).filter(Number.isFinite) : null;
-  } catch {
-    return null;
-  }
+  const payload = await abrirSelo(t, "escolha-organizacao");
+  const ids = (payload as { userIds?: unknown } | null)?.userIds;
+  return Array.isArray(ids) ? ids.map(Number).filter(Number.isFinite) : null;
 }
 
 export async function fecharEscolha() {
