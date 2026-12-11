@@ -4,6 +4,7 @@ import { hash, verify } from "@node-rs/argon2";
 import QRCode from "qrcode";
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { revogarInstalacoesDaPessoa } from "@/modules/rede-revogacao";
 import { withAudit, type AuditContext } from "@/db/context";
 import {
   gerarSegredo, conferirTotp, urlOtpauth,
@@ -52,6 +53,8 @@ export async function iniciarCadastro(ctx: AuditContext, userId: number, email: 
     await tx.update(users)
       .set({ twoFactorSecret: segredo, twoFactorEnabled: false, twoFactorConfirmedAt: null, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
       .where(and(eq(users.id, userId), eq(users.organizationId, ctx.orgId!)));
+    // autenticador novo: os computadores do app SIGPAT Rede entram de novo (FR-07)
+    await revogarInstalacoesDaPessoa(tx, userId, ctx.userId ?? null);
   });
 
   const uri = urlOtpauth(segredo, email);
@@ -101,6 +104,8 @@ export async function desativar(ctx: AuditContext, userId: number, senha: string
       twoFactorConfirmedAt: null, twoFactorBackupCodes: null,
       updatedAt: new Date(), updatedBy: ctx.userId ?? null,
     }).where(and(eq(users.id, userId), eq(users.organizationId, ctx.orgId!)));
+    // sem autenticador, o app SIGPAT Rede não entra — e o que já estava dentro sai (FR-07)
+    await revogarInstalacoesDaPessoa(tx, userId, ctx.userId ?? null);
   });
 }
 

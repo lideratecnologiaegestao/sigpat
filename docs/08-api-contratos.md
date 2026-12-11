@@ -9,6 +9,7 @@
 > | `GET /api/v1/reports/[key]` | Execução de relatório do catálogo |
 > | `GET /api/v1/tags/[code]/resolve` | Resolve etiqueta → registro |
 > | `POST /api/v1/scan/batch` | Lote de leituras (portais, coletores) |
+> | `/api/v1/rede/*` | API do app SIGPAT Rede (FR-07) — ver a seção abaixo |
 >
 > Rotas internas: `/api/scan`, `/api/inventario/count`, `/api/relatorios/[key]`,
 > `/api/termos/[id]/pdf`, `/api/branding/[tipo]`, `/api/media/[...path]`,
@@ -16,6 +17,49 @@
 >
 > As mutações do próprio app são **Server Actions**, não REST. O que segue é o contrato-alvo
 > para quando a API pública for ampliada.
+
+## API do app SIGPAT Rede — `/api/v1/rede/*` (FR-07)
+
+O app de desktop do técnico (docs/16 §17.3) **sai** para o SIGPAT por HTTPS; o SIGPAT nunca entra
+na rede do cliente. Respostas `{ data }` / `{ error: { code, message } }`, sempre `Cache-Control: no-store`.
+
+**Entrar (duas etapas).** O 2º fator do app é o **aplicativo autenticador** (TOTP ou código de
+recuperação), sem exceção: a conta de cabeça da tela de acesso não serve, porque o token vale por
+muito tempo. A senha passa pela mesma conferência da tela de acesso (`src/modules/entrada.ts`):
+bloqueio por conta, tempo igual para e-mail inexistente e o mesmo balde de tentativas por IP.
+
+| Rota | Corpo | Resposta |
+|------|-------|----------|
+| `POST /api/v1/rede/entrar` | `{ email, senha, organizacao? }` | `{ etapa: "codigo", desafio, validadeMin }` ou `{ etapa: "organizacao", organizacoes }` (reenvie com `organizacao`) |
+| `POST /api/v1/rede/entrar/codigo` | `{ desafio, codigo, maquina, sistema?, versao? }` | `201 { token, instalacao, usuario, organizacao }` — o token aparece só aqui |
+
+**Com o token** (`Authorization: Bearer sigpat_rede_…`). Cada computador é uma linha de
+`net_installations` (só o hash do token). A cada chamada valem a conta (ativa, da mesma organização),
+as permissões e a área **do momento**. Limite: 300 chamadas por minuto por instalação.
+
+| Rota | Permissão | Faz |
+|------|-----------|-----|
+| `GET /api/v1/rede/sessao` | — | Quem é, a organização e `permissoes: { ver, executar, gerir }` |
+| `GET /api/v1/rede/equipamentos` | `network:view` | Perfis de rede da área: endereço, protocolo, intermediário, impressão digital, nome da entrada no cofre; `podeAlterar` e `somenteLeitura` |
+| `POST /api/v1/rede/comandos` | `network:execute` | Lote (até 200) de `{ bem, comando, risco?, origem, chave?, codigoDeSaida?, executadoEm }`; tudo ou nada |
+| `POST /api/v1/rede/backups` | `network:execute` | `{ bem, conteudo, capturadoEm }` (até 3 MB); cópia igual à última não vira linha nova |
+| `POST /api/v1/rede/diagnosticos` | `network:execute` | `{ bem, tipo, achados: [{ item, valor?, situacao }], executadoEm }` |
+| `POST /api/v1/rede/sair` | — | Revoga o próprio token |
+
+- **Bem fora da área ou de outra organização** → `404 bem-nao-encontrado`, sem dizer qual dos dois.
+- **Risco:** o servidor reclassifica o comando (`src/lib/rede/risco.ts`) e grava o **maior** entre o
+  dele e o do app. Senhas no texto do comando, na configuração e nos achados são mascaradas de
+  novo no servidor; a saída do comando não sobe.
+- **Token cai sozinho** quando a credencial muda: senha redefinida, autenticador recadastrado ou
+  desligado (`src/modules/rede-revogacao.ts`). Conta desativada também derruba.
+- **Máscara ao guardar** (`src/lib/rede/mascarar.ts`): formatos de cada plataforma (Cisco `7`/`key`,
+  Huawei `cipher`, Aruba CX `plaintext`, FortiGate `ENC` e `set name` da comunidade, MikroTik
+  `chave=valor`, pfSense XML, chave privada PEM, `mysql -p`, `curl -u`…), testados em
+  `tests/rede-mascarar.test.ts`.
+- **Revogar:** a pessoa desconecta os seus computadores em *Configurações › Segurança da conta*; quem
+  tem `network:manage` desconecta qualquer um da organização em *Rede › Computadores*.
+- `net_commands`, `net_config_backups` e `net_diagnostics` são só de acréscimo (auditadas no INSERT);
+  `net_installations` é tabela de domínio.
 
 ## Padrões gerais
 - **Server Actions** (Next.js) para mutações internas do app: recebem input validado por **Zod**, checam RBAC (`assertCan`), executam service, revalidam cache.

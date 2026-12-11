@@ -1,13 +1,12 @@
 "use server";
 import { z } from "zod";
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { headers } from "next/headers";
-import { hash, verify } from "@node-rs/argon2";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { users, organizations } from "@/db/schema";
 import { registrarEvento } from "@/db/evento";
-import { MAX_FALHAS_CONTA, JANELA_CONTA_MIN, falhasRecentes, registrarFalha } from "@/modules/bloqueio-de-login";
+import { conferirSenha, type ContaConferida } from "@/modules/entrada";
 import { createSession } from "@/lib/session";
 import { consumir, liberar } from "@/lib/rate-limit";
 import { getOrgSettings } from "@/modules/org-settings";
@@ -33,17 +32,6 @@ export type LoginState = {
 const MAX_POR_IP = 20;
 const JANELA_IP_MS = 15 * 60_000;
 
-/**
- * Hash descartável usado quando a conta não existe: a verificação roda mesmo assim
- * para que a resposta demore o mesmo tanto, senão o tempo revelaria quais e-mails
- * estão cadastrados.
- */
-let hashFalso: string | null = null;
-async function gastarTempoComoSeFosseReal(senha: string) {
-  hashFalso ??= await hash("senha-inexistente-para-igualar-o-tempo");
-  await verify(hashFalso, senha).catch(() => false);
-}
-
 export async function loginAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const parsed = Schema.safeParse({
     email: formData.get("email"),
@@ -58,67 +46,22 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     return { error: `Muitas tentativas deste dispositivo. Aguarde ${Math.ceil(porIp.esperaSeg / 60)} minuto(s).` };
   }
 
-  // O e-mail é único por organização, não na instalação: a mesma pessoa pode
-  // ter conta na igreja e na escola que rodam aqui. Por isso o acesso começa
-  // com uma lista de candidatas, e não com uma conta só.
-  const candidatas = (await db.select().from(users).where(eq(users.email, parsed.data.email)))
-    .filter((c) => !c.deletedAt && c.activated);
-
+  // A mesma conferência do app SIGPAT Rede (FR-07): bloqueio por conta, tempo
+  // igual para e-mail inexistente, conta homônima em outra organização.
   const orgPedida = Number(formData.get("orgId")) || null;
-  const alvo = orgPedida ? candidatas.filter((c) => c.organizationId === orgPedida) : candidatas;
+  const r = await conferirSenha(parsed.data.email, parsed.data.password, orgPedida, ip, h.get("user-agent") ?? null);
+  if (r.tipo === "erro") return { error: r.erro };
 
-  if (!alvo.length) {
-    await gastarTempoComoSeFosseReal(parsed.data.password);
-    return { error: "Credenciais inválidas." };
-  }
-
-  // Bloqueio por conta, contado em `login_failures` no banco principal (ver o módulo).
-  const falhasDe = falhasRecentes;
-
-  const liberadas = [];
-  for (const c of alvo) {
-    if (await falhasDe(c.id) < MAX_FALHAS_CONTA) liberadas.push(c);
-  }
-  if (!liberadas.length) {
-    return { error: `Conta temporariamente bloqueada por tentativas seguidas. Tente novamente em ${JANELA_CONTA_MIN} minutos.` };
-  }
-
-  // A senha decide qual conta é: contas homônimas em organizações diferentes
-  // têm senhas próprias, e conferir todas evita perguntar "qual organização?"
-  // antes de saber se a pessoa sequer tem a senha certa.
-  const acertos = [];
-  for (const c of liberadas) {
-    if (await verify(c.passwordHash, parsed.data.password).catch(() => false)) acertos.push(c);
-  }
-
-  if (!acertos.length) {
-    const primeira = liberadas[0];
-    await registrarFalha(primeira, ip, h.get("user-agent") ?? null);
-    const restantes = MAX_FALHAS_CONTA - (await falhasDe(primeira.id));
-    return {
-      error: restantes > 0
-        ? `Credenciais inválidas. ${restantes} tentativa(s) antes do bloqueio temporário.`
-        : `Credenciais inválidas. Conta bloqueada por ${JANELA_CONTA_MIN} minutos.`,
-    };
-  }
-
-  if (acertos.length > 1) {
-    await abrirEscolha(acertos.map((a) => a.id));
+  if (r.tipo === "varias") {
+    await abrirEscolha(r.contas.map((a) => a.id));
     const orgs = await db.select({ id: organizations.id, nome: organizations.name })
       .from(organizations)
-      .where(inArray(organizations.id, acertos.map((a) => a.organizationId)));
+      .where(inArray(organizations.id, r.contas.map((a) => a.organizationId)));
     return { organizacoes: orgs.sort((a, b) => a.nome.localeCompare(b.nome)) };
   }
 
-  const u = acertos[0];
-
-  return depoisDaSenha(u, ip, h.get("user-agent"));
+  return depoisDaSenha(r.conta, ip, h.get("user-agent"));
 }
-
-type ContaConferida = {
-  id: number; organizationId: number; name: string; email: string; isSuperAdmin: boolean;
-  twoFactorEnabled: boolean; twoFactorSecret: string | null;
-};
 
 /**
  * Senha correta — daqui em diante decide-se se ainda falta uma etapa.

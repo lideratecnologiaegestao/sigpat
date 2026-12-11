@@ -281,6 +281,13 @@
       "when": 1797007589183,
       "tag": "0039_manual_de_ti",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797014449044,
+      "tag": "0040_api_do_app_rede",
+      "breakpoints": true
     }
   ]
 }

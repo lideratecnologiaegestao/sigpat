@@ -1,5 +1,5 @@
 import {
-  pgTable, bigint, varchar, text, boolean, integer, timestamp, index, uniqueIndex, type AnyPgColumn,
+  pgTable, bigint, varchar, text, boolean, integer, timestamp, jsonb, index, uniqueIndex, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { pk, trail, orgId } from "./_shared";
@@ -48,4 +48,114 @@ export const netProfiles = pgTable("net_profiles", {
   uniqueIndex("net_profiles_asset_vivo_uq").on(t.assetId).where(sql`deleted_at IS NULL`),
   uniqueIndex("net_profiles_host_vivo_uq").on(t.organizationId, t.host)
     .where(sql`deleted_at IS NULL AND protocol <> 'serial'`),
+]);
+
+/**
+ * Instalação do app "SIGPAT Rede" (FR-07, docs/16 §17.3): um computador de um
+ * técnico, com um token próprio.
+ *
+ * O login no app pede o 2º fator e cria UMA linha por computador. Guardamos só
+ * o hash do token: quem lê o banco não se passa pelo app. Revogar é marcar
+ * `revoked_at` — a pessoa revoga as suas em "Segurança da conta", e quem tem
+ * `network:manage` revoga qualquer uma da organização. A cada chamada o token
+ * é conferido de novo junto com a conta (ativa, da mesma organização) e com as
+ * permissões do momento, então tirar a permissão vale na hora.
+ */
+export const netInstallations = pgTable("net_installations", {
+  id: pk(),
+  organizationId: orgId().references(() => organizations.id),
+  userId: bigint("user_id", { mode: "number" }).notNull().references(() => users.id),
+  /** Nome do computador, como o app informou. */
+  machineName: varchar("machine_name", { length: 160 }).notNull(),
+  /** Sistema do computador (windows, macos, linux). */
+  system: varchar("system", { length: 32 }),
+  appVersion: varchar("app_version", { length: 32 }),
+  tokenHash: text("token_hash").notNull(),
+  /** Começo do token, só para a pessoa reconhecer qual é na lista. */
+  prefixo: varchar("prefixo", { length: 16 }).notNull(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  lastIp: varchar("last_ip", { length: 64 }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  revokedBy: bigint("revoked_by", { mode: "number" }).references(() => users.id),
+  ...trail(),
+}, (t) => [
+  uniqueIndex("net_installations_hash_uq").on(t.tokenHash),
+  index("net_installations_user_idx").on(t.organizationId, t.userId, t.revokedAt),
+]);
+
+/** De onde veio o comando que o app executou. */
+export type OrigemDoComando = "guia" | "roteiro" | "digitado";
+
+/**
+ * Comando executado pelo app num equipamento (só acréscimo).
+ *
+ * Registra quem, em qual bem, de qual computador, o texto (com as senhas
+ * mascaradas), o risco e o código de saída. A **saída** do comando não sobe:
+ * pode ter segredo (docs/16 §17.1).
+ */
+export const netCommands = pgTable("net_commands", {
+  id: pk(),
+  organizationId: orgId().references(() => organizations.id),
+  assetId: bigint("asset_id", { mode: "number" }).notNull().references(() => assets.id),
+  profileId: bigint("profile_id", { mode: "number" }).references(() => netProfiles.id),
+  installationId: bigint("installation_id", { mode: "number" }).notNull().references(() => netInstallations.id),
+  userId: bigint("user_id", { mode: "number" }).notNull().references(() => users.id),
+  command: text("command").notNull(),
+  /** info | change | danger | critical — o maior entre o que o app e o servidor calcularam. */
+  risk: varchar("risk", { length: 16 }).notNull(),
+  /** guia | roteiro | digitado */
+  origin: varchar("origin", { length: 16 }).notNull(),
+  /** Chave da entrada do Manual de TI, quando veio do guia ou de um roteiro. */
+  originKey: varchar("origin_key", { length: 160 }),
+  exitCode: integer("exit_code"),
+  executedAt: timestamp("executed_at", { withTimezone: true }).notNull(),
+  ...trail(),
+}, (t) => [
+  index("net_commands_bem_idx").on(t.organizationId, t.assetId, t.executedAt),
+  index("net_commands_inst_idx").on(t.installationId),
+]);
+
+/**
+ * Cópia da configuração de um equipamento (só acréscimo), com os segredos
+ * mascarados no computador do técnico antes de sair (FR-11). O diff é
+ * calculado na tela; aqui fica o texto, o hash e o tamanho.
+ */
+export const netConfigBackups = pgTable("net_config_backups", {
+  id: pk(),
+  organizationId: orgId().references(() => organizations.id),
+  assetId: bigint("asset_id", { mode: "number" }).notNull().references(() => assets.id),
+  profileId: bigint("profile_id", { mode: "number" }).references(() => netProfiles.id),
+  installationId: bigint("installation_id", { mode: "number" }).notNull().references(() => netInstallations.id),
+  userId: bigint("user_id", { mode: "number" }).notNull().references(() => users.id),
+  content: text("content").notNull(),
+  /** sha256 do conteúdo, em hexadecimal. */
+  contentHash: varchar("content_hash", { length: 64 }).notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  capturedAt: timestamp("captured_at", { withTimezone: true }).notNull(),
+  ...trail(),
+}, (t) => [
+  index("net_config_backups_bem_idx").on(t.organizationId, t.assetId, t.capturedAt),
+]);
+
+/**
+ * Execução de um diagnóstico pelo app (só acréscimo): qual perfil de
+ * diagnóstico, os achados e, quando houver, a comparação com a anterior (FR-12).
+ */
+export const netDiagnostics = pgTable("net_diagnostics", {
+  id: pk(),
+  organizationId: orgId().references(() => organizations.id),
+  assetId: bigint("asset_id", { mode: "number" }).notNull().references(() => assets.id),
+  profileId: bigint("profile_id", { mode: "number" }).references(() => netProfiles.id),
+  installationId: bigint("installation_id", { mode: "number" }).notNull().references(() => netInstallations.id),
+  userId: bigint("user_id", { mode: "number" }).notNull().references(() => users.id),
+  /** Perfil de diagnóstico (ex.: switch-saude, linux-disco). */
+  kind: varchar("kind", { length: 64 }).notNull(),
+  /** Achados: [{ item, valor, situacao }], no formato que o app envia. */
+  findings: jsonb("findings").notNull(),
+  /** Pior situação entre os achados: ok | atencao | falha. */
+  status: varchar("status", { length: 16 }).notNull(),
+  executedAt: timestamp("executed_at", { withTimezone: true }).notNull(),
+  ...trail(),
+}, (t) => [
+  index("net_diagnostics_bem_idx").on(t.organizationId, t.assetId, t.executedAt),
 ]);
