@@ -167,6 +167,88 @@ no AD sem aprovação registrada; DPO aprovou o registro.
 
 ---
 
+## FR · Frente paralela: rede — o NetAdminDesk no SIGPAT (desde 10/12/2026)
+
+*Plano em `docs/16`, seção 17. O NetAdminDesk (`uproxe/NetAdminDesk`, v1.6.0) é **MIT**: o código
+entra, com o aviso de copyright. Decisões do usuário (10/12/2026):*
+
+1. *o terminal fica num app de desktop "SIGPAT Rede", e a nuvem nunca guarda acesso à rede do cliente;*
+2. *o cofre de senhas fica no computador do técnico, e o SIGPAT guarda só o ponteiro;*
+3. *o guia de consulta é adaptado ao Brasil (Cisco, HPE Aruba, Huawei, Intelbras, TP-Link, MikroTik,
+   Fortinet, pfSense, Linux e SQL), com tudo "Requer conferência" até alguém testar.*
+
+- [x] **FR-01 · Estudo e plano** — feito em 10/12/2026 (`docs/16` §17)
+- [ ] **FR-02 · Perfil de rede do bem e importação** 🟢 — livre
+  - Pronto quando:
+    - `net_profiles` (plataforma, IP de gerência, protocolo e porta, host intermediário, impressão
+      digital, ponteiro da credencial, última troca) aparece na ficha do bem, com `network:view` e
+      `network:manage` e a área da PERF;
+    - importa CSV, TXT, JSON, `~/.ssh/config` e `.nadevices` com prévia, sem duplicar (IP de gerência
+      e patrimônio);
+    - nenhum campo aceita senha (teste).
+- [ ] **FR-03 · Calculadora de sub-rede e conversor de MAC** 🟢 — livre
+  - Pronto quando: porte de `netcalc.ts` e `mac.ts` com os testes deles traduzidos; tela em
+    Ferramentas de TI; aviso MIT em `THIRD_PARTY_NOTICES.md`.
+- [ ] **FR-04 · Guia de consulta: modelo, busca e Linux + SQL** — livre
+  - Pronto quando:
+    - `kb_commands` com plataforma, risco (porte de `risk.ts`), origem e situação;
+    - a busca em português acha por radical, apelido e erro de digitação;
+    - as 406 entradas de Linux e as 210 de SQL traduzidas, todas "requer conferência";
+    - a pessoa marca "conferido" (fica quem e quando).
+- [ ] **FR-05 · Guia de consulta: redes por plataforma brasileira** — livre (depende de FR-04)
+  - Pronto quando: Cisco, HPE Aruba, Huawei, Intelbras, TP-Link, MikroTik, Fortinet e pfSense, cada
+    uma com o mesmo núcleo (VLAN, porta, trunk, PoE, MAC, salvar, backup); UserGate e OSNOVO fora.
+- [ ] **FR-06 · Guias de aprendizado e roteiros** — livre (depende de FR-05)
+  - Pronto quando: os 67 guias e os 162 roteiros adaptados às plataformas do FR-05, no Manual de TI;
+    roteiro de mudança marcado como tal.
+- [ ] **FR-07 · API do app** — livre (depende de FR-02)
+  - Pronto quando:
+    - o login no app pede o 2º fator e cria um token por instalação (`net_installations`), revogável;
+    - a lista de equipamentos respeita a área;
+    - o app envia comandos, backups e diagnósticos;
+    - um token revogado ou de outra organização é recusado (teste de integração).
+- [ ] **FR-08 · App "SIGPAT Rede": base** — livre (depende de FR-07)
+  - Onde: repositório próprio (`sigpat-rede`), fork do NetAdminDesk com o `LICENSE` original.
+  - Pronto quando:
+    - em português, com a marca;
+    - SSH, Telnet e COM, com abas, tela dividida e "enviar para todas" com aviso;
+    - chave do host conferida, host intermediário, somente leitura;
+    - ping, traceroute e teste de porta;
+    - a troca de impressão digital vira alerta no SIGPAT.
+- [ ] **FR-09 · Cofre local e ponteiro no SIGPAT** — livre (depende de FR-08)
+  - Pronto quando: o cofre do NetAdminDesk mantido (AES-256-GCM, scrypt, bloqueio, área de
+    transferência limpa em 20 s); importa KeePass, KeePassXC, Bitwarden, Chrome, Edge, Firefox e
+    LastPass; para o SIGPAT só vai o ponteiro e a data da troca (teste: nenhuma senha no tráfego).
+- [ ] **FR-10 · Executar do guia, com risco e registro** — livre (depende de FR-04 e FR-08)
+  - Pronto quando: modelos `{{VLAN}}`…, compatibilidade, risco e confirmação; `net_commands`
+    registra sem a saída; lote de mudança só com liberação no SIGPAT.
+- [ ] **FR-11 · Backup de configuração e diff** — livre (depende de FR-08)
+  - Pronto quando: segredos mascarados antes de enviar (teste com configuração de cada plataforma);
+    histórico e diff na ficha do bem.
+- [ ] **FR-12 · Diagnósticos com histórico** — livre (depende de FR-08)
+  - Pronto quando: os perfis de switch, Linux e banco de dados, só leitura; resultado e comparação na
+    ficha do bem.
+- [ ] **FR-13 · Achar e rastrear MAC** — livre (depende de FR-08)
+  - Pronto quando: a tabela MAC, o ARP e o CDP/LLDP levam o MAC ao bem, à porta e à sala.
+- [ ] **FR-14 · SFTP, túneis e chave ed25519** — livre (depende de FR-08)
+- [ ] **FR-15 · Monitoramento: o código do NetAdminDesk na F6** — livre (soma com F6-02, F6-03, F6-05 e F6-07)
+  - Pronto quando: `snmp.ts`, o receptor de traps e as regras de falha no coletor do gateway; o app
+    coleta onde não há gateway; o mapa vira a planta da F6-07.
+- [ ] **FR-16 · Instaladores assinados** — livre (depende de FR-08)
+  - Pronto quando: Windows, macOS e Linux assinados, com soma SHA-256 e atualização; sem
+    certificado de assinatura de código, só uso interno.
+- [ ] **FR-17 · Terminal no celular (Android)** — por último
+
+**Portão FR:**
+- um técnico entra no app com o login do SIGPAT e vê só os equipamentos da área dele;
+- abre SSH num switch de laboratório e executa um comando do guia com risco e confirmação;
+- o comando aparece no registro do SIGPAT;
+- o backup chega sem nenhum segredo legível;
+- nenhuma senha passa pelo SIGPAT (captura do tráfego);
+- revogar a instalação corta o app na hora.
+
+---
+
 ## AUD · Auditoria em banco separado (desde 09/12/2026)
 
 *Decisão da direção: tudo fica guardado para sempre e tudo vai para a auditoria, num **banco de
