@@ -63,6 +63,16 @@ export function entradasDoSistema(): LinhaDoSistema[] {
   ];
 }
 
+/**
+ * JSON com as chaves em ordem: o jsonb do Postgres devolve as chaves na ordem
+ * dele (as curtas primeiro), e a comparação simples via tudo como alterado.
+ */
+export function canonico(v: unknown): string {
+  return JSON.stringify(v, (_k, x: unknown) => (x && typeof x === "object" && !Array.isArray(x)
+    ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+    : x));
+}
+
 const CAMPOS = ["kind", "platform", "category", "title", "command", "template", "description",
   "details", "tags", "risk", "basic", "contentHash"] as const;
 
@@ -90,7 +100,7 @@ export async function sincronizarGuia(tx: Tx) {
   for (const q of queremos) {
     const t = porChave.get(q.key);
     if (!t) continue;
-    const mudou = CAMPOS.some((c) => JSON.stringify(t[c]) !== JSON.stringify(q[c]));
+    const mudou = CAMPOS.some((c) => canonico(t[c]) !== canonico(q[c]));
     if (!mudou && !t.deletedAt) { iguais++; continue; }
     await tx.update(kbCommands).set({ ...q, deletedAt: null, deletedBy: null, updatedAt: new Date() })
       .where(eq(kbCommands.id, t.id));
