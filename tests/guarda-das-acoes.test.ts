@@ -54,6 +54,7 @@ const EXCECOES: Record<string, string> = {
   "(app)/rfid/actions.ts::simulateScanAction": "só registra a leitura; não altera o bem",
   "(app)/rfid/dispositivos/actions.ts::criarDispositivoAction": "leitor RFID é da organização (org:manage)",
   "(app)/rfid/dispositivos/actions.ts::revogarDispositivoAction": "leitor RFID é da organização (org:manage)",
+  "(app)/rede/instalacoes/actions.ts::revogarInstalacaoAction": "computador com o app é da pessoa, não de uma área (network:manage); revogar só tira acesso (FR-07)",
   "(app)/rede/actions.ts::previaDaImportacaoAction": "só lê; bem fora da vista conta como não achado, e a gravação passa pelo guarda linha a linha (FR-02)",
   "(app)/solicitacoes/actions.ts::createRequestAction": "pedir é de todos e não altera nada (PERF-06); quem decide passa pelo guarda",
 };

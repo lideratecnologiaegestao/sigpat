@@ -239,7 +239,18 @@ entra, com o aviso de copyright. Decisões do usuário (10/12/2026):*
     (`src/lib/rede/marcacao.ts`) e montada com elementos React, sem HTML cru.
   - Pronto quando: os 67 guias e os 162 roteiros adaptados às plataformas do FR-05, no Manual de TI;
     roteiro de mudança marcado como tal.
-- [ ] **FR-07 · API do app** — livre (depende de FR-02)
+- [x] **FR-07 · API do app** — feito em 11/12/2026 (branch `feature/fr-07-api-do-app`)
+  - Entregue: `/api/v1/rede/*` (contrato no `docs/08`). Entrada em duas etapas — senha pela mesma
+    conferência da tela de acesso (`src/modules/entrada.ts`: bloqueio por conta e o mesmo balde por
+    IP) e depois o código do **aplicativo autenticador** (sem ele o app não entra; a conta de cabeça
+    não vale como 2º fator). Token `sigpat_rede_…` por computador em `net_installations` (só o hash),
+    conferido a cada chamada com a conta, as permissões e a área do momento; revoga em *Segurança da
+    conta* (os seus) ou em *Rede › Computadores* (`network:manage`, todos). Lista de equipamentos com
+    `podeAlterar`/`somenteLeitura`. Registros só de acréscimo: `net_commands` (risco = maior entre o do
+    app e o do servidor; senha mascarada; sem a saída), `net_config_backups` (mascara de novo; cópia
+    igual à última não repete) e `net_diagnostics`. Bem fora da área ou de outra organização → 404.
+    A máscara do que fica guardado (`src/lib/rede/mascarar.ts`) cobre o formato de cada plataforma, com
+    teste. O token cai quando a senha é redefinida ou o autenticador é recadastrado/desligado.
   - Pronto quando:
     - o login no app pede o 2º fator e cria um token por instalação (`net_installations`), revogável;
     - a lista de equipamentos respeita a área;

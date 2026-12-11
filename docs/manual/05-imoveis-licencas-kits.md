@@ -58,6 +58,10 @@ O guia de consulta é a parte de busca do **Manual de TI**, que tem mais duas: o
 
 > **Nota —** Todo comando nasce **Requer conferência**: o conteúdo foi traduzido e ninguém da sua equipe o testou ainda. Quem testou num equipamento abre o comando e clica em **Marcar como conferido** — fica registrado quem conferiu, quando e onde. Se o comando mudar numa atualização do sistema, ele volta a pedir conferência sozinho.
 
+O terminal fica no app **SIGPAT Rede**, instalado no computador do técnico. Ele entra com o login do SIGPAT e o **código do aplicativo autenticador** — sem o autenticador ativo em **Configurações › Segurança da conta**, o app não entra. Cada computador recebe um acesso próprio e vê só os equipamentos da área da pessoa; o que está fora da área de alteração vem como somente leitura. O app devolve ao SIGPAT os comandos executados (com as senhas mascaradas e sem a saída), as cópias de configuração e os diagnósticos.
+
+> **Nota —** Perdeu o notebook ou trocou de computador? Em **Configurações › Segurança da conta**, no quadro **Computadores com o SIGPAT Rede**, clique em **Desconectar**: o acesso daquele computador deixa de funcionar na hora. Quem gere a rede vê e desconecta os computadores de toda a equipe em **Patrimônio › Rede › Computadores**.
+
 <a id="kits"></a>
 
 ## Kits

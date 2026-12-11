@@ -37,6 +37,8 @@ const DOMAIN_TABLES = [
   "kb_commands",
   "kb_guides",
   "kb_scenarios",
+  // FR-07: cada computador com o app SIGPAT Rede (token por instalação, revogável)
+  "net_installations",
 ];
 
 /**
@@ -45,7 +47,11 @@ const DOMAIN_TABLES = [
  * audit_log; com a trilha num banco separado (docs/20) e a decisão de auditar
  * tudo, passam a entrar.
  */
-const APPEND_ONLY_TABLES = ["tag_scans", "webhook_deliveries", "login_failures", "kb_reviews"];
+const APPEND_ONLY_TABLES = [
+  "tag_scans", "webhook_deliveries", "login_failures", "kb_reviews",
+  // FR-07: o que o app SIGPAT Rede devolve — comandos, cópias de configuração e diagnósticos
+  "net_commands", "net_config_backups", "net_diagnostics",
+];
 
 export async function aplicarTriggers(url: string, { silencioso = false } = {}) {
   const registrar = (m: string) => { if (!silencioso) console.log(m); };

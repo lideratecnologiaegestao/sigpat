@@ -5,6 +5,7 @@ import { hash } from "@node-rs/argon2";
 import { db } from "@/db";
 import { passwordResets, users, organizations } from "@/db/schema";
 import { registrarEvento } from "@/db/evento";
+import { revogarInstalacoesDaPessoa } from "@/modules/rede-revogacao";
 import { withAudit } from "@/db/context";
 
 /** Validade do link enviado por e-mail. */
@@ -94,6 +95,8 @@ export async function redefinir(token: string, novaSenha: string, ip: string | n
     await tx.update(passwordResets)
       .set({ usedAt: new Date(), updatedAt: new Date(), updatedBy: pedido.userId })
       .where(eq(passwordResets.id, pedido.id));
+    // senha nova: os computadores do app SIGPAT Rede entram de novo (FR-07)
+    await revogarInstalacoesDaPessoa(tx, pedido.userId, pedido.userId);
     // registra explicitamente para a trilha, já que a troca de senha é evento sensível
     await registrarEvento(tx, {
       organizationId: u?.orgId ?? null, tableName: "users", recordId: pedido.userId,

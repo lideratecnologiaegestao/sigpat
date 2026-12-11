@@ -30,6 +30,8 @@ export const PERMISSAO_DA_ROTA: Record<string, string> = {
   // FR-02: rede da TI. Ver os perfis e importar são permissões diferentes.
   "/rede": "network:view",
   "/rede/importar": "network:manage",
+  // FR-07: computadores com o app SIGPAT Rede (cada um revoga os seus em Segurança da conta)
+  "/rede/instalacoes": "network:manage",
   "/kits": "kit:view",
 
   "/almoxarifado": "asset:view",
