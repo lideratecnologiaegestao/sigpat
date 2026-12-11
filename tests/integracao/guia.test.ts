@@ -25,15 +25,16 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("guia de consulta (FR-04)", () 
     await withAudit(c.ctx, (tx) => sincronizarGuia(tx));
   });
 
-  it("a sincronização leva as 616 entradas e é idempotente", async () => {
+  it("a sincronização leva todas as entradas do sistema e é idempotente", async () => {
     const esperadas = entradasDoSistema();
-    expect(esperadas).toHaveLength(616);
+    const total = esperadas.length;
+    expect(total).toBeGreaterThan(616);
     const [n] = await db.select({ n: sql<number>`count(*)::int` }).from(kbCommands)
       .where(and(isNull(kbCommands.organizationId), isNull(kbCommands.deletedAt)));
-    expect(n.n).toBe(616);
+    expect(n.n).toBe(total);
 
     const deNovo = await withAudit(c.ctx, (tx) => sincronizarGuia(tx));
-    expect(deNovo).toMatchObject({ criadas: 0, alteradas: 0, retiradas: 0, iguais: 616 });
+    expect(deNovo).toMatchObject({ criadas: 0, alteradas: 0, retiradas: 0, iguais: total });
   });
 
   it("a busca entende radical, apelido e erro de digitação", async () => {

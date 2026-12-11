@@ -21,4 +21,6 @@ export interface EntradaDoGuia {
   /** Risco fixado à mão no conteúdo; sem ele, vale o calculado (src/lib/rede/risco.ts). */
   risco?: NivelDoGuia;
   basico?: boolean;
+  /** Tópico do núcleo de redes que a entrada cobre (FR-05), ver nucleo.ts. */
+  nucleo?: string;
 }

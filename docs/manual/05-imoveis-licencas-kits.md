@@ -52,6 +52,8 @@ Na tela **Rede**, o botão **Ferramentas** abre a **calculadora de sub-rede** �
 
 O botão **Guia de consulta** reúne centenas de comandos de Linux e de bancos de dados (MySQL, MariaDB e PostgreSQL): o comando, para que serve, as opções, exemplos, onde digitar e quem pode. Escreva o que você quer fazer, do seu jeito — a busca entende "reiniciar", "reiniciando" e "reboot", apelidos como "postgres" e pequenos erros de digitação. Cada comando traz o **risco**: Consulta (só mostra), Alteração, Perigoso (pode parar um serviço ou apagar dados) e Crítico (pode destruir dados ou derrubar o equipamento).
 
+O guia também traz os equipamentos de rede: **Cisco** (IOS e linha Small Business), **HPE Aruba** (ArubaOS-Switch e AOS-CX), **Huawei**, **Intelbras**, **TP-Link**, **MikroTik**, **Fortinet** e **pfSense**. Todas têm o mesmo núcleo — ver as portas, criar VLAN, porta de acesso e tronco, PoE, achar um MAC, salvar e fazer backup —, e o botão **Redes por plataforma** mostra esse núcleo numa tabela, com o comando de cada fabricante lado a lado. Onde aparece um traço, a plataforma não faz aquilo pela linha de comando: passe o mouse para ver o motivo e onde se faz pela tela web. Cada comando diz **a base** dele (o manual do fabricante, ou a versão que pede cuidado); antes de usar num equipamento, confira o modelo e a versão.
+
 > **Nota —** Todo comando nasce **Requer conferência**: o conteúdo foi traduzido e ninguém da sua equipe o testou ainda. Quem testou num equipamento abre o comando e clica em **Marcar como conferido** — fica registrado quem conferiu, quando e onde. Se o comando mudar numa atualização do sistema, ele volta a pedir conferência sozinho.
 
 <a id="kits"></a>

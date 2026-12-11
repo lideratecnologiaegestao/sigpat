@@ -167,3 +167,24 @@ export async function registrarConferencia(
     });
   });
 }
+
+/**
+ * O núcleo de redes (FR-05) lado a lado: para cada tópico e plataforma, a
+ * entrada que o cobre (com o risco e a conferência) — ou nada, quando a
+ * plataforma não tem o equivalente na linha de comando.
+ */
+export async function matrizDoNucleo(orgId: number) {
+  const linhas = await db.select({
+    id: kbCommands.id, platform: kbCommands.platform, risk: kbCommands.risk,
+    contentHash: kbCommands.contentHash, nucleo: sql<string | null>`${kbCommands.details} ->> 'nucleo'`,
+  }).from(kbCommands).where(and(visivel(orgId), eq(kbCommands.kind, "switch"), isNull(kbCommands.organizationId)));
+  const confs = await conferenciasDa(orgId);
+  const celulas = new Map<string, { id: number; risk: string; conferido: boolean }>();
+  for (const l of linhas) {
+    if (!l.nucleo) continue;
+    celulas.set(`${l.nucleo}|${l.platform}`, {
+      id: l.id, risk: l.risk, conferido: situacao(l.contentHash, confs.get(l.id)).conferido,
+    });
+  }
+  return celulas;
+}

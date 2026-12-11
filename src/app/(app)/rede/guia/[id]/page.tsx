@@ -107,6 +107,7 @@ export default async function EntradaDoGuiaPage({
             {d.pacote && <p><span className="text-muted-foreground">Pacote:</span> <span className="font-mono">{d.pacote}</span></p>}
             {d.relacionados?.length ? <p><span className="text-muted-foreground">Veja também:</span> <span className="font-mono">{d.relacionados.join(", ")}</span></p> : null}
             {d.documentacao && <p><span className="text-muted-foreground">Documentação:</span> <span className="font-mono">{d.documentacao}</span></p>}
+            {d.premissa && <p><span className="text-muted-foreground">Base deste comando:</span> {d.premissa}</p>}
           </Card>
 
           <Card className="flex flex-col gap-3 p-5">

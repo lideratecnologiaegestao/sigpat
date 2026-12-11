@@ -4,6 +4,7 @@ import { kbCommands } from "./schema";
 import type { Tx } from "./context";
 import { GUIA_LINUX } from "../conteudo/guia/linux";
 import { GUIA_SQL } from "../conteudo/guia/sql";
+import { GUIA_REDES } from "../conteudo/guia/redes";
 import type { EntradaDoGuia, TipoDoGuia } from "../conteudo/guia/tipos";
 import { classificarComando } from "../lib/rede/risco";
 
@@ -37,9 +38,10 @@ interface LinhaDoSistema {
   contentHash: string;
 }
 
-function paraLinha(kind: "linux" | "sql", e: EntradaDoGuia): LinhaDoSistema {
+function paraLinha(kind: TipoDoGuia, e: EntradaDoGuia): LinhaDoSistema {
   return {
-    key: `${kind}:${e.id}`,
+    // nas redes o mesmo tópico existe em cada plataforma: a chave leva a plataforma
+    key: kind === "switch" ? `switch:${e.plataforma}:${e.id}` : `${kind}:${e.id}`,
     kind,
     platform: e.plataforma,
     category: e.categoria,
@@ -47,7 +49,7 @@ function paraLinha(kind: "linux" | "sql", e: EntradaDoGuia): LinhaDoSistema {
     command: e.comando,
     template: e.modelo ?? null,
     description: e.descricao,
-    details: e.detalhes,
+    details: e.nucleo ? { ...e.detalhes, nucleo: e.nucleo } : e.detalhes,
     tags: e.tags,
     risk: e.risco ?? classificarComando(e.comando, kind).nivel,
     basic: e.basico ?? false,
@@ -60,6 +62,7 @@ export function entradasDoSistema(): LinhaDoSistema[] {
   return [
     ...GUIA_LINUX.map((e) => paraLinha("linux", e)),
     ...GUIA_SQL.map((e) => paraLinha("sql", e)),
+    ...GUIA_REDES.map((e) => paraLinha("switch", e)),
   ];
 }
 
