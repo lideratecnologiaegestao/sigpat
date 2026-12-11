@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { kbCommands, kbGuides, kbReviews, kbScenarios, users } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
@@ -288,8 +288,7 @@ export async function roteiroDoManual(orgId: number, id: number) {
   const entradas = new Map<string, { id: number; conferido: boolean }>();
   if (chaves.length) {
     const linhas = await db.select({ id: kbCommands.id, key: kbCommands.key, contentHash: kbCommands.contentHash })
-      .from(kbCommands).where(and(visivel(orgId), isNull(kbCommands.organizationId),
-        sql`${kbCommands.key} = ANY(${chaves})`));
+      .from(kbCommands).where(and(visivel(orgId), isNull(kbCommands.organizationId), inArray(kbCommands.key, chaves)));
     const confs = await conferenciasDa(orgId);
     for (const l of linhas) entradas.set(l.key, { id: l.id, conferido: situacao(l.contentHash, confs.get(l.id)).conferido });
   }
