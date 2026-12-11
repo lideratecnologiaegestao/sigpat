@@ -200,7 +200,14 @@ entra, com o aviso de copyright. Decisões do usuário (10/12/2026):*
     `THIRD_PARTY_NOTICES.md`; código adaptado não vai ao navegador (`tests/terceiros.test.ts`).
   - Pronto quando: porte de `netcalc.ts` e `mac.ts` com os testes deles traduzidos; tela em
     Ferramentas de TI; aviso MIT em `THIRD_PARTY_NOTICES.md`.
-- [ ] **FR-04 · Guia de consulta: modelo, busca e Linux + SQL** — livre
+- [x] **FR-04 · Guia de consulta: modelo, busca e Linux + SQL** — feito em 11/12/2026 (branch `feature/fr-04-guia`)
+  - Entregue: `kb_commands` (entradas do sistema com `organization_id` nulo, iguais para todas; as da
+    organização com o dela) e `kb_reviews` (só acréscimo: quem conferiu, quando, para qual hash do comando);
+    `npm run db:guia` sincroniza o conteúdo a cada publicação; telas `/rede/guia` e `/rede/guia/[id]`;
+    `src/lib/rede/risco.ts` (porte do `risk.ts`, sem UserGate) e `src/lib/rede/busca.ts` (radical,
+    apelidos e erro de digitação em português). As 616 entradas (418 de Linux, 198 de SQL; o plano dizia
+    406 + 210 pela contagem por arquivo) foram traduzidas e adaptadas (fuso, locale, `ya.ru`, `ivanov`,
+    CP1251, RED OS). Conferir é `network:execute`; mudou o comando, volta a "requer conferência".
   - Pronto quando:
     - `kb_commands` com plataforma, risco (porte de `risk.ts`), origem e situação;
     - a busca em português acha por radical, apelido e erro de digitação;

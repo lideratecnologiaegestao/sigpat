@@ -10,7 +10,12 @@ licença, reproduzida abaixo como ela pede.
 - Onde (cada arquivo traz o crédito no cabeçalho):
   - `src/lib/rede/importar.ts` — leitura de CSV e de `ssh_config` (FR-02);
   - `src/lib/rede/netcalc.ts` — calculadora de sub-rede IPv4 (FR-03);
-  - `src/lib/rede/mac.ts` — leitura e formatos de endereço MAC (FR-03).
+  - `src/lib/rede/mac.ts` — leitura e formatos de endereço MAC (FR-03);
+  - `src/lib/rede/risco.ts` — classificação do risco de um comando (FR-04);
+  - `src/lib/rede/busca.ts` e `src/lib/rede/busca-dicionario.ts` — busca do guia de consulta, com o
+    radical e os apelidos refeitos para o português (FR-04);
+  - `src/conteudo/guia/linux.ts` e `src/conteudo/guia/sql.ts` — as entradas do guia de consulta de
+    Linux e de bancos de dados, traduzidas do russo e adaptadas ao Brasil (FR-04).
 - O catálogo de plataformas (`src/lib/rede/plataformas.ts`) só reconhece os
   códigos do NetAdminDesk para importar o arquivo `.nadevices`.
 - Os textos foram traduzidos e adaptados para o português; o código roda só no

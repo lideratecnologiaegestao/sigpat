@@ -33,6 +33,8 @@ const DOMAIN_TABLES = [
   "tipos", "role_scopes",
   // FR-02: como o técnico chega ao equipamento (nunca a senha)
   "net_profiles",
+  // FR-04: guia de consulta (entradas do sistema e da organização)
+  "kb_commands",
 ];
 
 /**
@@ -41,7 +43,7 @@ const DOMAIN_TABLES = [
  * audit_log; com a trilha num banco separado (docs/20) e a decisão de auditar
  * tudo, passam a entrar.
  */
-const APPEND_ONLY_TABLES = ["tag_scans", "webhook_deliveries", "login_failures"];
+const APPEND_ONLY_TABLES = ["tag_scans", "webhook_deliveries", "login_failures", "kb_reviews"];
 
 export async function aplicarTriggers(url: string, { silencioso = false } = {}) {
   const registrar = (m: string) => { if (!silencioso) console.log(m); };
