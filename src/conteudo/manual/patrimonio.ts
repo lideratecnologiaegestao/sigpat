@@ -480,6 +480,11 @@ export const OUTROS_BENS: Capitulo = {
             "Como em todo o sistema, você só cadastra perfil em bem da sua área; bem de outra área aparece como **Bem de outra área** e fica de fora.",
           ],
         },
+        {
+          t: "p",
+          texto:
+            "Na tela **Rede**, o botão **Ferramentas** abre a **calculadora de sub-rede** — aceita 10.0.5.17/26, a máscara (255.255.255.192) ou o wildcard de ACL (0.0.0.63); mostra rede, broadcast, faixa de hosts e o tipo do endereço; divide a rede em sub-redes e diz o menor prefixo para uma quantidade de hosts — e o **conversor de MAC**, que escreve o endereço no formato de cada fabricante e acha os MACs no texto colado de uma tabela MAC ou ARP. Nada ali é gravado; o endereço da página pode ser enviado a um colega com o cálculo pronto.",
+        },
       ],
     },
     {
