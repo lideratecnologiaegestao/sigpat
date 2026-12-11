@@ -300,6 +300,11 @@ produção.*
     `/auditoria`, ordem de restauração no `deploy/LEIA-ME.md`.
   - Produção, quando autorizada: criar `sigpat_auditoria` + papéis, `env/auditoria.env` e
     `env/auditoria-migracao.env`, instalar o vigia (`@sigpat`), dump antes, publicar.
+  - **11/12/2026: produção preparada** a pedido do usuário (antes do portão de 17/12):
+    `deploy/preparar-auditoria.sh` (banco, papéis e os dois env, no servidor, uma vez),
+    `publicar.sh` com `pg_dump` conferido antes das migrações (ensaio em produção: 376 KB) e o
+    vigia `@sigpat` instalado no fim; compose com o cloudflared 2026.10.3 que já roda (o do
+    repositório rebaixaria para 2025.8.0).
   - **HML publicado em 10/12/2026** (branch do PR #15, `352f60e`): trilha antiga com 851 linhas
     (ids 1 a 851) copiada e conferida, `md5` 5c8551a79f62c54cd0fbeee2171ca147, renomeada para
     `audit_log_ate_20261210`; envio saudável; vigia `sigpat-auditoria-vigia@sigpat-hml.timer` ativo.

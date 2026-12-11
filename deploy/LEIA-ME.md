@@ -148,7 +148,19 @@ cada 2 s. **O SIGPAT não sobe sem o banco de auditoria configurado.**
 - **Criar o banco** (feito no HML em 09/12/2026; na produção, antes de publicar a AUD-05):
   pelo superusuário, o papel dono e o da aplicação, o banco com dono = papel dono,
   `CONNECT` revogado de `PUBLIC`, e os privilégios padrão do dono dando só `SELECT, INSERT`
-  ao papel da aplicação. As URLs vão nos dois arquivos acima (600).
+  ao papel da aplicação. As URLs vão nos dois arquivos acima (600). Tudo isso é o
+  `deploy/preparar-auditoria.sh`, que roda **no servidor**, uma vez, e gera as senhas sem
+  imprimi-las (para sem mexer em nada se algo já existir):
+
+  ```bash
+  scp deploy/preparar-auditoria.sh lidera@192.168.130.4:/tmp/
+  ssh lidera@192.168.130.4 'bash /tmp/preparar-auditoria.sh sigpat; rm -f /tmp/preparar-auditoria.sh'
+  ```
+
+  Publique no mesmo dia: o backup global reprova banco vazio.
+- **Antes das migrações** o `publicar.sh` guarda um `pg_dump` do banco principal em
+  `/opt/lidera/sigpat/copias/sigpat-antes-<versão>.dump` (600) e só segue se o `pg_restore --list`
+  ler a cópia. **Depois de subir**, instala e liga o vigia `@sigpat` (abaixo).
 
 ```bash
 docker compose ps auditoria-envio                     # "healthy" = rodada boa nos últimos 5 min
@@ -170,7 +182,7 @@ O vigia chama `POST /api/cron/auditoria` a cada 5 min. Com o item mais antigo da
 
 Nada se perde enquanto isso: a fila guarda tudo e esvazia sozinha quando o envio volta.
 
-**Instalar o vigia** (manual, como as rotinas diárias):
+**Instalar o vigia** (a produção já recebe pelo `publicar.sh`; no HML, à mão):
 
 ```bash
 AMB=sigpat-hml   # ou sigpat
