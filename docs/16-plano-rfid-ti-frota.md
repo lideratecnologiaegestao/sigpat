@@ -41,6 +41,12 @@ missões com a segurança do fiscal (contato combinado, pânico, satélite onde 
 de infração lavrado no app. A posição do fiscal só existe durante a missão. Começa pelo estudo
 (F7-01). Ver a [seção 16](#16-embarcações-e-fiscalização-em-campo-f7-frente-paralela-desde-09122026).
 
+**Rede (FR, desde 10/12/2026):** tudo o que o NetAdminDesk (MIT) tem, em duas partes. O app de
+desktop "SIGPAT Rede" traz o terminal SSH, Telnet e COM e o cofre de senhas, que fica no computador
+do técnico. O SIGPAT guarda o perfil de rede do bem, o guia de comandos adaptado ao Brasil, os
+backups de configuração, os diagnósticos e o registro de comandos. A nuvem nunca guarda acesso à rede
+do cliente. Ver a [seção 17](#17-rede-o-netadmindesk-no-sigpat-fr-frente-paralela-desde-10122026).
+
 ---
 
 ## 1. Catálogo do GLPI → SIGPAT
@@ -974,6 +980,141 @@ por 14 dias; contato não feito alarmado em até 2 min depois da tolerância; p�
 conferível e retificação sem perder o original; app nativo enviando posição com a tela apagada;
 RIPD aprovado pelo DPO.
 
+## 17. Rede: o NetAdminDesk no SIGPAT (FR, frente paralela desde 10/12/2026)
+
+**Pedido (10/12/2026):** "na parte de controle da TI, tudo o que o NetAdminDesk tem". O
+[NetAdminDesk](https://github.com/uproxe/NetAdminDesk) (v1.6.0, TypeScript, um autor, criado em
+17/11/2026) é o posto de trabalho do administrador de rede, um aplicativo de desktop (Electron) que
+funciona sem internet e sem telemetria. Ele reúne:
+
+- terminal SSH, Telnet e porta serial (COM);
+- monitoramento com mapa;
+- cofre de senhas;
+- guia de consulta de comandos;
+- diagnósticos, roteiros, backups de configuração e SFTP.
+
+**Licença MIT: o código pode entrar**, com o aviso de copyright mantido. É o contrário do GLPI e
+do Zabbix: aqui se aproveita o código, não só a ideia. O crédito fica no `LICENSE` do app e na tela
+de licenças de terceiros do SIGPAT; o nome do projeto não precisa aparecer nas telas.
+
+**Decisões do usuário (10/12/2026):**
+
+1. **Terminal num app de desktop, "SIGPAT Rede"**, derivado do NetAdminDesk e em português. Ele
+   entra no SIGPAT para buscar a lista de equipamentos e devolve os backups, os diagnósticos e o
+   registro de comandos. **A nuvem não guarda acesso às redes dos clientes.** Com o SIGPAT abrindo
+   SSH nos switches, uma invasão dele seria uma invasão de todas as redes atendidas.
+2. **Cofre de senhas no computador de cada técnico**, cifrado, como no NetAdminDesk. O SIGPAT guarda
+   só onde está a credencial, quem responde por ela e quando deve ser trocada, nunca a senha.
+3. **Guia de consulta adaptado ao Brasil.**
+   - Linux, bancos de dados e redes são traduzidos.
+   - As plataformas russas (UserGate, OSNOVO) saem; entram as comuns no setor público daqui:
+     Cisco, HPE Aruba, Huawei, Intelbras, TP-Link, MikroTik, Fortinet e pfSense.
+   - Todo comando nasce "Requer conferência" até alguém testá-lo no equipamento.
+
+### 17.1 Catálogo: o NetAdminDesk → o SIGPAT
+
+| O que o NetAdminDesk faz | Onde fica | Como | Tarefa |
+| --- | --- | --- | --- |
+| Lista de dispositivos com grupos, host intermediário (jump host), impressão digital da chave do host | SIGPAT | **Perfil de rede do bem**: plataforma, IP de gerência, protocolo e porta, host intermediário, impressão digital (pública) e o *ponteiro* da credencial. O equipamento de rede já é bem; não nasce cadastro paralelo | FR-02 |
+| Importar dispositivos (CSV, TXT, JSON, `~/.ssh/config`, `.nadevices`) | SIGPAT | Importação para o perfil de rede, com prévia e sem duplicar (casa pelo IP de gerência e pelo patrimônio) | FR-02 |
+| Calculadora de sub-rede IPv4 e conversor de MAC | SIGPAT | Porte direto de `netcalc.ts` e `mac.ts`, com os testes | FR-03 |
+| Guia de consulta (1.249 entradas) com origem visível e "Requer conferência" | SIGPAT | Biblioteca compartilhada pela organização: comando, plataforma, risco, origem (do sistema, importado, da equipe, conferido) | FR-04, FR-05 |
+| Busca Ctrl+K com radical das palavras, apelidos e erro de digitação | SIGPAT e app | Busca do SIGPAT em português (radical, apelidos: "postgres" → PostgreSQL), no lugar do radical russo | FR-04 |
+| 67 guias de aprendizado e 162 roteiros (100 de switch, 52 de Linux) | SIGPAT | No Manual de TI, por plataforma brasileira; o app lê do SIGPAT e guarda cópia para usar sem internet | FR-06 |
+| Sessões SSH, Telnet e COM com abas, tela dividida em até 4 e "enviar para todas" com faixa vermelha | App | Base do NetAdminDesk (xterm.js, `ssh2`, Web Serial) | FR-08 |
+| Chave do host conferida por SHA256 e bloqueio se mudar; algoritmo antigo só por equipamento; somente leitura | App | Mantido como está; a impressão digital também vai para o perfil de rede, e uma troca vira alerta no SIGPAT | FR-08 |
+| Cofre de senhas (AES-256-GCM, scrypt, bloqueio automático, limpar a área de transferência em 20 s, gerador, "fracas" e "repetidas") | App | Mantido local. Importa KeePass, KeePassXC, Bitwarden, Chrome, Edge, Firefox e LastPass. O SIGPAT recebe só o ponteiro e a data da última troca | FR-09 |
+| Executar do guia: modelos `{{VLAN}}`, `{{INTERFACE}}`, compatibilidade de plataforma, nível de risco, confirmação | App | Com registro no SIGPAT: quem, em qual bem, qual comando, risco e código de saída. A **saída** não sobe por padrão (pode ter segredo) | FR-10 |
+| Avaliação de risco do comando (`risk.ts`, inclusive SQL) | App e SIGPAT | Porte direto; o SIGPAT mostra o risco no guia e no registro | FR-10 |
+| Backup da configuração do switch e comparação (diff) | App → SIGPAT | Coleta no app; linhas de segredo (`password`, `secret`, `community`, `key`) **mascaradas antes de sair do computador**; histórico e diff na ficha do bem | FR-11 |
+| Diagnósticos: 31 de switch, 40 de Linux e 13 de banco de dados, só leitura, sem sudo, comparados com a execução anterior | App → SIGPAT | Os resultados vão para a ficha do bem, com a comparação | FR-12 |
+| Achar e rastrear um MAC (tabela MAC, ARP, CDP e LLDP) | App → SIGPAT | O resultado liga o MAC ao bem e à porta do switch, e a porta à sala | FR-13 |
+| SFTP, túneis SSH, gerar chave ed25519 e instalar no servidor | App | Base do NetAdminDesk | FR-14 |
+| Ping, traceroute e teste de porta "a partir deste computador" | App | Base do NetAdminDesk | FR-08 |
+| Monitoramento: ping, SNMP v1 e v2c, porta TCP, "fora do ar" depois de N falhas, traps, tabela de portas, mapa com planta, e-mail em lote | SIGPAT (F6) | **Acelera a F6.** O SNMP sem dependência (`snmp.ts`), o receptor de traps e as regras de falha entram no coletor do gateway do prédio. Onde não há gateway, **o próprio app coleta** em segundo plano e envia. O mapa vira a planta da F6-07 | FR-15 |
+| Simples × completo, menu ajustável, Ctrl+K com ações | App | Base do NetAdminDesk | FR-08 |
+| Exportar tudo cifrado e copiar entre Windows, macOS e Linux | App | Mantido para o cofre e as preferências; os equipamentos já estão no SIGPAT | FR-09 |
+| Instaladores para Windows, macOS e Linux, com soma SHA-256 | App | Os mesmos alvos, **assinados** (os do NetAdminDesk não são) | FR-16 |
+| App Android: lista de conexões e terminal SSH | App móvel | Por último | FR-17 |
+
+**Fica de fora:**
+
+- o conteúdo de UserGate e OSNOVO;
+- o instalador opcional do navegador NetLoom;
+- o radical de palavras em russo.
+
+### 17.2 Onde vai além do NetAdminDesk
+
+- **O equipamento tem contexto.** O switch da sala 204 tem patrimônio, garantia, contrato e
+  responsável; o backup e o diagnóstico ficam na ficha dele, ao lado da manutenção.
+- **Equipe, não um computador só.** O guia, os roteiros e os backups são da organização, não se
+  perdem quando o técnico troca de máquina, e respeitam a área de cada um (PERF): o técnico do
+  prédio A não vê os equipamentos do prédio B.
+- **Rastro.** Todo comando que altera configuração fica registrado no SIGPAT, com o risco que o app
+  calculou. Roteiro de mudança em vários equipamentos de uma vez continua proibido por padrão, e
+  liberá-lo pede aprovação no SIGPAT.
+- **Credencial com dono e prazo**, sem a senha: o SIGPAT avisa quando a do roteador do prédio C
+  passou de 180 dias sem troca.
+
+### 17.3 Arquitetura
+
+```mermaid
+flowchart LR
+    subgraph T["Computador do técnico"]
+        direction TB
+        A["SIGPAT Rede<br/><small>terminal, cofre local,<br/>diagnóstico, backup</small>"]
+    end
+    subgraph C["Rede do cliente"]
+        direction TB
+        SW["Switches, firewalls,<br/>servidores"]
+        GW["Gateway do prédio<br/><small>monitoramento (F6)</small>"]
+    end
+    subgraph S["SIGPAT (nuvem)"]
+        direction TB
+        API["API do app<br/><small>token por instalação,<br/>revogável</small>"]
+        B["Bem + perfil de rede<br/><small>backups, diagnósticos,<br/>registro de comandos</small>"]
+        G["Guia, roteiros,<br/>guias de aprendizado"]
+    end
+    A -- "SSH, Telnet, COM" --> SW
+    GW -- "ping, SNMP, traps" --> SW
+    A -- "HTTPS (sai do computador)" --> API
+    GW -- "HTTPS" --> API
+    API --> B
+    G --> A
+```
+
+- O app **só sai** para o SIGPAT por HTTPS, e o SIGPAT **nunca entra** na rede do cliente.
+- O login no app é o do SIGPAT, com o 2º fator. Cada instalação recebe um token próprio, revogável na
+  tela do usuário, e só enxerga os equipamentos da área da pessoa.
+- Permissões novas: `network:view` (perfil de rede, guia, backups), `network:execute` (registrar
+  comando e diagnóstico pelo app) e `network:manage` (perfis, liberar roteiro em lote). O modelo
+  Equipe de TI recebe todas.
+
+### 17.4 Dados
+
+| Tabela | O que guarda |
+| --- | --- |
+| `net_profiles` | Perfil de rede do bem: plataforma, IP de gerência, protocolo e porta, host intermediário, impressão digital da chave, ponteiro da credencial (nome no cofre e responsável) e data da última troca |
+| `net_installations` | Instalações do app: usuário, nome da máquina, versão, token (hash), última conexão, revogada em |
+| `net_commands` (só acréscimo) | Comando executado: bem, usuário, instalação, texto, risco, origem (guia, roteiro, digitado), código de saída, quando |
+| `net_config_backups` (só acréscimo) | Configuração com os segredos mascarados, hash, tamanho, quando; o diff é calculado na tela |
+| `net_diagnostics` (só acréscimo) | Execução de diagnóstico: perfil, achados, comparação com a anterior |
+| `kb_commands`, `kb_guides`, `kb_scenarios` | Guia de consulta, guias de aprendizado e roteiros: plataforma, risco, origem, situação ("requer conferência" / "conferido por … em …") |
+
+Seguem a regra da casa: nada se apaga, tudo passa pela trilha de auditoria. As três tabelas de
+acréscimo entram em `APPEND_ONLY_TABLES`.
+
+### 17.5 Riscos
+
+| Risco | Medida |
+| --- | --- |
+| Configuração de switch leva segredo (hash de senha, community SNMP, chave) | Mascarar no app, antes de enviar; teste com configurações reais de cada plataforma; a original fica só no computador |
+| Comando "requer conferência" derruba um equipamento | Risco calculado e confirmação no app; modo somente leitura; lote proibido por padrão; o guia mostra a origem e quem conferiu |
+| App sem assinatura: SmartScreen e Gatekeeper assustam o cliente | Certificado de assinatura de código (o A1 da ICP-Brasil não serve para isso) antes da primeira entrega; enquanto isso, só uso interno |
+| Projeto de um autor só, com três semanas de vida | É um fork: o código vem para o nosso repositório, revisado e com testes; atualizações de lá entram por escolha, não automaticamente |
+| Tradução de 1.249 entradas, 67 guias e 162 roteiros | Começa por Linux e SQL (independem de fabricante); redes por plataforma, uma por vez; tudo nasce "requer conferência" |
+| Token do app roubado de um notebook | Token por instalação, revogável, só com a área da pessoa; o token não dá acesso à rede do cliente, porque as senhas não estão no SIGPAT |
+
 ## Fontes
 
 - [GLPI — página de recursos (lista de módulos)](https://www.glpi-project.org/en/features/)
@@ -1009,3 +1150,6 @@ setor e devem ser revistas pela contabilidade antes da proposta. Da F7 (seção 
 Decreto 6.514/08 e a LGPD (o site do Planalto não respondeu na conferência), as normas da Marinha
 (NORMAM) sobre inscrição de embarcação e habilitação náutica, e o comportamento da geolocalização
 em segundo plano em cada sistema do celular — tudo isso é conferido na F7-01.
+- [NetAdminDesk — repositório e licença MIT (v1.6.0)](https://github.com/uproxe/NetAdminDesk)
+- [ssh2 — cliente SSH para Node.js (licença MIT)](https://github.com/mscdex/ssh2)
+- [xterm.js — terminal no navegador (licença MIT)](https://github.com/xtermjs/xterm.js)
