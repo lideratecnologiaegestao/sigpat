@@ -42,6 +42,17 @@ tr -d '\r' < deploy/nginx/sigpat.conf   | ssh "$HOST" "cat > $DESTINO/nginx/sigp
 echo "→ gerando a imagem"
 ssh "$HOST" "cd $FONTE && docker build -q -t sigpat:local -t sigpat:$VERSAO ."
 
+echo "→ cópia do banco principal antes das migrações"
+# pg_dump da mesma versão do servidor (a imagem do PostgreSQL único do .4),
+# com a URL do próprio env: nenhuma senha passa por aqui. Fica em
+# $DESTINO/copias, só para o dono. Sem cópia boa, não publica.
+ssh "$HOST" "set -e; cd $DESTINO; umask 077; mkdir -p copias; \
+  IMG=\$(docker inspect --format '{{.Config.Image}}' postgres); \
+  docker run --rm --network lidera --env-file env/sigpat.env --entrypoint sh \$IMG \
+    -c 'pg_dump --format=custom \"\$DATABASE_URL\"' > copias/sigpat-antes-$VERSAO.dump </dev/null; \
+  docker run --rm -i --entrypoint pg_restore \$IMG --list < copias/sigpat-antes-$VERSAO.dump > /dev/null; \
+  echo \"  ✔ copias/sigpat-antes-$VERSAO.dump (\$(du -h copias/sigpat-antes-$VERSAO.dump | cut -f1))\""
+
 echo "→ banco: migrações, gatilhos e permissões"
 ssh "$HOST" "cd $DESTINO \
   && docker compose run --rm -T app npm run -s db:migrate \
@@ -68,6 +79,18 @@ for i in $(seq 1 24); do
   sleep 5
 done
 [ "$SAUDE" = "healthy" ] || { echo "✖ $ENVIO está '$SAUDE' — ver: ssh $HOST 'docker logs --tail 50 $ENVIO'"; exit 1; }
+
+echo "→ vigia da fila da auditoria (a cada 5 min)"
+# Instalado depois da aplicação nova no ar: antes, a rota do vigia não existe.
+# Repetir é inofensivo (copia o script e reativa o timer).
+ssh "$HOST" "mkdir -p $DESTINO/rotinas && cat > $DESTINO/rotinas/sigpat-auditoria-vigia.sh" < <(tr -d '\r' < deploy/rotinas/sigpat-auditoria-vigia.sh)
+for u in 'sigpat-auditoria-vigia@.service' 'sigpat-auditoria-vigia@.timer'; do
+  tr -d '\r' < "deploy/rotinas/$u" | ssh "$HOST" "sudo -n tee '/etc/systemd/system/$u' > /dev/null"
+done
+ssh "$HOST" "sudo -n systemctl daemon-reload && sudo -n systemctl enable --now sigpat-auditoria-vigia@sigpat.timer > /dev/null 2>&1 \
+  && sudo -n systemctl start sigpat-auditoria-vigia@sigpat.service \
+  && echo '  ✔ vigia @sigpat ativo e com uma rodada boa'" \
+  || { echo "✖ vigia da auditoria — ver: ssh $HOST 'journalctl -u sigpat-auditoria-vigia@sigpat -n 20 --no-pager'"; exit 1; }
 
 echo "→ conferindo pela internet"
 for i in $(seq 1 20); do

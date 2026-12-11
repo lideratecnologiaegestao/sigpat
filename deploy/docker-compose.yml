@@ -74,7 +74,8 @@ services:
     logging: *log
 
   cloudflared:
-    image: cloudflare/cloudflared:2025.8.0
+    # A mesma versão dos outros túneis do .4 (atualizada no servidor em 26/10/2026).
+    image: cloudflare/cloudflared:2026.10.3
     container_name: sigpat-cloudflared
     restart: unless-stopped
     depends_on: [nginx]
