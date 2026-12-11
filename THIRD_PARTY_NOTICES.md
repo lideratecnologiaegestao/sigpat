@@ -15,7 +15,10 @@ licença, reproduzida abaixo como ela pede.
   - `src/lib/rede/busca.ts` e `src/lib/rede/busca-dicionario.ts` — busca do guia de consulta, com o
     radical e os apelidos refeitos para o português (FR-04);
   - `src/conteudo/guia/linux.ts` e `src/conteudo/guia/sql.ts` — as entradas do guia de consulta de
-    Linux e de bancos de dados, traduzidas do russo e adaptadas ao Brasil (FR-04).
+    Linux e de bancos de dados, traduzidas do russo e adaptadas ao Brasil (FR-04);
+  - `src/conteudo/guia/redes.ts` — as entradas de equipamentos de rede: as de Cisco IOS, Cisco SB,
+    ArubaOS-Switch e TP-Link partem do NetAdminDesk, traduzidas do russo; as demais plataformas
+    foram escritas a partir da documentação dos fabricantes (FR-05).
 - O catálogo de plataformas (`src/lib/rede/plataformas.ts`) só reconhece os
   códigos do NetAdminDesk para importar o arquivo `.nadevices`.
 - Os textos foram traduzidos e adaptados para o português; o código roda só no

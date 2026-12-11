@@ -6,7 +6,7 @@ import { ROTULO_DO_RISCO } from "@/lib/rede/risco";
 import { SeloDoRisco } from "./selo";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Input, Select } from "@/components/form";
-import { BookOpen, CheckCircle2, ChevronLeft, Search } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronLeft, Network, Search } from "lucide-react";
 
 /**
  * Guia de consulta (FR-04): comandos de Linux e de bancos de dados, com o
@@ -42,9 +42,12 @@ export default async function GuiaDeConsultaPage({
         <Link href="/rede" className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ChevronLeft size={14} /> Rede
         </Link>
-        <h1 className="flex items-center gap-2 text-xl font-bold"><BookOpen size={20} /> Guia de consulta</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="flex items-center gap-2 text-xl font-bold"><BookOpen size={20} /> Guia de consulta</h1>
+          <Button asChild variant="outline" className="ml-auto"><Link href="/rede/guia/redes"><Network size={16} /> Redes por plataforma</Link></Button>
+        </div>
         <p className="text-sm text-muted-foreground">
-          {r.noGuia.toLocaleString("pt-BR")} comandos de Linux e de bancos de dados, com o risco de cada um.
+          {r.noGuia.toLocaleString("pt-BR")} comandos de Linux, bancos de dados e equipamentos de rede, com o risco de cada um.
           Tudo vem traduzido e marcado “requer conferência” até alguém da equipe testar no equipamento
           ({r.conferidas.toLocaleString("pt-BR")} conferido(s) até agora).
         </p>

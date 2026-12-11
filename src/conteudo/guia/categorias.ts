@@ -2,6 +2,7 @@
  * Nomes das categorias e plataformas do guia de consulta (FR-04), para a tela.
  * Seguro no navegador: só rótulos.
  */
+import { PLATAFORMAS } from "@/lib/rede/plataformas";
 
 export const CATEGORIAS_DO_GUIA: Record<string, string> = {
   // Linux
@@ -54,9 +55,36 @@ export const CATEGORIAS_DO_GUIA: Record<string, string> = {
   "sql-locks": "SQL: bloqueios",
   "sql-maint": "SQL: manutenção",
   "sql-replication": "SQL: replicação",
+  // Redes (FR-05)
+  "cli-basics": "Redes: primeiros passos na CLI",
+  general: "Redes: informações gerais",
+  "port-check": "Redes: estado das portas",
+  "port-config": "Redes: configurar portas",
+  errors: "Redes: erros nas portas",
+  counters: "Redes: contadores",
+  vlan: "Redes: VLAN",
+  "access-trunk": "Redes: acesso e tronco",
+  poe: "Redes: PoE",
+  mac: "Redes: endereços MAC",
+  arp: "Redes: ARP",
+  lldp: "Redes: LLDP",
+  cdp: "Redes: CDP",
+  stp: "Redes: spanning tree",
+  lacp: "Redes: agregação (LACP)",
+  routing: "Redes: rotas",
+  management: "Redes: gerência",
+  users: "Redes: usuários",
+  security: "Redes: segurança",
+  ntp: "Redes: relógio (NTP)",
+  // "logs" e "backup" já vêm do Linux, com nome que serve às duas
+  firmware: "Redes: firmware",
+  reboot: "Redes: reiniciar",
+  hardware: "Redes: hardware",
+  other: "Redes: outros",
 };
 
 export const PLATAFORMAS_DO_GUIA: Record<string, string> = {
+  ...Object.fromEntries(PLATAFORMAS.filter((p) => p.id !== "generico").map((p) => [p.id, p.nome])),
   linux: "Linux",
   sql: "SQL (geral)",
   mysql: "MySQL / MariaDB",

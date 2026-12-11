@@ -213,7 +213,17 @@ entra, com o aviso de copyright. Decisões do usuário (10/12/2026):*
     - a busca em português acha por radical, apelido e erro de digitação;
     - as 406 entradas de Linux e as 210 de SQL traduzidas, todas "requer conferência";
     - a pessoa marca "conferido" (fica quem e quando).
-- [ ] **FR-05 · Guia de consulta: redes por plataforma brasileira** — livre (depende de FR-04)
+- [x] **FR-05 · Guia de consulta: redes por plataforma brasileira** — feito em 11/12/2026 (branch `feature/fr-05-guia-redes`)
+  - Entregue: `src/conteudo/guia/nucleo.ts` (28 tópicos: modos, ajuda, versão, configuração, portas,
+    descrição, desligar/religar, VLAN, acesso, tronco, acrescentar ao tronco, PoE, MAC, LLDP, IP de
+    gerência, hostname, usuário, SSH, salvar, backup, log, reiniciar, NTP) e `redes.ts` com 473
+    entradas em 10 plataformas (Cisco IOS 93, Cisco SB 44, ArubaOS-Switch 43, AOS-CX 39, Huawei VRP 45,
+    Intelbras 50, TP-Link 35, MikroTik 47, Fortinet 44, pfSense 33). Cisco IOS, Cisco SB, ArubaOS-Switch
+    e TP-Link partem do NetAdminDesk; o resto foi escrito pela documentação dos fabricantes. Cada
+    entrada diz a base em `detalhes.premissa`; o que não existe na linha de comando (12 tópicos do
+    pfSense, a ajuda da Intelbras) está em `NAO_SE_APLICA` com o motivo e o caminho na web. Tela
+    `/rede/guia/redes` com o núcleo × plataformas. Intelbras = CLI do SG 2404 PoE L2+; a linha S23/S33
+    (Comware) e a MR L2+ ficam para depois de testadas em equipamento.
   - Pronto quando: Cisco, HPE Aruba, Huawei, Intelbras, TP-Link, MikroTik, Fortinet e pfSense, cada
     uma com o mesmo núcleo (VLAN, porta, trunk, PoE, MAC, salvar, backup); UserGate e OSNOVO fora.
 - [ ] **FR-06 · Guias de aprendizado e roteiros** — livre (depende de FR-05)

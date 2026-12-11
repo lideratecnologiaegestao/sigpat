@@ -21,6 +21,10 @@ export interface DetalhesDoGuia {
   documentacao?: string;
   /** Onde se digita: no terminal ou dentro do cliente do banco (mysql>, psql). */
   onde?: string;
+  /** De onde vem a sintaxe (tradução, documentação do fabricante) e a dúvida que resta. */
+  premissa?: string;
+  /** Tópico do núcleo de redes (FR-05) que a entrada cobre. */
+  nucleo?: string;
 }
 
 /**
