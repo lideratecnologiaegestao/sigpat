@@ -1,9 +1,10 @@
-# 5. Imóveis, licenças e kits
+# 5. Imóveis, licenças, rede e kits
 
-> Bens imóveis, softwares com assentos e conjuntos que saem juntos.
+> Bens imóveis, softwares com assentos, o acesso de rede aos equipamentos e conjuntos que saem juntos.
 
 - [Bens imóveis](#imoveis)
 - [Licenças de software](#licencas)
+- [Rede: como chegar a cada equipamento](#rede)
 - [Kits](#kits)
 
 ---
@@ -27,6 +28,25 @@ Quando o imóvel é **alugado ou cedido**, o cadastro guarda o contrato: locador
 Em **Patrimônio › Licenças** cada licença tem um número de **assentos**. Ao atribuir a licença a uma pessoa ou a um computador, um assento é consumido; ao liberar, ele volta.
 
 O relatório de conformidade mostra assentos usados contra o total e o vencimento de cada licença — é a resposta rápida para "estamos usando mais do que compramos?".
+
+<a id="rede"></a>
+
+## Rede: como chegar a cada equipamento
+
+Switch, roteador, firewall e servidor são bens como os outros, com uma ficha a mais: o **perfil de rede**. Ele diz como o técnico chega ao equipamento — plataforma, endereço de gerência, protocolo (SSH, Telnet ou cabo serial) e porta, usuário de login, host intermediário quando só se alcança passando por outro, e a impressão digital da chave do host.
+
+> **Importante —** **A senha não fica no SIGPAT.** Ela mora no cofre do computador do técnico (o app SIGPAT Rede). O perfil guarda só o **nome da entrada no cofre**, quem responde por ela e quando foi trocada. Credencial sem troca há mais de 180 dias aparece marcada em **Patrimônio › Rede**.
+
+1. Abra a ficha do bem e, no quadro **Rede**, use **Cadastrar perfil de rede**.
+2. Escolha a plataforma e o protocolo e informe o endereço. A porta em branco vira 22 no SSH e 23 no Telnet; na serial, o endereço é a porta do computador (COM3).
+3. Marque **Só consulta** nos equipamentos em que o terminal não deve enviar alteração.
+
+Para muitos de uma vez, use **Patrimônio › Rede › Importar**. Entram planilha CSV, lista em texto (um endereço por linha, com o tombamento ao lado), JSON, o arquivo de configuração do SSH e o arquivo de dispositivos do NetAdminDesk exportado sem senhas. Cada linha precisa achar um bem já cadastrado — pelo tombamento, pelo endereço ou pelo nome exato — e a prévia mostra, antes de gravar, o que acontece com cada uma.
+
+- Endereço que já é de outro bem não entra: o mesmo IP em dois bens é sempre erro de cadastro.
+- Bem que já tem perfil só é alterado se você marcar **Atualizar**; e o que o arquivo não traz (a credencial, por exemplo) fica como estava.
+- Coluna de senha, chave ou comunidade SNMP é descartada sem ser lida, e a prévia diz qual foi.
+- Como em todo o sistema, você só cadastra perfil em bem da sua área; bem de outra área aparece como **Bem de outra área** e fica de fora.
 
 <a id="kits"></a>
 

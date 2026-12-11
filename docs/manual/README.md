@@ -16,7 +16,7 @@ Este manual também está **dentro do sistema**, no menu **Ajuda › Manual do s
 
 | 4 | [Frota](04-frota.md) | Veículos, saída e retorno, avaliação do condutor, abastecimento, pneus, seguro, peças e multas. |
 
-| 5 | [Imóveis, licenças e kits](05-imoveis-licencas-kits.md) | Bens imóveis, softwares com assentos e conjuntos que saem juntos. |
+| 5 | [Imóveis, licenças, rede e kits](05-imoveis-licencas-kits.md) | Bens imóveis, softwares com assentos, o acesso de rede aos equipamentos e conjuntos que saem juntos. |
 
 | 6 | [Estoque](06-estoque.md) | Almoxarifado por quantidade, acessórios e componentes. |
 

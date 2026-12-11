@@ -14,7 +14,7 @@ import { ChevronLeft, Globe, MapPin, Trash2, Eye } from "lucide-react";
 const ACTION_LABEL: Record<string, string> = {
   view: "Ver", create: "Criar", update: "Editar", delete: "Desativar", restore: "Restaurar",
   checkout: "Entregar", checkin: "Devolver", export: "Exportar", audit: "Auditar", manage: "Gerenciar",
-  own: "Só as próprias",
+  own: "Só as próprias", execute: "Abrir sessão",
 };
 
 const RECURSO_LABEL: Record<string, string> = {
@@ -24,7 +24,7 @@ const RECURSO_LABEL: Record<string, string> = {
   category: "Categorias", manufacturer: "Fabricantes", supplier: "Fornecedores",
   asset_model: "Modelos", status: "Rótulos de status", user: "Usuários", role: "Grupos",
   org: "Organização", audit: "Auditoria", report: "Relatórios", contabil: "Contabilidade",
-  person: "Pessoas", tag: "Etiquetas", webhook: "Integrações",
+  person: "Pessoas", tag: "Etiquetas", webhook: "Integrações", network: "Rede (TI)",
 };
 
 export default async function PapelPermissoesPage({

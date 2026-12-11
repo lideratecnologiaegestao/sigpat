@@ -397,8 +397,8 @@ export const FROTA: Capitulo = {
 
 export const OUTROS_BENS: Capitulo = {
   slug: "imoveis-licencas-kits",
-  titulo: "Imóveis, licenças e kits",
-  resumo: "Bens imóveis, softwares com assentos e conjuntos que saem juntos.",
+  titulo: "Imóveis, licenças, rede e kits",
+  resumo: "Bens imóveis, softwares com assentos, o acesso de rede aos equipamentos e conjuntos que saem juntos.",
   secoes: [
     {
       id: "imoveis",
@@ -440,6 +440,45 @@ export const OUTROS_BENS: Capitulo = {
           t: "p",
           texto:
             "O relatório de conformidade mostra assentos usados contra o total e o vencimento de cada licença — é a resposta rápida para \"estamos usando mais do que compramos?\".",
+        },
+      ],
+    },
+    {
+      id: "rede",
+      titulo: "Rede: como chegar a cada equipamento",
+      blocos: [
+        {
+          t: "p",
+          texto:
+            "Switch, roteador, firewall e servidor são bens como os outros, com uma ficha a mais: o **perfil de rede**. Ele diz como o técnico chega ao equipamento — plataforma, endereço de gerência, protocolo (SSH, Telnet ou cabo serial) e porta, usuário de login, host intermediário quando só se alcança passando por outro, e a impressão digital da chave do host.",
+        },
+        {
+          t: "nota",
+          tom: "cuidado",
+          texto:
+            "**A senha não fica no SIGPAT.** Ela mora no cofre do computador do técnico (o app SIGPAT Rede). O perfil guarda só o **nome da entrada no cofre**, quem responde por ela e quando foi trocada. Credencial sem troca há mais de 180 dias aparece marcada em **Patrimônio › Rede**.",
+        },
+        {
+          t: "passos",
+          itens: [
+            "Abra a ficha do bem e, no quadro **Rede**, use **Cadastrar perfil de rede**.",
+            "Escolha a plataforma e o protocolo e informe o endereço. A porta em branco vira 22 no SSH e 23 no Telnet; na serial, o endereço é a porta do computador (COM3).",
+            "Marque **Só consulta** nos equipamentos em que o terminal não deve enviar alteração.",
+          ],
+        },
+        {
+          t: "p",
+          texto:
+            "Para muitos de uma vez, use **Patrimônio › Rede › Importar**. Entram planilha CSV, lista em texto (um endereço por linha, com o tombamento ao lado), JSON, o arquivo de configuração do SSH e o arquivo de dispositivos do NetAdminDesk exportado sem senhas. Cada linha precisa achar um bem já cadastrado — pelo tombamento, pelo endereço ou pelo nome exato — e a prévia mostra, antes de gravar, o que acontece com cada uma.",
+        },
+        {
+          t: "lista",
+          itens: [
+            "Endereço que já é de outro bem não entra: o mesmo IP em dois bens é sempre erro de cadastro.",
+            "Bem que já tem perfil só é alterado se você marcar **Atualizar**; e o que o arquivo não traz (a credencial, por exemplo) fica como estava.",
+            "Coluna de senha, chave ou comunidade SNMP é descartada sem ser lida, e a prévia diz qual foi.",
+            "Como em todo o sistema, você só cadastra perfil em bem da sua área; bem de outra área aparece como **Bem de outra área** e fica de fora.",
+          ],
         },
       ],
     },

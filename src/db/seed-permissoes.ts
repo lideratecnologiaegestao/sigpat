@@ -23,6 +23,8 @@ const RESOURCES = [
   "contabil", "vehicle", "real_estate", "kit", "person", "tag", "webhook", "license",
   // PERF-04: a frota em três recursos — veículo, viagem e multa
   "trip", "fine",
+  // FR-02: rede da TI — ver o perfil, cadastrar/importar e (FR-08) abrir o terminal pelo app
+  "network",
 ];
 const ACTIONS = [
   "view", "create", "update", "delete", "restore",
@@ -35,6 +37,8 @@ const ACTIONS = [
  */
 const EXTRAS: { resource: string; action: string }[] = [
   { resource: "trip", action: "own" },
+  // abrir sessão no equipamento pelo app SIGPAT Rede (FR-08)
+  { resource: "network", action: "execute" },
 ];
 
 /**
