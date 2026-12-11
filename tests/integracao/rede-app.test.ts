@@ -282,7 +282,8 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("API do app SIGPAT Rede (FR-07)
     await confirmarCadastro(ctx, t.usuario.id, codigoAgora(novo.segredo));
 
     const r2 = await conectar(t.usuario.email, novo.segredo, "NOTE-2");
-    const [pedido] = await criarPedido(t.usuario.email, "10.77.8.1");
+    // o mesmo e-mail pode existir em outra organização de outro teste: pega o pedido desta conta
+    const pedido = (await criarPedido(t.usuario.email, "10.77.8.1")).find((p) => p.user.id === t.usuario.id)!;
     expect(await redefinir(pedido.token, "senha-nova-456", "10.77.8.1")).toBe(true);
     expect(await autenticarInstalacao(r2.token, null)).toBeNull();
     const [linha] = await db.select().from(netInstallations).where(eq(netInstallations.id, r2.instalacao.id));
