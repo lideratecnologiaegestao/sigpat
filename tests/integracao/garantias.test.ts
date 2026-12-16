@@ -7,6 +7,7 @@ import { auditLog } from "@/db/auditoria/schema";
 import { esvaziarFila } from "@/db/auditoria/envio";
 import { withAudit } from "@/db/context";
 import { criarCenario, type Cenario } from "../fabrica";
+import { falhaDoBanco } from "../erro-do-banco";
 
 /**
  * As promessas que o sistema faz no banco, e não na aplicação: nada é apagado,
@@ -98,9 +99,9 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO || !process.env.SIGPAT_TESTE_AUD
   });
 
   it("o banco recusa exclusão física", async () => {
-    await expect(
+    expect(await falhaDoBanco(
       db.delete(assets).where(eq(assets.id, bemId)),
-    ).rejects.toThrow(/bloqueado/i);
+    )).toMatch(/bloqueado/i);
 
     const [bem] = await db.select().from(assets).where(eq(assets.id, bemId));
     expect(bem).toBeTruthy();
@@ -109,12 +110,12 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO || !process.env.SIGPAT_TESTE_AUD
   it("a trilha é somente inclusão: não se altera nem se apaga", async () => {
     const [linha] = await trilhaDoBem();
     // O papel da aplicação não tem o privilégio; o dono esbarra nos gatilhos.
-    await expect(
+    expect(await falhaDoBanco(
       dbAuditoria().update(auditLog).set({ actorIp: "1.2.3.4" }).where(eq(auditLog.id, linha.id)),
-    ).rejects.toThrow(/permission denied|somente inclusão/i);
-    await expect(
+    )).toMatch(/permission denied|somente inclusão/i);
+    expect(await falhaDoBanco(
       dbAuditoria().delete(auditLog).where(eq(auditLog.id, linha.id)),
-    ).rejects.toThrow(/permission denied|somente inclusão/i);
+    )).toMatch(/permission denied|somente inclusão/i);
   });
 
   it("uma organização não enxerga o bem da outra", async () => {

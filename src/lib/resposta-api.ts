@@ -22,6 +22,9 @@ const GENERICA = "Não foi possível concluir a operação. Se continuar, fale c
 export function eErroInterno(e: unknown): boolean {
   if (!(e instanceof Error)) return true;
   const x = e as Error & { code?: unknown; severity?: unknown; errno?: unknown; syscall?: unknown };
+  // Drizzle 0.44+: a falha do driver chega embrulhada (DrizzleQueryError,
+  // "Failed query: …"), com o erro original em `cause`
+  if (x.cause instanceof Error && eErroInterno(x.cause)) return true;
   if (x.name === "PostgresError" || typeof x.severity === "string") return true;
   if (typeof x.code === "string" && /^[0-9A-Z]{5}$/.test(x.code)) return true; // SQLSTATE
   if (typeof x.syscall === "string" || typeof x.errno === "number") return true; // fs/rede

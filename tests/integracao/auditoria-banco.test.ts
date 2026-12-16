@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { dbAuditoria, fecharAuditoria } from "@/db/auditoria";
 import { auditLog } from "@/db/auditoria/schema";
+import { falhaDoBanco } from "../erro-do-banco";
 
 /**
  * O banco de auditoria separado (AUD-02, `docs/20`): a trilha só aceita
@@ -50,14 +51,14 @@ describe.skipIf(!process.env.SIGPAT_TESTE_AUDITORIA)("banco de auditoria", () =>
     it("não altera, não apaga, não esvazia e não cria tabela", async () => {
       const id = novoId();
       await dbAuditoria().insert(auditLog).values(registro(id));
-      await expect(
+      expect(await falhaDoBanco(
         dbAuditoria().update(auditLog).set({ actorIp: "1.2.3.4" }).where(eq(auditLog.id, id)),
-      ).rejects.toThrow(/permission denied/i);
-      await expect(
+      )).toMatch(/permission denied/i);
+      expect(await falhaDoBanco(
         dbAuditoria().delete(auditLog).where(eq(auditLog.id, id)),
-      ).rejects.toThrow(/permission denied/i);
-      await expect(dbAuditoria().execute(sql`truncate audit_log`)).rejects.toThrow(/permission denied/i);
-      await expect(dbAuditoria().execute(sql`create table invasora (x int)`)).rejects.toThrow(/permission denied/i);
+      )).toMatch(/permission denied/i);
+      expect(await falhaDoBanco(dbAuditoria().execute(sql`truncate audit_log`))).toMatch(/permission denied/i);
+      expect(await falhaDoBanco(dbAuditoria().execute(sql`create table invasora (x int)`))).toMatch(/permission denied/i);
 
       const [linha] = await dbAuditoria().select().from(auditLog).where(eq(auditLog.id, id));
       expect(linha.actorIp).toBeNull();
