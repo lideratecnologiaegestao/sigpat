@@ -38,7 +38,7 @@ describe("SEC-28 — HTML dos e-mails escapado", () => {
   });
 });
 
-describe("SEC-20 — segredo comparado em tempo constante", () => {
+describe("SEC-36 — segredo comparado em tempo constante", () => {
   it("confere só o segredo exato e nunca o vazio", () => {
     expect(segredoConfere("abc123", "abc123")).toBe(true);
     expect(segredoConfere("abc124", "abc123")).toBe(false);
