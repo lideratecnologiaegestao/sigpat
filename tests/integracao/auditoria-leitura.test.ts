@@ -10,6 +10,7 @@ import { escopoDe, condicaoAuditoria, abrangenciaDaTrilha } from "@/modules/esco
 import { condicoesDaConsulta, aCaminho, historicoDoRegistro } from "@/modules/auditoria";
 import { falhasRecentes, registrarFalha, JANELA_CONTA_MIN } from "@/modules/bloqueio-de-login";
 import { criarCenario, criarUsuarioComPapel, type Cenario } from "../fabrica";
+import { falhaDoBanco } from "../erro-do-banco";
 
 /**
  * Leitura da trilha pelo banco de auditoria separado (AUD-04, `docs/20`).
@@ -184,7 +185,7 @@ describe.skipIf(!comAuditoria)("bloqueio de login por conta", () => {
   it("as falhas registradas não se apagam", async () => {
     const { usuario } = await criarUsuarioComPapel(c.org.id, "Persistente");
     await registrarFalha(usuario, null, null);
-    await expect(db.delete(loginFailures).where(eq(loginFailures.userId, usuario.id))).rejects.toThrow(/bloqueado/i);
+    expect(await falhaDoBanco(db.delete(loginFailures).where(eq(loginFailures.userId, usuario.id)))).toMatch(/bloqueado/i);
     expect(await falhasRecentes(usuario.id)).toBe(1);
   });
 });

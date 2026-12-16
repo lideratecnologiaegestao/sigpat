@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { autorizar, autorizarCriacao } from "@/lib/guarda";
+import { autorizar, autorizarCriacao, recusaDeDestino } from "@/lib/guarda";
 import { contextoAtivo } from "@/modules/contexto";
 import { createPerson, updatePerson, softDeletePerson, type PersonInput } from "@/modules/people";
 
@@ -49,9 +49,12 @@ export async function createPersonAction(formData: FormData) {
 export async function updatePersonAction(formData: FormData) {
   const id = Number(formData.get("id"));
   if (!id) return;
-  const { s } = await autorizar("person:update", { tipo: "person", id });
+  const { s, escopo } = await autorizar("person:update", { tipo: "person", id });
   const data = parse(formData);
   if (!data.name) return;
+  // levar a pessoa para outro departamento é tirá-la da sua área (SEC-41)
+  const recusa = recusaDeDestino(escopo, { departmentId: data.departmentId });
+  if (recusa) throw new Error(recusa);
   const ctx = await auditContextFrom(s);
   await updatePerson(ctx, id, data);
   revalidatePath(`/pessoas/${id}`); revalidatePath("/pessoas");

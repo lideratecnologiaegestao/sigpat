@@ -33,6 +33,9 @@ Preencha o `.env`. Dois valores são obrigatórios:
   ```bash
   node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
   ```
+- `SEGREDO_2FA_CHAVE` — só obrigatória em produção: cifra a semente do aplicativo
+  autenticador no banco. Gere outra, do mesmo jeito, e guarde uma cópia no cofre — sem
+  ela, quem usa o autenticador só entra pelo código de recuperação.
 
 Depois monte o banco:
 
@@ -147,7 +150,7 @@ a cada líder só a linha dele, e apague o arquivo depois.
 | Backup | `PG_BIN_DIR` | Só funciona se `pg_dump` estiver no PATH |
 | Webhook para a própria máquina | `WEBHOOK_PERMITIR_REDE_INTERNA=1` | Endereços da rede interna são recusados (proteção contra SSRF) |
 | Captura pelo celular | `APP_URL` alcançável pelo aparelho | O QR de captura aponta para um endereço inválido |
-| Servidores MCP | `MCP_API_TOKEN`, `MCP_ORG_ID` | As integrações de IA não conectam |
+| API v1 e servidores MCP | token emitido em **Configurações › Tokens da API** | As integrações não conectam |
 
 ### Rotinas
 
@@ -158,7 +161,8 @@ Windows, pelo `cron` ou pelo agendador da sua hospedagem. A tela
 
 ## Antes de colocar em produção
 
-- [ ] `AUTH_SECRET` e `CRON_SECRET` trocados por valores aleatórios (nunca os do exemplo).
+- [ ] `AUTH_SECRET`, `CRON_SECRET` e `SEGREDO_2FA_CHAVE` com valores aleatórios (nunca os do exemplo),
+      e uma cópia da `SEGREDO_2FA_CHAVE` guardada no cofre.
 - [ ] Senha do administrador trocada.
 - [ ] **HTTPS** publicado — sem ele o navegador bloqueia a câmera, e leitura de QR,
       captura de foto e NFC deixam de funcionar.

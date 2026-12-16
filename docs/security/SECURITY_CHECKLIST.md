@@ -1,9 +1,12 @@
 # Lista de verificação de segurança
 
-## A. Antes de publicar esta branch
+## A. Antes de publicar
 
 - [ ] `AUTH_SECRET` com 32+ caracteres no HML e na produção (conferir só o comprimento)
-- [ ] `MCP_ORG_ID` definido e `MCP_API_TOKEN` com 32+ caracteres (se a API v1 for usada)
+- [ ] `SEGREDO_2FA_CHAVE` com 32+ caracteres no HML e na produção, **diferente** em cada um, com
+      cópia no cofre (PR #38, SEC-40). Os `publicar*.sh` recusam sem ela.
+- [ ] Integrações da API v1: token emitido em Configurações › Tokens da API (o `MCP_API_TOKEN`
+      não vale mais, SEC-48)
 - [ ] Usuários avisados de que todos sairão uma vez
 - [ ] Perfis conferidos: `report:export` para quem baixa relatório; escopo irrestrito para quem gere usuários e papéis
 - [ ] Publicado no HML e roteiro de SECURITY_TESTS.md §4 executado e registrado no PR
@@ -31,22 +34,18 @@
 - [ ] Semanal: *Security Events* da Cloudflare
 - [ ] Mensal: `npm audit` e avisos do Next.js; atualizar dentro da linha (15.5.x) sem demora
 - [ ] Super-admins e administradores de cliente com **2FA ligado**
-- [ ] Revisar contas super-admin e tokens de integração (quem tem, se ainda precisa)
+- [ ] Revisar contas super-admin e os tokens em Configurações › Tokens da API (quem usa, se ainda precisa; revogar o que sobrou)
 - [ ] Teste de restauração de backup (o backup só serve se volta)
 
-## D. Próximos passos recomendados (pendências da auditoria)
+## D. Próximos passos recomendados
+
+SEC-40 a SEC-48 foram fechados no PR #38 (SECURITY_AUDIT.md §3, "Fechados no PR #38").
 
 | Prioridade | Item | Ref. |
 |---|---|---|
-| 1 | Cifrar `two_factor_secret` em repouso e omitir colunas sigilosas no gatilho da trilha | SEC-40 |
-| 2 | Conferir a área do destino ao alterar ou devolver acessório, imóvel, pessoa e kit | SEC-41 |
-| 3 | Kit: autorizar cada item no empréstimo e na devolução | SEC-42 |
-| 4 | Pontos isolados de escopo (campo, veículo, preventiva, foto do inventário) | SEC-43 |
-| 5 | Depois da triagem: Semgrep e Trivy passam a **bloquear** em severidade alta | SECURITY_TESTS.md §3 |
-| 6 | Atualizar `drizzle-orm` (versão maior) com teste de regressão | SEC-44 |
-| 7 | Imagem de execução sem dependências de desenvolvimento | SEC-45 |
-| 8 | Tokens de API por organização, com escopo e revogação | SEC-48 |
-| 9 | RLS como segunda barreira e chaves estrangeiras compostas `(organization_id, id)` | MULTI_TENANT_SECURITY.md §3 |
-| 10 | Teto de conexões SSE; conexão de webhook no IP já conferido | SEC-46, SEC-47 |
-| 11 | Exigir 2FA (não só oferecer) para papéis administrativos | THREAT_MODEL.md §6 |
-| 12 | Configurações da Cloudflare | CLOUDFLARE_HARDENING.md |
+| 1 | Decidir se quem ativou o 2FA antes do PR #38 recadastra o autenticador: a semente antiga segue legível na trilha já gravada, que é imutável | SEC-40, "Decisão" |
+| 2 | Depois da triagem: Semgrep e Trivy passam a **bloquear** em severidade alta | SECURITY_TESTS.md §3 |
+| 3 | RLS como segunda barreira e chaves estrangeiras compostas `(organization_id, id)` | MULTI_TENANT_SECURITY.md §3 |
+| 4 | Exigir 2FA (não só oferecer) para papéis administrativos | THREAT_MODEL.md §6 |
+| 5 | Configurações da Cloudflare | CLOUDFLARE_HARDENING.md |
+| 6 | Avisos em dependências de desenvolvimento (vitest, eslint, drizzle-kit): atualizar com a suíte verde; não vão para a imagem | SEC-44 |

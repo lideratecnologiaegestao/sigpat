@@ -59,6 +59,9 @@ export async function cadastrarEmCampoAction(formData: FormData): Promise<Result
   const destino = {
     locationId: num(formData.get("locationId")) ?? ctxTrabalho.locationId,
     departmentId: num(formData.get("departmentId")) ?? ctxTrabalho.departmentId,
+    // a categoria também recorta a área: sem ela aqui, um bem entrava numa
+    // categoria de outra área pelo cadastro em campo (SEC-43)
+    categoryId: num(formData.get("categoryId")),
   };
   await autorizarCriacao("asset:create", destino);
 
@@ -77,7 +80,6 @@ export async function cadastrarEmCampoAction(formData: FormData): Promise<Result
       assetTag: tombo,
       name: nome,
       serial: String(formData.get("serie") ?? "").trim() || null,
-      categoryId: num(formData.get("categoryId")),
       modelId: num(formData.get("modelId")),
       statusId: num(formData.get("statusId")),
       purchaseCost: num(formData.get("valor")),

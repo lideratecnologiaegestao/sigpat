@@ -3,9 +3,13 @@ import { getSession } from "@/lib/session";
 import { painelDe } from "@/modules/painel";
 import { assinarMudancas } from "@/lib/painel-ao-vivo";
 import { cartoesAfetados, eventoDeMudanca } from "@/lib/painel-avisos";
+import { tetoDoPainel } from "@/lib/teto-de-conexoes";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+/** IP do cliente: o nginx da frente reescreve o X-Forwarded-For com o CF-Connecting-IP (SEC-39). */
+const ipDe = (req: NextRequest) => req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconhecido";
 
 /** O navegador reconecta sozinho; ao reconectar, a sessão é conferida de novo. */
 const DURACAO_MS = 15 * 60_000;
@@ -24,8 +28,17 @@ export async function GET(req: NextRequest) {
   if (!s) return new Response("Não autenticado", { status: 401 });
   const { cartoes } = await painelDe(s);
 
+  // Teto de conexões abertas por pessoa e por endereço (SEC-46). A recusa é
+  // 429: o navegador desiste do fluxo e cai para a consulta a cada 60 s.
+  const liberar = tetoDoPainel.ocupar({ usuario: String(s.userId), ip: ipDe(req) });
+  if (!liberar) {
+    return new Response("Conexões ao vivo demais abertas. O painel segue atualizando a cada minuto.", {
+      status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+    });
+  }
+
   const codificar = new TextEncoder();
-  let fechar = () => {};
+  let fechar = () => { liberar(); };
 
   const corpo = new ReadableStream<Uint8Array>({
     start(controle) {
@@ -48,6 +61,7 @@ export async function GET(req: NextRequest) {
         clearInterval(pulso);
         clearTimeout(prazo);
         inscricao.sair();
+        liberar();
         try { controle.close(); } catch { /* já fechado */ }
       };
       req.signal.addEventListener("abort", () => fechar());

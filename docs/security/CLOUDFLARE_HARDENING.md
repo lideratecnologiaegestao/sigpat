@@ -93,6 +93,6 @@ A aplicação já envia CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Polic
 ## 9. Servidor
 
 - Segredos em `env/*.env` com permissão 600, fora do git e da imagem (já é assim).
-- Imagem do contêiner: separar a imagem de execução, enxuta, da de ferramentas de banco (SEC-45).
+- Imagem do contêiner sem as dependências de desenvolvimento (`npm prune --omit=dev`, SEC-45, PR #38).
 - Usuário `node`, não root, no contêiner (já é assim).
 - Atualizações do sistema e do Docker pelo processo da Fase 0.

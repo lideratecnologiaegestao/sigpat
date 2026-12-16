@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { autorizar, autorizarCriacao, autorizarViagem } from "@/lib/guarda";
+import { autorizar, autorizarCriacao, autorizarViagem, recusaDeDestino } from "@/lib/guarda";
 import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import { tentar } from "@/lib/acao";
 import { saveUpload } from "@/lib/uploads";
@@ -115,9 +115,12 @@ export async function createVehicleAction(formData: FormData) {
 export async function updateVehicleAction(formData: FormData) {
   const id = Number(formData.get("id"));
   if (!id) return;
-  const { s } = await autorizar("vehicle:update", { tipo: "vehicle", id });
+  const { s, escopo } = await autorizar("vehicle:update", { tipo: "vehicle", id });
   const data = parse(formData);
   if (!data.plate) redirect(`/frota/${id}/editar?erro=` + encodeURIComponent("Informe a placa."));
+  // a categoria também recorta a área: a de destino precisa ser sua (SEC-43)
+  const recusa = recusaDeDestino(escopo, { categoryId: data.categoryId });
+  if (recusa) redirect(`/frota/${id}/editar?erro=${encodeURIComponent(recusa)}`);
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => updateVehicle(ctx, id, data));
   if (erro) redirect(`/frota/${id}/editar?erro=${encodeURIComponent(erro)}`);

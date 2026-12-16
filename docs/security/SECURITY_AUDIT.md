@@ -1,6 +1,7 @@
 # Auditoria de segurança do SIGPAT — dezembro de 2026
 
-Branch `security/hardening` (PR #37). Referências: OWASP Top 10 2021 (A01–A10),
+Branch `security/hardening` (PR #37); os pendentes SEC-40 a SEC-48 foram fechados na branch
+`security/sec-40-48` (PR #38). Referências: OWASP Top 10 2021 (A01–A10),
 OWASP API Security Top 10 2023 (API1–API10), ASVS 4.0.3, CWE, LGPD (art. 46 a 49).
 
 Documentos irmãos: [THREAT_MODEL.md](THREAT_MODEL.md) (modelo de ameaças),
@@ -26,11 +27,13 @@ Documentos irmãos: [THREAT_MODEL.md](THREAT_MODEL.md) (modelo de ameaças),
 
 | Situação | Quantidade |
 |---|---|
-| Corrigidos (SEC-01 a SEC-38) | 38 |
+| Corrigidos no PR #37 (SEC-01 a SEC-38) | 38 |
+| Corrigidos no PR #38 (SEC-40 a SEC-48) | 9 |
 | Mitigados pela infraestrutura, sem mudança de código (SEC-39) | 1 |
-| Pendentes, com risco residual descrito (SEC-40 a SEC-48) | 9 |
+| Pendentes | 0 |
 
-Dos 38 corrigidos, 37 têm teste automatizado. O SEC-38 (rota de eco desligada em
+Dos 38 corrigidos no PR #37, 37 têm teste automatizado. Os 9 do PR #38 têm todos (seção 3,
+"Fechados no PR #38"). O SEC-38 (rota de eco desligada em
 produção) foi validado por revisão de código, e o SEC-23, em parte (a rota de serviço, sem
 sessão). Os testes de integração rodam no CI contra PostgreSQL real.
 
@@ -75,15 +78,15 @@ sessão). Os testes de integração rodam no CI contra PostgreSQL real.
 | SEC-37 | Baixa | Chaves do protótipo (`constructor`) quebravam rotas com 500 | Corrigido |
 | SEC-38 | Info | `/api/webhook-echo` aberto em produção | Corrigido |
 | SEC-39 | Baixa | IP do cliente lido do `X-Forwarded-For` | Mitigado (infra) |
-| SEC-40 | Média | Segredo TOTP em texto puro no banco e copiado para a trilha | Pendente |
-| SEC-41 | Média | Destino não conferido ao alterar ou devolver (acessório, imóvel, pessoa, kit) | Pendente |
-| SEC-42 | Média | Kit como porta entre áreas (empréstimo do kit não confere cada item) | Pendente |
-| SEC-43 | Baixa | Pontos isolados de escopo (categoria no cadastro em campo, veículo, preventiva) | Pendente |
-| SEC-44 | Baixa | Dependências residuais sem correção compatível (drizzle-orm, xlsx, zod, postcss) | Pendente (não exploráveis hoje) |
-| SEC-45 | Baixa | Imagem Docker leva as dependências de desenvolvimento | Pendente (exige mudança de deploy) |
-| SEC-46 | Baixa | SSE do painel sem teto de conexões por usuário | Pendente |
-| SEC-47 | Baixa | Webhooks: janela de DNS rebinding entre a conferência e a conexão | Pendente |
-| SEC-48 | Baixa | API v1 com token único de serviço, sem escopo por token | Pendente |
+| SEC-40 | Média | Segredo TOTP em texto puro no banco e copiado para a trilha | Corrigido (PR #38) |
+| SEC-41 | Média | Destino não conferido ao alterar ou devolver (acessório, imóvel, pessoa, kit) | Corrigido (PR #38) |
+| SEC-42 | Média | Kit como porta entre áreas (empréstimo do kit não confere cada item) | Corrigido (PR #38) |
+| SEC-43 | Baixa | Pontos isolados de escopo (categoria no cadastro em campo, veículo, preventiva) | Corrigido (PR #38) |
+| SEC-44 | Baixa | Dependências residuais sem correção compatível (drizzle-orm, xlsx, zod, postcss) | Corrigido (PR #38) |
+| SEC-45 | Baixa | Imagem Docker leva as dependências de desenvolvimento | Corrigido (PR #38) |
+| SEC-46 | Baixa | SSE do painel sem teto de conexões por usuário | Corrigido (PR #38) |
+| SEC-47 | Baixa | Webhooks: janela de DNS rebinding entre a conferência e a conexão | Corrigido (PR #38) |
+| SEC-48 | Baixa | API v1 com token único de serviço, sem escopo por token | Corrigido (PR #38) |
 
 As severidades usam CVSS 3.1 como referência (vetor indicado em cada item). Em sistema
 multiorganização, vazar ou alterar dado de **outra** organização conta como alto impacto em
@@ -383,7 +386,8 @@ As linhas citadas são as do código **depois** da correção, no ponto onde ela
   - toda exportação é registrada.
 - **Teste:** `seguranca-entradas-e-saidas.test.ts` › "SEC-36" (comparação); o restante é coberto
   por revisão de código (rota de serviço sem sessão).
-- **Risco residual:** ver SEC-48.
+- **Risco residual:** fechado pelo SEC-48 (PR #38): o token único da instalação deixou de
+  valer, e cada token passou a ter organização, escopo, validade e revogação.
 - **Situação:** Corrigido.
 
 #### SEC-24 — CSRF de mesmo site
@@ -447,7 +451,9 @@ As linhas citadas são as do código **depois** da correção, no ponto onde ela
   aparecem como "não exibido".
 - **Teste:** `tests/auditoria.test.ts` › "nunca mostra senha…".
 - **Risco residual:** o valor continua **gravado** na trilha (o gatilho copia a linha inteira);
-  a correção é só na exibição. Ver SEC-40.
+  a correção é só na exibição. As colunas de **credencial** passaram a ser gravadas como
+  "[sigiloso]" no SEC-40 (PR #38); `product_key`, `content` e `command` seguem gravadas e só
+  mascaradas na exibição (ver SEC-40, "Decisão").
 - **Situação:** Corrigido (exibição).
 
 ### Integridade e disponibilidade
@@ -546,19 +552,131 @@ As linhas citadas são as do código **depois** da correção, no ponto onde ela
   rede interna (`deploy/hml/nginx/sigpat.conf`). Mudar a origem do túnel ou expor a porta 80
   reabre o problema; ver CLOUDFLARE_HARDENING.md.
 
-### Pendentes
+### Fechados no PR #38 (branch `security/sec-40-48`)
 
-| ID | Sev. | Descrição | Por que não agora | Recomendação |
-|---|---|---|---|---|
-| SEC-40 | Média | `users.two_factor_secret` (`src/db/schema/org.ts:43`) em texto puro, e o gatilho copia a linha para a trilha imutável. **CWE-312**, A02 | exige cifra com chave fora do banco, migração dos segredos existentes e decisão sobre a trilha (que não se altera) | AES-256-GCM com chave em variável própria; gatilho omitindo colunas sigilosas em `old_data/new_data`. Hoje a exposição exige acesso ao banco (o backup já é só da plataforma: SEC-11) |
-| SEC-41 | Média | Alterar ou devolver acessório, imóvel, pessoa ou kit não confere a área do **destino** (PERF-03). **CWE-863** | mexe em seis fluxos de tela; regra de negócio a confirmar com quem usa | `recusaDeDestino` no destino resolvido, como em `updateAssetAction` |
-| SEC-42 | Média | O empréstimo de kit autoriza o kit, não cada item. **CWE-863** | idem | `recusaDeArea(..., "alterar")` por item ao emprestar e devolver |
-| SEC-43 | Baixa | Categoria fora do destino no cadastro em campo; `updateVehicleAction` sem `recusaDeDestino`; preventiva de veículo com `asset:update`; pasta da foto do inventário pelo id do formulário | baixo impacto | corrigir junto com SEC-41 |
-| SEC-44 | Baixa | `drizzle-orm` < 0.45.2 (escape de identificador), `xlsx` (sem correção), `zod` 3 (validação de coleção enorme), `postcss` interno do Next | **não exploráveis hoje:** identificadores são estáticos; o `xlsx` só **gera** planilha (os avisos são na leitura); entradas validadas por zod são pequenas e limitadas antes; o postcss roda só no build | atualizar o drizzle (versão maior, com teste de regressão); trocar o `xlsx` por `exceljs` quando houver importação de planilha |
-| SEC-45 | Baixa | A imagem Docker leva as dependências de desenvolvimento (para os comandos de banco) | mudar `deploy/` exige aprovação | imagem de execução enxuta + imagem de ferramentas separada |
-| SEC-46 | Baixa | SSE do painel sem teto de conexões por usuário. **CWE-770** | — | teto por usuário e por IP |
-| SEC-47 | Baixa | Webhook: o IP conferido não é o conectado (DNS rebinding). **CWE-918**, A10 | — | conectar no IP já conferido (agente HTTP com `lookup` fixo) |
-| SEC-48 | Baixa | API v1: um token por instalação, alcance da organização inteira | exige tabela de tokens e tela de emissão | tokens por organização, com escopo, validade e revogação |
+Os nove itens que o PR #37 deixou pendentes. Cada um com o teste que o valida; os de
+integração rodam no CI contra PostgreSQL real.
+
+#### SEC-40 — Semente do 2FA em texto puro, no banco e na trilha
+- **Severidade:** Média · **CWE-312** · A02 · LGPD art. 46
+- **Correção:**
+  - `src/lib/cifra-segredo.ts`: AES-256-GCM, IV aleatório, chave derivada (HKDF) de
+    `SEGREDO_2FA_CHAVE`, fora do banco. O id da pessoa entra como dado autenticado: a semente
+    de uma pessoa copiada para a linha de outra não abre. Em produção, sem a chave ou com
+    menos de 32 caracteres, recusa.
+  - `src/modules/two-factor.ts`: grava cifrado; lê cifrado ou, até a migração, o formato
+    antigo. Semente que não abre recusa o código: falha fechada.
+  - `npm run db:cifrar-2fa` (`src/db/cifrar-segredos-2fa.ts`): cifra as sementes antigas.
+    É idempotente e confere a volta antes de gravar. Roda em cada publicação, depois dos
+    gatilhos, e a mudança vai para a trilha com `request_id = sec-40:cifra`.
+  - Gatilho `fn_audit_log_change` com argumentos: as colunas de credencial de cada tabela
+    (`COLUNAS_SIGILOSAS` em `src/db/apply-triggers.ts`) vão como "[sigiloso]". A mudança
+    continua em `changed_fields`. As colunas são hash de senha, semente, códigos de
+    recuperação, hash de token, token da captura e segredo de webhook.
+  - `publicar*.sh` recusam publicar sem `AUTH_SECRET` e `SEGREDO_2FA_CHAVE` com 32+
+    caracteres. Só o tamanho é conferido.
+- **Teste:** `tests/cifra-segredo.test.ts` (volta, AAD, adulteração, chave errada, formato
+  antigo, produção sem chave); `tests/integracao/sigilo-na-trilha.test.ts` (banco cifrado,
+  trilha sem semente, sem hash de senha e sem códigos, `changed_fields` presente, entrada com
+  semente antiga).
+- **Decisão:** a trilha já gravada **não é alterada**: é imutável, e alterá-la seria forjar
+  registro. As sementes de quem ativou o 2FA antes desta versão continuam lá, legíveis por
+  quem tiver acesso ao banco de auditoria. Para invalidá-las, a pessoa recadastra o
+  autenticador (gera semente nova). Exigir isso de todos é decisão de quem administra (ver
+  SECURITY_CHECKLIST.md).
+- **Situação:** Corrigido.
+
+#### SEC-41 — Destino não conferido ao alterar ou devolver
+- **Severidade:** Média · **CWE-863** · A01
+- **Correção:** `recusaDeDestino` no destino resolvido em:
+  - alterar acessório, imóvel, pessoa (departamento) e kit;
+  - devolver bem e kit num local.
+  É a mesma regra que o bem já seguia. Quem altera só a filial A não leva um registro para a B.
+- **Teste:** `tests/seguranca-destino.test.ts` (cada ação chama a conferência certa);
+  `tests/integracao/destino-e-kit.test.ts` (a regra com recorte real).
+- **Situação:** Corrigido.
+
+#### SEC-42 — Kit como porta entre áreas
+- **Severidade:** Média · **CWE-863** · A01
+- **Correção:** `recusaDosItensDoKit` (`src/lib/guarda.ts`) confere cada peça com cadastro
+  (bem, acessório, consumível, componente, sala) ao emprestar e ao devolver. Uma peça fora da
+  área recusa a operação toda: o kit sai inteiro ou não sai. Quem tem escopo irrestrito passa.
+- **Teste:** `tests/integracao/destino-e-kit.test.ts`; `tests/seguranca-destino.test.ts`.
+- **Situação:** Corrigido.
+
+#### SEC-43 — Pontos isolados de escopo
+- **Severidade:** Baixa · **CWE-863** · A01
+- **Correção:**
+  - cadastro em campo: a categoria entra no destino conferido;
+  - alterar veículo: confere a categoria de destino;
+  - preventiva: plano de veículo pede `vehicle:update`/`vehicle:delete` (antes `asset:*`);
+  - foto do inventário: a pasta vem da sessão da contagem, não do `sessionId` do formulário.
+- **Teste:** `tests/seguranca-destino.test.ts`.
+- **Mudança de comportamento:** quem tinha só `asset:update` deixa de mexer na preventiva da
+  frota, e quem tem `vehicle:update` passa a mexer.
+- **Situação:** Corrigido.
+
+#### SEC-44 — Dependências com aviso de segurança
+- **Severidade:** Baixa · A06
+- **Correção:**
+  - `drizzle-orm` 0.38 → 0.45.4 e `drizzle-kit` 0.30 → 0.31.11. O kit novo lê os snapshots
+    sem gerar diferença. Desde a 0.44 a falha do driver chega embrulhada
+    (`DrizzleQueryError`, original em `cause`): `eErroInterno` olha o `cause`, e os testes que
+    conferem a mensagem do gatilho usam `tests/erro-do-banco.ts`.
+  - `zod` 3 → 4.6.7. A API usada não mudou; as mensagens mostradas ao usuário são as próprias.
+  - `xlsx` 0.18.5 → 0.20.3, do CDN oficial do SheetJS. O npm não tem versão corrigida, e a
+    0.20.3 corrige os dois avisos. O pacote vem por URL com `integrity` no lockfile e sem
+    dependências.
+  - `postcss` interno do Next 15 → 8.5.35, por `overrides` (o Next 15 fixa 8.4.31; a correção
+    viria só no Next 16).
+  - `npm audit --omit=dev`: **0 vulnerabilidades**.
+- **Teste:** `tests/dependencias.test.ts` (planilha com número e máscara, versão do xlsx,
+  validações do zod, versão do postcss do Next); `tests/seguranca-arquivos-e-rotas.test.ts`
+  › "falha embrulhada pelo Drizzle"; suíte completa e `next build` verdes.
+- **Restante:** avisos em dependências **de desenvolvimento** (vitest, eslint,
+  drizzle-kit/esbuild, cross-spawn…). Não vão para a imagem (SEC-45) e não rodam em produção.
+- **Situação:** Corrigido (produção).
+
+#### SEC-45 — Imagem com dependências de desenvolvimento
+- **Severidade:** Baixa · A05
+- **Correção:** `npm prune --omit=dev` depois do `next build` (Dockerfile). `tsx` passou a
+  dependência de produção, porque os comandos de banco rodam na mesma imagem.
+- **Teste:** publicação no HML (migrações, gatilhos, `db:cifrar-2fa` e envio da auditoria
+  rodam na imagem enxuta) e verificação da saúde do contêiner.
+- **Situação:** Corrigido.
+
+#### SEC-46 — Painel ao vivo sem teto de conexões
+- **Severidade:** Baixa · **CWE-770** · API4
+- **Correção:** `src/lib/teto-de-conexoes.ts`: 10 conexões por pessoa e 50 por endereço. A
+  conexão a mais recebe 429, e o navegador cai para a consulta a cada 60 s
+  (`use-painel-ao-vivo.ts`).
+- **Teste:** `tests/seguranca-conexoes.test.ts`.
+- **Situação:** Corrigido.
+
+#### SEC-47 — DNS rebinding no webhook
+- **Severidade:** Baixa · **CWE-918** · A10 · API7
+- **Correção:** `postarNoEnderecoConferido` (`src/lib/destino-externo.ts`) conecta no IP que
+  `conferirDestino` aprovou (lookup fixo). O nome segue no `Host` e no SNI, e o certificado é
+  validado contra ele. Não segue redirecionamento e tem prazo total de 8 s.
+- **Teste:** `tests/seguranca-conexoes.test.ts`: o nome `.invalid` não resolve e mesmo assim a
+  requisição chega ao servidor local pelo IP fixado; também cobre o 302 não seguido e o prazo.
+- **Situação:** Corrigido.
+
+#### SEC-48 — Token único de serviço na API v1
+- **Severidade:** Baixa · **CWE-1390 / CWE-284** · API2, API5
+- **Correção:**
+  - tabela `api_tokens` (migração 0042, auditada, hash mascarado na trilha);
+  - token `sgp_…` com 256 bits; o banco guarda só o SHA-256;
+  - escopos `bens:ler`, `relatorios:ler` e `resumo:ler`, e cada rota exige o seu;
+  - validade de 30, 90, 180 ou 365 dias, e revogação individual;
+  - o uso é registrado no máximo a cada 10 min;
+  - tela **Configurações › Tokens da API**, para quem tem `org:manage` com escopo irrestrito.
+- **Incompatibilidade:** `MCP_API_TOKEN`/`MCP_ORG_ID` **deixaram de valer**. Nenhuma
+  instalação publicada os tinha. Integração nova: emitir um token na tela.
+- **Teste:** `tests/integracao/api-tokens.test.ts` (emissão só com hash, escopo, rota com e sem
+  token, token antigo recusado, vencido, revogado, outra organização não revoga, validação da
+  emissão, trilha sem o hash).
+- **Situação:** Corrigido.
 
 ## 4. Relatório externo (Drael): análise item a item
 
@@ -584,4 +702,5 @@ As linhas citadas são as do código **depois** da correção, no ponto onde ela
 - **Auditoria:** gatilhos no banco em todas as tabelas de domínio, trilha imutável em banco separado
   e consulta da trilha registrada.
 - **Exclusão:** lógica em todo o domínio ("nada é apagado").
-- **Webhooks:** destino externo conferido contra faixas internas (resta SEC-47).
+- **Webhooks:** destino externo conferido contra faixas internas, e a conexão vai para o IP
+  conferido (SEC-47).

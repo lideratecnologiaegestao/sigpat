@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { webhooks, webhookDeliveries } from "@/db/schema";
-import { conferirDestino } from "@/lib/destino-externo";
+import { conferirDestino, postarNoEnderecoConferido } from "@/lib/destino-externo";
 
 async function deliver(
   hook: { id: number; url: string; secret: string | null },
@@ -25,15 +25,12 @@ async function deliver(
     erro = destino.motivo;
   } else {
     try {
-      const res = await fetch(hook.url, {
-        method: "POST", headers, body,
-        signal: AbortSignal.timeout(8000),
-        // Redirecionamento não é seguido: um 302 para `localhost` desfaria toda
-        // a conferência acima.
-        redirect: "manual",
-      });
+      // Conecta no IP que a conferência aprovou, não numa nova resolução do
+      // nome (SEC-47). Redirecionamento não é seguido: um 302 para
+      // `localhost` desfaria toda a conferência acima.
+      const res = await postarNoEnderecoConferido(hook.url, destino.enderecos[0], headers, body, 8000);
       statusCode = res.status;
-      success = res.ok;
+      success = res.status >= 200 && res.status < 300;
       if (res.status >= 300 && res.status < 400) {
         erro = "O destino respondeu com redirecionamento, que não é seguido.";
       }

@@ -39,7 +39,32 @@ const DOMAIN_TABLES = [
   "kb_scenarios",
   // FR-07: cada computador com o app SIGPAT Rede (token por instalação, revogável)
   "net_installations",
+  // SEC-48: tokens da API v1 por organização (escopo, validade, revogação)
+  "api_tokens",
 ];
+
+/**
+ * Colunas de CREDENCIAL, por tabela, que a trilha guarda como "[sigiloso]"
+ * (SEC-40). Só o que abre porta: senha, semente do 2FA, hash de token,
+ * segredo de assinatura. Coluna nova desse tipo entra aqui — e o teste
+ * `tests/integracao/sigilo-na-trilha.test.ts` confere que não vaza.
+ */
+export const COLUNAS_SIGILOSAS: Record<string, string[]> = {
+  users: ["password_hash", "two_factor_secret", "two_factor_backup_codes"],
+  device_tokens: ["token_hash"],
+  password_resets: ["token_hash"],
+  capture_sessions: ["token"],
+  net_installations: ["token_hash"],
+  webhooks: ["secret"],
+  api_tokens: ["token_hash"],
+};
+
+/** Os argumentos do gatilho: nomes fixos do código, nunca entrada de usuário. */
+function argumentos(tabela: string): string {
+  const cols = COLUNAS_SIGILOSAS[tabela] ?? [];
+  for (const c of cols) if (!/^[a-z_]+$/.test(c)) throw new Error(`coluna sigilosa inválida: ${c}`);
+  return cols.map((c) => `'${c}'`).join(", ");
+}
 
 /**
  * Logs append-only: recebem o guard contra DELETE e a auditoria do INSERT.
@@ -66,7 +91,7 @@ export async function aplicarTriggers(url: string, { silencioso = false } = {}) 
       DROP TRIGGER IF EXISTS trg_audit ON "${t}";
       CREATE TRIGGER trg_audit
         AFTER INSERT OR UPDATE OR DELETE ON "${t}"
-        FOR EACH ROW EXECUTE FUNCTION fn_audit_log_change();
+        FOR EACH ROW EXECUTE FUNCTION fn_audit_log_change(${argumentos(t)});
       DROP TRIGGER IF EXISTS trg_guard_delete ON "${t}";
       CREATE TRIGGER trg_guard_delete
         BEFORE DELETE ON "${t}"
@@ -82,7 +107,7 @@ export async function aplicarTriggers(url: string, { silencioso = false } = {}) 
       DROP TRIGGER IF EXISTS trg_audit ON "${t}";
       CREATE TRIGGER trg_audit
         AFTER INSERT ON "${t}"
-        FOR EACH ROW EXECUTE FUNCTION fn_audit_log_change();
+        FOR EACH ROW EXECUTE FUNCTION fn_audit_log_change(${argumentos(t)});
       DROP TRIGGER IF EXISTS trg_guard_delete ON "${t}";
       CREATE TRIGGER trg_guard_delete
         BEFORE DELETE ON "${t}"

@@ -1,9 +1,28 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { auditContextFrom } from "@/lib/auth";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { maintenanceSchedules } from "@/db/schema";
+import { auditContextFrom, requireUser } from "@/lib/auth";
 import { autorizar } from "@/lib/guarda";
 import { createSchedule, completeSchedule, softDeleteSchedule, type TipoIntervalo } from "@/modules/maintenance";
+
+/**
+ * A permissão segue o tipo do item do plano: veículo pede `vehicle:*`, bem pede
+ * `asset:*`. Até 16/12/2026 tudo pedia `asset:*` — quem cuidava só dos bens
+ * mexia na preventiva da frota, e quem cuidava da frota não conseguia (SEC-43).
+ */
+const recursoDo = (tipo: string) => (tipo === "vehicle" ? "vehicle" : "asset");
+
+/** Tipo do item de um plano já cadastrado, na organização de quem pede. */
+async function tipoDoPlano(id: number): Promise<string> {
+  const s = await requireUser();
+  const [p] = await db.select({ t: maintenanceSchedules.itemType }).from(maintenanceSchedules)
+    .where(and(eq(maintenanceSchedules.id, id), eq(maintenanceSchedules.organizationId, s.orgId)));
+  // não achado: o `autorizar` logo adiante recusa com "Registro não encontrado"
+  return p?.t ?? "asset";
+}
 
 /** Para onde voltar depois de salvar — a ficha do bem ou a lista de planos. */
 function destino(formData: FormData) {
@@ -18,7 +37,7 @@ export async function createScheduleAction(formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
   const volta = destino(formData);
   if (!itemId || !title || (itemType !== "asset" && itemType !== "vehicle")) return redirect(volta);
-  const { s } = await autorizar("asset:update", { tipo: itemType, id: itemId });
+  const { s } = await autorizar(`${recursoDo(itemType)}:update`, { tipo: itemType, id: itemId });
 
   // Os botões de atalho ("Semestral") mandam `preset=months:6` e mandam junto o
   // resto do formulário; o atalho tem precedência sobre os campos.
@@ -44,7 +63,7 @@ export async function createScheduleAction(formData: FormData) {
 export async function completeScheduleAction(formData: FormData) {
   const id = Number(formData.get("id"));
   if (!id) return;
-  const { s } = await autorizar("asset:update", { tipo: "schedule", id });
+  const { s } = await autorizar(`${recursoDo(await tipoDoPlano(id))}:update`, { tipo: "schedule", id });
   const ctx = await auditContextFrom(s);
   await completeSchedule(ctx, id);
   const volta = destino(formData);
@@ -55,7 +74,7 @@ export async function completeScheduleAction(formData: FormData) {
 export async function deleteScheduleAction(formData: FormData) {
   const id = Number(formData.get("id"));
   if (!id) return;
-  const { s } = await autorizar("asset:delete", { tipo: "schedule", id });
+  const { s } = await autorizar(`${recursoDo(await tipoDoPlano(id))}:delete`, { tipo: "schedule", id });
   const ctx = await auditContextFrom(s);
   await softDeleteSchedule(ctx, id);
   const volta = destino(formData);

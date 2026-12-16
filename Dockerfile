@@ -1,8 +1,13 @@
 # SIGPAT — imagem de produção.
 #
-# Leva o node_modules COMPLETO (inclusive as dependências de desenvolvimento):
-# os comandos de banco (`npm run db:migrate`, `db:triggers`, `db:seed`...) rodam
-# com `tsx`, e a mesma imagem serve para executá-los com `docker compose run`.
+# Leva só as dependências de PRODUÇÃO (SEC-45, 16/12/2026). O build precisa das
+# de desenvolvimento (TypeScript, Tailwind, PostCSS); depois dele, `npm prune
+# --omit=dev` tira o compilador, o linter, o executor de testes e o drizzle-kit
+# da imagem que vai rodar — menos código de terceiros no contêiner exposto, e
+# os avisos de segurança dessas ferramentas deixam de valer para a produção.
+# Os comandos de banco (`npm run db:migrate`, `db:triggers`, `db:seed`...)
+# continuam na mesma imagem: rodam com `tsx`, que por isso é dependência de
+# produção no package.json.
 #
 # Debian 13 (trixie) porque traz o cliente do PostgreSQL 17 no repositório
 # oficial — o mesmo major do servidor do 192.168.130.4. Um pg_dump mais velho
@@ -24,7 +29,8 @@ COPY . .
 # `src/db/index.ts` exige DATABASE_URL já na importação, e o build importa as
 # rotas para coletar dados de página. A conexão é preguiçosa: este endereço
 # nunca é discado — só existe para o import não lançar.
-RUN DATABASE_URL=postgres://build:build@127.0.0.1:1/build npm run build
+RUN DATABASE_URL=postgres://build:build@127.0.0.1:1/build npm run build \
+ && npm prune --omit=dev --no-audit --no-fund
 
 FROM base AS runtime
 RUN apt-get update \

@@ -7,7 +7,7 @@ técnica e para o encarregado de dados (DPO) da Lidera.
 
 - acesso de uma organização a dado de outra;
 - conta tomada (senha, sessão ou 2FA comprometidos);
-- vazamento de segredo (`AUTH_SECRET`, `CRON_SECRET`, `MCP_API_TOKEN`, credencial do banco, chave do túnel);
+- vazamento de segredo (`AUTH_SECRET`, `CRON_SECRET`, `SEGREDO_2FA_CHAVE`, token da API v1, credencial do banco, chave do túnel);
 - backup copiado por quem não devia;
 - alteração indevida de patrimônio, termo ou trilha;
 - indisponibilidade causada por ataque.
@@ -42,7 +42,9 @@ linhas nem arquivos. A trilha é imutável por desenho.
 |---|---|
 | Conta tomada | desativar a conta (derruba sessões e tokens: SEC-06); redefinir a senha; o titular desliga o 2FA (pede a senha) e o cadastra de novo num aparelho seu |
 | Sessões suspeitas em massa | girar o `AUTH_SECRET` (todas as sessões e desafios deixam de valer) e reiniciar a aplicação |
-| Token de integração vazado | trocar o `MCP_API_TOKEN` e reiniciar; revogar o aparelho ou a instalação do app Rede |
+| Token de integração vazado | revogar o token em Configurações › Tokens da API (vale na hora) e emitir outro; revogar o aparelho ou a instalação do app Rede |
+| `SEGREDO_2FA_CHAVE` vazada | quem tem o banco **e** a chave gera os códigos de 2FA: trocar a chave exige decifrar com a antiga e cifrar com a nova (script a escrever na hora, a partir de `db:cifrar-2fa`); mais simples, pedir a todos que recadastrem o autenticador |
+| `SEGREDO_2FA_CHAVE` perdida | quem usa o autenticador entra pelo código de recuperação e recadastra; sem código, o administrador desliga o 2FA da conta |
 | `CRON_SECRET` vazado | trocar e atualizar o agendador do servidor |
 | Ataque de força bruta | regra de limite ou bloqueio na Cloudflare (CLOUDFLARE_HARDENING.md); o limite no banco já segura por conta e IP |
 | Falha de código explorada | publicar a correção pelo fluxo normal (HML → produção) ou, se urgente, desligar a funcionalidade |

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { tipoDaImagem, nomeDeArquivo, saveUpload } from "@/lib/uploads";
 import { podeAbrir, permissaoDaRota, PERMISSAO_DE_PLATAFORMA } from "@/lib/rotas";
 import { eErroInterno, mensagemSegura } from "@/lib/resposta-api";
+import { DrizzleQueryError } from "drizzle-orm/errors";
 
 /**
  * Validação das correções de arquivos, rotas de plataforma e mensagens
@@ -66,6 +67,13 @@ describe("SEC-19 — erro interno não vai para a tela", () => {
     expect(eErroInterno(fs)).toBe(true);
     expect(mensagemSegura(pg)).not.toMatch(/foreign key|table/);
     expect(mensagemSegura(fs)).not.toMatch(/storage|EACCES/);
+  });
+
+  it("a falha embrulhada pelo Drizzle 0.44+ também vira mensagem genérica (SEC-44)", () => {
+    const pg = Object.assign(new Error('duplicate key value violates unique constraint "assets_tag_uq"'), { code: "23505" });
+    const embrulhada = new DrizzleQueryError("insert into \"assets\" (\"asset_tag\") values ($1)", ["T-1"], pg);
+    expect(eErroInterno(embrulhada)).toBe(true);
+    expect(mensagemSegura(embrulhada)).not.toMatch(/assets|duplicate|insert|T-1/);
   });
 
   it("mensagem de negócio passa", () => {

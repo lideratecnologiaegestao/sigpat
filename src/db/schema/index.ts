@@ -22,3 +22,4 @@ export * from "./audit";
 export * from "./rede";
 export * from "./guia";
 export * from "./seguranca";
+export * from "./api";

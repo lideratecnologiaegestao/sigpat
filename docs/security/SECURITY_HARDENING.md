@@ -57,8 +57,9 @@ Detalhe de cada achado: [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 1. **`AUTH_SECRET` com 32+ caracteres** no `env/sigpat.env` de cada ambiente. Confira só o
    **comprimento**, sem exibir o valor:
    `awk -F= '/^AUTH_SECRET=/{print length($2)}' env/sigpat.env`.
-2. **`MCP_ORG_ID`** definido e **`MCP_API_TOKEN`** com 32+ caracteres, se a API v1 for usada.
-   Sem eles, a API v1 desliga (responde 401) em vez de cair na organização 1.
+2. **API v1:** desde o PR #38 (SEC-48), só por token emitido em Configurações › Tokens da API
+   (organização, escopo, validade, revogação). `MCP_API_TOKEN`/`MCP_ORG_ID` não valem mais.
+   **`SEGREDO_2FA_CHAVE`** (SEC-40) com 32+ caracteres em cada ambiente, com cópia no cofre.
 3. **Migração `0041`** (cria `auth_limites`): roda com as demais na publicação.
 4. **Avisar os usuários** de que todos sairão uma vez.
 5. **Conferir os perfis:** quem precisa baixar relatórios tem `report:export`; quem gere usuários

@@ -12,6 +12,7 @@ import {
   gerarSegredo, conferirTotp, passoDoTotp, urlOtpauth,
   gerarCodigosDeRecuperacao, normalizarCodigoDeRecuperacao,
 } from "@/lib/totp";
+import { cifrar, decifrar, contextoTotp } from "@/lib/cifra-segredo";
 
 /**
  * Verificação em duas etapas por aplicativo autenticador, por usuário.
@@ -61,7 +62,7 @@ export async function iniciarCadastro(ctx: AuditContext, userId: number, email: 
   const segredo = gerarSegredo();
   await withAudit(ctx, async (tx) => {
     await tx.update(users)
-      .set({ twoFactorSecret: segredo, twoFactorEnabled: false, twoFactorConfirmedAt: null, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
+      .set({ twoFactorSecret: cifrar(segredo, contextoTotp(userId)), twoFactorEnabled: false, twoFactorConfirmedAt: null, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
       .where(and(eq(users.id, userId), eq(users.organizationId, ctx.orgId!)));
     // autenticador novo: os computadores do app SIGPAT Rede entram de novo (FR-07)
     await revogarInstalacoesDaPessoa(tx, userId, ctx.userId ?? null);
@@ -81,7 +82,7 @@ export async function confirmarCadastro(ctx: AuditContext, userId: number, codig
   const [u] = await db.select({ segredo: users.twoFactorSecret })
     .from(users).where(and(eq(users.id, userId), eq(users.organizationId, ctx.orgId!)));
   if (!u?.segredo) throw new Error("Comece o cadastro pelo QR Code antes de confirmar.");
-  if (!conferirTotp(u.segredo, codigo)) {
+  if (!conferirTotp(decifrar(u.segredo, contextoTotp(userId)), codigo)) {
     throw new Error("Código incorreto. Confira a hora do celular e tente o código atual.");
   }
 
@@ -172,7 +173,12 @@ export async function conferirNaEntrada(userId: number, digitado: string): Promi
   }).from(users).where(eq(users.id, userId));
   if (!u?.ativo || !u.segredo) return false;
 
-  const passo = passoDoTotp(u.segredo, digitado);
+  // Semente que não abre (chave trocada, dado adulterado) recusa o código —
+  // nunca o aceita: falhar fechado.
+  let semente: string;
+  try { semente = decifrar(u.segredo, contextoTotp(userId)); }
+  catch { return false; }
+  const passo = passoDoTotp(semente, digitado);
   if (passo !== null) return usarUmaVez(`totp:${userId}:${passo}`, VALIDADE_MARCA_TOTP_MS);
 
   const tentativa = normalizarCodigoDeRecuperacao(digitado);
