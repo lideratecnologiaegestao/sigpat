@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { exigirPlataforma } from "@/lib/guarda";
 import { listarBackups, backupsDir } from "@/modules/backup";
 import { Alert, Button, Card } from "@/components/ui";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -13,7 +13,7 @@ const mb = (b: number) => `${(b / 1048576).toFixed(2)} MB`;
 
 export default async function BackupsPage({ searchParams }: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const { ok, erro } = await searchParams;
-  await requireUser();
+  await exigirPlataforma();
   const arquivos = await listarBackups();
   const total = arquivos.reduce((s, f) => s + f.bytes, 0);
 

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { tentar } from "@/lib/acao";
 import { definirContexto } from "@/modules/contexto";
+import { caminhoInterno } from "@/lib/destino-interno";
 
 /**
  * Troca a unidade e o departamento em que a pessoa está trabalhando.
@@ -17,7 +18,7 @@ export async function trocarContextoAction(formData: FormData) {
     const n = Number(v);
     return v == null || v === "" || Number.isNaN(n) ? null : n;
   };
-  const volta = String(formData.get("volta") ?? "/dashboard");
+  const volta = caminhoInterno(formData.get("volta"));
 
   const erro = await tentar(() => definirContexto(s, {
     locationId: num(formData.get("locationId")),
@@ -27,6 +28,6 @@ export async function trocarContextoAction(formData: FormData) {
   // o contexto alimenta formulários em toda parte; nada fica em cache
   revalidatePath("/", "layout");
 
-  const destino = volta.startsWith("/") ? volta : "/dashboard";
+  const destino = volta;
   redirect(erro ? `${destino}${destino.includes("?") ? "&" : "?"}erro=${encodeURIComponent(erro)}` : destino);
 }

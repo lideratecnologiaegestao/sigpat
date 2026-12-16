@@ -1,8 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { auditContextFrom } from "@/lib/auth";
+import { autorizarGeral } from "@/lib/guarda";
 import { conferirFaixas, faixasDaOrganizacao, salvarFaixas } from "@/modules/numeracao";
 
 /**
@@ -13,8 +13,9 @@ import { conferirFaixas, faixasDaOrganizacao, salvarFaixas } from "@/modules/num
  * exatamente o que a grade existe para impedir.
  */
 export async function salvarFaixasAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "location:update");
+  // a grade cobre as faixas de TODAS as unidades: só quem alcança a
+  // organização inteira a grava (achado 7)
+  const { s } = await autorizarGeral("location:update");
 
   const inteiro = (v: FormDataEntryValue | null) => {
     const t = String(v ?? "").trim();

@@ -1,4 +1,5 @@
 import "server-only";
+import { exigirDestinatario } from "@/lib/da-organizacao";
 import { and, eq, inArray, isNull, sql, asc, desc } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -353,6 +354,7 @@ export async function emprestarKit(
     .where(and(eq(kits.id, input.kitId), eq(kits.organizationId, orgId), isNull(kits.deletedAt)));
   if (!kit) throw new Error("Kit não encontrado nesta organização.");
   if (!kit.loanable) throw new Error("Este kit está marcado como não emprestável.");
+  await exigirDestinatario(db, orgId, input.toType, input.toId);
 
   const sit = await disponibilidadeDoKit(orgId, input.kitId);
   if (sit.emprestado) throw new Error("Este kit já está emprestado. Registre a devolução antes.");

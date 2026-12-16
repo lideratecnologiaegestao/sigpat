@@ -82,14 +82,26 @@ export function codigoAgora(segredoBase32: string, agoraMs = Date.now()): string
 export function conferirTotp(
   segredoBase32: string, codigo: string, agoraMs = Date.now(), janela = 1,
 ): boolean {
+  return passoDoTotp(segredoBase32, codigo, agoraMs, janela) !== null;
+}
+
+/**
+ * Como `conferirTotp`, mas devolve o PASSO (contador de 30 s) em que o código
+ * bateu, ou null. Quem confere a entrada usa o passo para recusar o mesmo
+ * código uma segunda vez (RFC 6238, seção 5.2): sem isso, um código visto por
+ * cima do ombro valia por até 90 segundos.
+ */
+export function passoDoTotp(
+  segredoBase32: string, codigo: string, agoraMs = Date.now(), janela = 1,
+): number | null {
   const limpo = codigo.replace(/\D/g, "");
-  if (limpo.length !== DIGITOS) return false;
+  if (limpo.length !== DIGITOS) return null;
   const atual = Math.floor(agoraMs / 1000 / PASSO_SEG);
   for (let d = -janela; d <= janela; d++) {
     const esperado = codigoNoContador(segredoBase32, atual + d);
-    if (crypto.timingSafeEqual(Buffer.from(esperado), Buffer.from(limpo))) return true;
+    if (crypto.timingSafeEqual(Buffer.from(esperado), Buffer.from(limpo))) return atual + d;
   }
-  return false;
+  return null;
 }
 
 /** URI que o aplicativo autenticador lê do QR Code. */

@@ -3,6 +3,8 @@ import { getSession } from "@/lib/session";
 import { escopoDe } from "@/modules/escopo";
 import { contextoAtivo, locaisDaFilial } from "@/modules/contexto";
 import { buscarBens } from "@/modules/busca-bens";
+import { can } from "@/lib/rbac";
+import { semCache } from "@/lib/resposta-api";
 
 /**
  * Busca de bens do modal "Buscar".
@@ -13,7 +15,10 @@ import { buscarBens } from "@/modules/busca-bens";
  */
 export async function GET(req: NextRequest) {
   const session = await getSession();
-  if (!session) return new NextResponse("Não autenticado", { status: 401 });
+  if (!session) return semCache(new NextResponse("Não autenticado", { status: 401 }));
+  // a lista de bens pede a mesma permissão da tela de bens (SEC-26): antes
+  // qualquer conta logada — até a da TV — listava o acervo
+  if (!(await can(session, "asset:view"))) return semCache(NextResponse.json({ itens: [] }, { status: 403 }));
 
   const p = req.nextUrl.searchParams;
   const escopo = await escopoDe(session);
@@ -32,7 +37,7 @@ export async function GET(req: NextRequest) {
   };
 
   const itens = await buscarBens(session.orgId, escopo, {
-    termo: p.get("q"),
+    termo: p.get("q")?.slice(0, 120) ?? null,
     categoriaId: numero("categoria"),
     localId: numero("local"),
     statusId: numero("status"),
@@ -40,5 +45,5 @@ export async function GET(req: NextRequest) {
     limite: 40,
   }, unidade);
 
-  return NextResponse.json({ itens });
+  return semCache(NextResponse.json({ itens }));
 }

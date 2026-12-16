@@ -5,7 +5,7 @@ import { assets, statusLabels, locations } from "@/db/schema";
 import { apiAuth } from "@/lib/api-auth";
 
 export async function GET(req: NextRequest) {
-  const auth = apiAuth(req);
+  const auth = await apiAuth(req);
   if (!auth) return NextResponse.json({ error: "não autorizado" }, { status: 401 });
 
   const q = req.nextUrl.searchParams.get("q")?.trim();

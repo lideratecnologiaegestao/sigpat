@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { userRoles, rolePermissions, permissions, roles } from "@/db/schema";
+import { userRoles, rolePermissions, permissions, roles, users } from "@/db/schema";
 import type { SessionPayload } from "./session";
 
 /** Retorna o conjunto de permissões "resource:action" do usuário. Vínculos e concessões revogadas não contam. */
@@ -86,4 +86,59 @@ export async function acrescimosQueFaltam(session: SessionPayload, roleId: numbe
   return [...new Set(desejadas)]
     .filter((k) => !ja.has(k) && !minhas.has(k) && !minhas.has(`${k.split(":")[0]}:manage`))
     .sort();
+}
+
+/** `k` está coberto pelo conjunto (direto ou pelo `recurso:manage`). */
+const cobre = (conjunto: Set<string>, k: string) => conjunto.has(k) || conjunto.has(`${k.split(":")[0]}:manage`);
+
+/**
+ * Recusa de mexer na conta de OUTRA pessoa (desativar, desligar, trocar ou
+ * tirar papel) quando ela é mais forte que quem age (achado 9 da auditoria):
+ * com `user:update` um gestor desativava o TI e o super-admin. A regra é a do
+ * PERF-05 aplicada ao alvo — só se mexe em quem não tem nada além do que você
+ * tem — e conta da administração da plataforma só a própria plataforma toca.
+ * Devolve a mensagem de recusa, ou `null`.
+ */
+export async function recusaDeAlvoMaisForte(session: SessionPayload, alvoId: number): Promise<string | null> {
+  if (session.isSuperAdmin) return null;
+  const [alvo] = await db.select({ su: users.isSuperAdmin }).from(users)
+    .where(and(eq(users.id, alvoId), eq(users.organizationId, session.orgId)));
+  if (!alvo) return "Usuário não encontrado nesta organização.";
+  if (alvo.su) return "Esta conta é da administração da plataforma e só ela a altera.";
+  const [dele, minhas] = await Promise.all([loadPermissions(alvoId), loadPermissions(session.userId)]);
+  const alem = [...dele].filter((k) => !cobre(minhas, k)).sort();
+  return alem.length
+    ? `Esta conta tem acessos que você não tem (${alem.slice(0, 5).join(", ")}${alem.length > 5 ? ` e mais ${alem.length - 5}` : ""}). Quem altera é um administrador com esse acesso.`
+    : null;
+}
+
+/**
+ * Recusa de editar as permissões de um papel mais forte que quem edita: tirar
+ * permissão era "sempre livre", e quem tinha `role:update` esvaziava o papel
+ * Administrador e trancava todo mundo do lado de fora (achado 9).
+ */
+export async function recusaDePapelMaisForte(session: SessionPayload, roleId: number): Promise<string | null> {
+  if (session.isSuperAdmin) return null;
+  const [doPapel, minhas] = await Promise.all([
+    db.select({ resource: permissions.resource, action: permissions.action })
+      .from(rolePermissions)
+      .innerJoin(permissions, eq(permissions.id, rolePermissions.permissionId))
+      .innerJoin(roles, eq(roles.id, rolePermissions.roleId))
+      .where(and(
+        eq(rolePermissions.roleId, roleId), eq(roles.organizationId, session.orgId),
+        eq(rolePermissions.effect, "allow"), isNull(rolePermissions.deletedAt),
+      )),
+    loadPermissions(session.userId),
+  ]);
+  const alem = doPapel.map((p) => `${p.resource}:${p.action}`).filter((k) => !cobre(minhas, k)).sort();
+  return alem.length
+    ? `Este grupo tem acessos que você não tem (${alem.slice(0, 5).join(", ")}${alem.length > 5 ? ` e mais ${alem.length - 5}` : ""}). Quem o altera é um administrador com esse acesso.`
+    : null;
+}
+
+/** A pessoa é membro ativo do papel? (para não alterar a área do próprio grupo) */
+export async function ehMembroDoPapel(userId: number, roleId: number): Promise<boolean> {
+  const r = await db.select({ id: userRoles.id }).from(userRoles)
+    .where(and(eq(userRoles.userId, userId), eq(userRoles.roleId, roleId), isNull(userRoles.deletedAt))).limit(1);
+  return r.length > 0;
 }

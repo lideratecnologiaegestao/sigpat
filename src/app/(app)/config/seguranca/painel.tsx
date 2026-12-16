@@ -44,8 +44,12 @@ export function SegundoFatorPainel({ ativo, codigosRestantes }: { ativo: boolean
           </h2>
           <p className="mb-3 text-sm text-muted-foreground">
             Os códigos anteriores deixam de valer. Faça isto se achar que a lista foi vista por outra pessoa.
+            Confirme com a senha atual.
           </p>
-          <form action={renovar}>
+          <form action={renovar} className="flex max-w-sm flex-col gap-3">
+            <input name="senha" type="password" required placeholder="Senha atual"
+              aria-label="Senha atual" autoComplete="current-password" className={campo} />
+            {renov.erro && <Alert>{renov.erro}</Alert>}
             <Button type="submit" variant="outline" disabled={renovPendente}>
               {renovPendente ? "Gerando…" : "Gerar novos códigos"}
             </Button>
@@ -61,7 +65,7 @@ export function SegundoFatorPainel({ ativo, codigosRestantes }: { ativo: boolean
           </p>
           <form action={desligar} className="flex max-w-sm flex-col gap-3">
             <input name="senha" type="password" required placeholder="Senha atual"
-              autoComplete="current-password" className={campo} />
+              aria-label="Senha atual" autoComplete="current-password" className={campo} />
             {desl.erro && <Alert>{desl.erro}</Alert>}
             <Button type="submit" variant="outline" disabled={deslPendente}>
               {deslPendente ? "Desativando…" : "Desativar verificação"}

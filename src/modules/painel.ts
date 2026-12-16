@@ -381,7 +381,7 @@ export async function carregarCartao(
         label: sql<string>`to_char(date_trunc('month', ${movements.performedAt}), 'MM/YYYY')`,
         value: sql<number>`count(*)::int`,
       }).from(movements)
-        .leftJoin(assets, and(eq(movements.itemType, "asset"), eq(assets.id, movements.itemId)))
+        .leftJoin(assets, and(eq(movements.itemType, "asset"), eq(assets.id, movements.itemId), eq(assets.organizationId, movements.organizationId)))
         .where(and(
           eq(movements.organizationId, org), isNull(movements.deletedAt),
           sql`${movements.performedAt} > now() - interval '6 months'`,

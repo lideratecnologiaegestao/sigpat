@@ -1,6 +1,7 @@
 "use server";
 import { z } from "zod";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { criarPedido, redefinir, VALIDADE_MIN } from "@/modules/password-reset";
 import { enviarLinkRecuperacao } from "@/modules/mail-reset";
 import { consumir } from "@/lib/rate-limit";
@@ -13,15 +14,24 @@ export async function pedirRecuperacaoAction(_prev: RecuperarState, formData: Fo
 
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconhecido";
-  const lim = consumir(`reset:${ip}`, 5, 15 * 60_000);
+  const lim = await consumir(`reset:${ip}`, 5, 15 * 60_000);
   if (lim.bloqueado) return { error: "Muitos pedidos deste dispositivo. Tente novamente mais tarde." };
+  // Por endereço de e-mail também: vários IPs não enchem a caixa de alguém de links.
+  // Estourado, a resposta é a MESMA de sucesso — o limite não revela se a conta existe.
+  const porEmail = await consumir(`reset-email:${email.toLowerCase()}`, 3, 60 * 60_000);
+  if (porEmail.bloqueado) return { ok: true };
 
   // Uma mensagem por conta: o mesmo e-mail pode ter conta em mais de uma
   // organização, e cada link redefine só a senha daquela.
-  for (const pedido of await criarPedido(email, ip)) {
-    await enviarLinkRecuperacao(pedido.user, pedido.token, pedido.organizacao)
-      .catch(() => { /* falha de e-mail não revela nada */ });
-  }
+  const pedidos = await criarPedido(email, ip);
+  // O envio sai DEPOIS da resposta: esperar o servidor de e-mail só quando a
+  // conta existe faria o tempo de resposta revelar quais e-mails existem.
+  after(async () => {
+    for (const pedido of pedidos) {
+      await enviarLinkRecuperacao(pedido.user, pedido.token, pedido.organizacao)
+        .catch(() => { /* falha de e-mail não revela nada */ });
+    }
+  });
   // Resposta idêntica exista ou não a conta: senão a tela viraria um verificador de e-mails.
   return { ok: true };
 }
@@ -34,6 +44,7 @@ export async function redefinirSenhaAction(_prev: RedefinirState, formData: Form
   const repetir = String(formData.get("repetir") ?? "");
 
   if (senha.length < 8) return { error: "A senha precisa ter ao menos 8 caracteres." };
+  if (senha.length > 256) return { error: "A senha pode ter no máximo 256 caracteres." };
   if (senha !== repetir) return { error: "As senhas não conferem." };
 
   const h = await headers();

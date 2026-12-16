@@ -1,4 +1,5 @@
 import "server-only";
+import { exigirDestinatario } from "@/lib/da-organizacao";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accessories, accessoryCheckouts } from "@/db/schema";
@@ -82,6 +83,7 @@ export async function checkoutAccessory(
     const [acc] = await tx.select({ qty: accessories.qty }).from(accessories)
       .where(and(eq(accessories.id, input.accessoryId), eq(accessories.organizationId, ctx.orgId!), isNull(accessories.deletedAt)));
     if (!acc) throw new Error("Acessório não encontrado nesta organização.");
+    await exigirDestinatario(tx, ctx.orgId!, input.toType, input.toId);
 
     const [{ n: emUso }] = await tx.select({ n: sql<number>`count(*)::int` }).from(accessoryCheckouts)
       .where(and(

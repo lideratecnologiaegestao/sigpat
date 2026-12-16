@@ -18,10 +18,10 @@ export async function getTermData(orgId: number, acceptanceId: number): Promise<
     .where(and(eq(checkoutAcceptances.id, acceptanceId), eq(checkoutAcceptances.organizationId, orgId)));
   if (!acc) return null;
   const [[asset], [person], [org], [mov]] = await Promise.all([
-    db.select({ name: assets.name, tag: sql<string>`coalesce(${assets.assetTag}, '(sem tombamento)')`, serial: assets.serial }).from(assets).where(eq(assets.id, acc.itemId)),
-    acc.assignedToId ? db.select({ name: people.name, document: people.document, phone: people.phone, email: people.email }).from(people).where(eq(people.id, acc.assignedToId)) : Promise.resolve([undefined]),
+    db.select({ name: assets.name, tag: sql<string>`coalesce(${assets.assetTag}, '(sem tombamento)')`, serial: assets.serial }).from(assets).where(and(eq(assets.id, acc.itemId), eq(assets.organizationId, orgId))),
+    acc.assignedToId ? db.select({ name: people.name, document: people.document, phone: people.phone, email: people.email }).from(people).where(and(eq(people.id, acc.assignedToId), eq(people.organizationId, orgId))) : Promise.resolve([undefined]),
     db.select({ name: organizations.name, document: organizations.document }).from(organizations).where(eq(organizations.id, orgId)),
-    acc.movementId ? db.select({ expected: movements.expectedReturn }).from(movements).where(eq(movements.id, acc.movementId)) : Promise.resolve([undefined]),
+    acc.movementId ? db.select({ expected: movements.expectedReturn }).from(movements).where(and(eq(movements.id, acc.movementId), eq(movements.organizationId, orgId))) : Promise.resolve([undefined]),
   ]);
   return { acc, asset, person, org, expected: mov?.expected ?? null };
 }

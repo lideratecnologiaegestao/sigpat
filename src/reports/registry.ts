@@ -69,7 +69,7 @@ export const REPORTS: Record<string, ReportDef> = {
       const rows = await db.select({
         Pessoa: people.name, Etiqueta: assets.assetTag, Bem: assets.name, Desde: assets.lastCheckout, Devolucao: assets.expectedCheckin,
       }).from(assets)
-        .innerJoin(people, and(eq(assets.assignedToType, "person"), eq(people.id, assets.assignedToId)))
+        .innerJoin(people, and(eq(assets.assignedToType, "person"), eq(people.id, assets.assignedToId), eq(people.organizationId, assets.organizationId)))
         .where(and(eq(assets.organizationId, org), isNull(assets.deletedAt), escopo ? escopoDe_.assets(escopo) : undefined));
       return { columns: [
         { key: "Pessoa", label: "Pessoa" }, { key: "Etiqueta", label: "Etiqueta" }, { key: "Bem", label: "Bem" },
@@ -113,7 +113,7 @@ export const REPORTS: Record<string, ReportDef> = {
         Titulo: maintenances.title, Ativo: assets.name, Tipo: maintenances.maintenanceType,
         Situacao: maintenances.status, Custo: maintenances.cost,
       }).from(maintenances)
-        .leftJoin(assets, eq(assets.id, maintenances.itemId))
+        .leftJoin(assets, and(eq(maintenances.itemType, "asset"), eq(assets.id, maintenances.itemId), eq(assets.organizationId, maintenances.organizationId)))
         .where(and(eq(maintenances.organizationId, org), isNull(maintenances.deletedAt), escopo ? condicaoManutencao(escopo) : undefined));
       return { columns: [
         { key: "Titulo", label: "Título" }, { key: "Ativo", label: "Ativo" }, { key: "Tipo", label: "Tipo" },
@@ -145,5 +145,7 @@ export const REPORTS: Record<string, ReportDef> = {
 };
 
 export function getReport(key: string): ReportDef | null {
-  return REPORTS[key] ?? null;
+  // só as chaves do próprio registro: `constructor`, `toString`, `__proto__`
+  // vinham do protótipo e quebravam a rota com erro 500
+  return Object.hasOwn(REPORTS, key) ? REPORTS[key] : null;
 }

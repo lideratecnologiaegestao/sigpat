@@ -1,4 +1,5 @@
 import "server-only";
+import { exigirDaOrganizacao } from "@/lib/da-organizacao";
 import { and, eq, isNull, asc, desc, sql, lte, gte } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -60,9 +61,15 @@ export async function valoresDoIndice(orgId: number, indiceId: number, limite = 
 
 export async function lancarIndice(ctx: AuditContext, indiceId: number, competencia: string, variacao: number, fonte?: string | null) {
   if (!/^\d{4}-\d{2}$/.test(competencia)) throw new Error("Competência deve estar no formato AAAA-MM.");
+  // O índice tem de ser DESTA organização: o id vem do formulário, e a busca
+  // abaixo sobrescrevia a variação lançada por outra organização (SEC-12).
+  await exigirDaOrganizacao(indicesEconomicos, indiceId, ctx.orgId!, "Índice não encontrado nesta organização.");
   return withAudit(ctx, async (tx) => {
     const [ja] = await tx.select({ id: indiceValores.id }).from(indiceValores)
-      .where(and(eq(indiceValores.indiceId, indiceId), eq(indiceValores.competencia, competencia)));
+      .where(and(
+        eq(indiceValores.indiceId, indiceId), eq(indiceValores.competencia, competencia),
+        eq(indiceValores.organizationId, ctx.orgId!),
+      ));
     if (ja) {
       // relançar reativa a variação desativada — a chave única cobre os dois estados
       await tx.update(indiceValores)
@@ -71,7 +78,7 @@ export async function lancarIndice(ctx: AuditContext, indiceId: number, competen
           deletedAt: null, deletedBy: null,
           updatedAt: new Date(), updatedBy: ctx.userId ?? null,
         })
-        .where(eq(indiceValores.id, ja.id));
+        .where(and(eq(indiceValores.id, ja.id), eq(indiceValores.organizationId, ctx.orgId!)));
     } else {
       await tx.insert(indiceValores).values({
         organizationId: ctx.orgId!, indiceId, competencia, variacao: String(variacao), fonte: fonte || null,

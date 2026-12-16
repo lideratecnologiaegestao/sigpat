@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireUser, auditContextFrom } from "@/lib/auth";
+import { sessaoAtualId } from "@/lib/session";
 import {
   iniciarCadastro, confirmarCadastro, desativar, renovarCodigos,
 } from "@/modules/two-factor";
@@ -33,7 +34,7 @@ export async function confirmarCadastroAction(
   const s = await requireUser();
   const ctx = await auditContextFrom(s);
   try {
-    const codigos = await confirmarCadastro(ctx, s.userId, String(formData.get("codigo") ?? ""));
+    const codigos = await confirmarCadastro(ctx, s.userId, String(formData.get("codigo") ?? ""), await sessaoAtualId());
     revalidatePath("/config/seguranca");
     return { codigos };
   } catch (e) {
@@ -47,7 +48,7 @@ export async function desativarAction(
   const s = await requireUser();
   const ctx = await auditContextFrom(s);
   try {
-    await desativar(ctx, s.userId, String(formData.get("senha") ?? ""));
+    await desativar(ctx, s.userId, String(formData.get("senha") ?? ""), await sessaoAtualId());
     revalidatePath("/config/seguranca");
     return { ok: true };
   } catch (e) {
@@ -56,12 +57,12 @@ export async function desativarAction(
 }
 
 export async function renovarCodigosAction(
-  _prev: ResultadoCodigos, _formData: FormData,
+  _prev: ResultadoCodigos, formData: FormData,
 ): Promise<ResultadoCodigos> {
   const s = await requireUser();
   const ctx = await auditContextFrom(s);
   try {
-    const codigos = await renovarCodigos(ctx, s.userId);
+    const codigos = await renovarCodigos(ctx, s.userId, String(formData.get("senha") ?? ""));
     revalidatePath("/config/seguranca");
     return { codigos };
   } catch (e) {

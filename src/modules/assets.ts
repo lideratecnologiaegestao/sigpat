@@ -1,7 +1,11 @@
 import "server-only";
+import { exigirDestinatario, exigirDaOrganizacao } from "@/lib/da-organizacao";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, movements, checkoutAcceptances, organizations } from "@/db/schema";
+import {
+  assets, movements, checkoutAcceptances, organizations, locations, departments,
+  categories, manufacturers, statusLabels, assetModels, contasContabeis,
+} from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
 import { PREFIXO_PADRAO, normalizarPrefixo, formatarTag, digitosValidos } from "@/lib/tombo";
 import {
@@ -130,8 +134,30 @@ async function proximoDaSequenciaGeral(
   return primeiroForaDosBlocos(inicio, qtd, await blocosReservados(tx, orgId));
 }
 
+type Leitor = Parameters<typeof exigirDaOrganizacao>[4];
+
+/**
+ * As chaves de apoio do bem (categoria, modelo, situação, local, setor, conta
+ * contábil) vêm do formulário: cada uma tem de ser DESTA organização. Sem a
+ * conferência, um id de outra organização era gravado e depois exibido pelos
+ * `join` — o nome do local ou da conta de outro cliente aparecia na ficha
+ * (SEC-13, CWE-639).
+ */
+async function conferirChavesDoBem(tx: Leitor, orgId: number, data: Partial<AssetInput>) {
+  const msg = (o: string) => `${o} não encontrado(a) nesta organização.`;
+  await exigirDaOrganizacao(categories, data.categoryId, orgId, msg("Categoria"), tx);
+  await exigirDaOrganizacao(categories, data.subcategoryId, orgId, msg("Subcategoria"), tx);
+  await exigirDaOrganizacao(manufacturers, data.manufacturerId, orgId, msg("Fabricante"), tx);
+  await exigirDaOrganizacao(assetModels, data.modelId, orgId, msg("Modelo"), tx);
+  await exigirDaOrganizacao(statusLabels, data.statusId, orgId, msg("Situação"), tx);
+  await exigirDaOrganizacao(locations, data.locationId, orgId, msg("Local"), tx);
+  await exigirDaOrganizacao(departments, data.departmentId, orgId, msg("Setor"), tx);
+  await exigirDaOrganizacao(contasContabeis, data.contaContabilId, orgId, msg("Conta contábil"), tx);
+}
+
 export async function createAsset(ctx: AuditContext, data: AssetInput) {
   return withAudit(ctx, async (tx) => {
+    await conferirChavesDoBem(tx, ctx.orgId!, data);
     const tag = data.assetTag?.trim() || (await nextTag(tx, ctx.orgId!, data.locationId));
     const [row] = await tx
       .insert(assets)
@@ -164,6 +190,7 @@ export async function createAsset(ctx: AuditContext, data: AssetInput) {
 
 export async function updateAsset(ctx: AuditContext, id: number, data: AssetInput) {
   return withAudit(ctx, async (tx) => {
+    await conferirChavesDoBem(tx, ctx.orgId!, data);
     await tx
       .update(assets)
       .set({
@@ -211,6 +238,7 @@ export async function criarEmLote(ctx: AuditContext, data: LoteInput) {
   const qtd = Math.max(1, Math.min(2000, Math.trunc(data.quantidade || 1)));
 
   return withAudit(ctx, async (tx) => {
+    await conferirChavesDoBem(tx, ctx.orgId!, data);
     const daOrg = await numeracaoDaOrg(tx, ctx.orgId!);
     const digitos = digitosValidos(data.digitos, daOrg.digitos);
     let proximo = 0;
@@ -508,6 +536,7 @@ export async function bulkSetField(
   valor: number,
 ) {
   return withAudit(ctx, async (tx) => {
+    await conferirChavesDoBem(tx, ctx.orgId!, { [campo]: valor });
     const r = await tx.update(assets)
       .set({ [campo]: valor, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
       .where(and(eq(assets.id, id), eq(assets.organizationId, ctx.orgId!), isNull(assets.deletedAt)))
@@ -526,10 +555,13 @@ export async function checkoutAsset(
   return withAudit(ctx, async (tx) => {
     // Um bem já entregue precisa ser devolvido antes de sair de novo: sem isso a
     // entrega sobrescreveria o portador anterior sem devolução nem termo de encerramento.
+    // FOR UPDATE: duas entregas simultâneas do mesmo bem viam as duas o bem
+    // livre e gravavam dois movimentos e dois termos (SEC-30)
     const [atual] = await tx
       .select({ assignedType: assets.assignedToType, assignedId: assets.assignedToId, loanable: assets.loanable })
       .from(assets)
-      .where(and(eq(assets.id, input.assetId), eq(assets.organizationId, ctx.orgId!)));
+      .where(and(eq(assets.id, input.assetId), eq(assets.organizationId, ctx.orgId!)))
+      .for("update");
     if (!atual) throw new Error("Bem não encontrado nesta organização.");
     if (atual.assignedId != null) {
       throw new Error("Este bem já está entregue. Registre a devolução antes de entregá-lo novamente.");
@@ -537,6 +569,7 @@ export async function checkoutAsset(
     if (atual.loanable === false) {
       throw new Error("Este bem está marcado como não emprestável. Altere o cadastro se quiser liberá-lo.");
     }
+    await exigirDestinatario(tx, ctx.orgId!, input.toType, input.toId);
 
     await tx
       .update(assets)
@@ -597,9 +630,11 @@ export async function checkinAsset(
     const [current] = await tx
       .select({ t: assets.assignedToType, i: assets.assignedToId })
       .from(assets)
-      .where(and(eq(assets.id, input.assetId), eq(assets.organizationId, ctx.orgId!)));
+      .where(and(eq(assets.id, input.assetId), eq(assets.organizationId, ctx.orgId!)))
+      .for("update"); // duas devoluções simultâneas não fecham o mesmo empréstimo duas vezes
     if (!current) throw new Error("Bem não encontrado nesta organização.");
     if (current.i == null) throw new Error("Este bem não está emprestado.");
+    await exigirDaOrganizacao(locations, input.locationId, ctx.orgId!, "Local não encontrado nesta organização.", tx);
 
     const agora = new Date();
     await tx

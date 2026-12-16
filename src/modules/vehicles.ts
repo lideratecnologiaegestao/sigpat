@@ -1,6 +1,7 @@
 import "server-only";
+import { exigirDaOrganizacao } from "@/lib/da-organizacao";
 import { and, eq } from "drizzle-orm";
-import { vehicles, vehicleFuelings } from "@/db/schema";
+import { vehicles, vehicleFuelings, users } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
 
 export type VehicleInput = {
@@ -98,6 +99,8 @@ export async function addFueling(
 }
 
 export async function setDriver(ctx: AuditContext, vehicleId: number, driverId: number | null) {
+  // o condutor é um usuário DESTA organização (SEC-13)
+  await exigirDaOrganizacao(users, driverId, ctx.orgId!, "Condutor não encontrado nesta organização.");
   return withAudit(ctx, async (tx) => {
     await tx.update(vehicles).set({ driverId, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
       .where(and(eq(vehicles.id, vehicleId), eq(vehicles.organizationId, ctx.orgId!)));

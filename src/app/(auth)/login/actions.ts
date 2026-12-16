@@ -8,14 +8,15 @@ import { users, organizations } from "@/db/schema";
 import { registrarEvento } from "@/db/evento";
 import { conferirSenha, type ContaConferida } from "@/modules/entrada";
 import { createSession } from "@/lib/session";
-import { consumir, liberar } from "@/lib/rate-limit";
+import { consumir, contagem, usarUmaVez } from "@/lib/rate-limit";
 import { getOrgSettings } from "@/modules/org-settings";
-import { abrirDesafio, fecharDesafio, gerarDesafio, lerDesafio } from "@/lib/two-factor";
+import { abrirDesafio, fecharDesafio, gerarDesafio, lerDesafio, respostaConfere, VALIDADE_DESAFIO_MS } from "@/lib/two-factor";
 import { abrirEscolha, lerEscolha, fecharEscolha } from "@/lib/escolha-organizacao";
 
 const Schema = z.object({
   email: z.string().email("E-mail inválido"),
-  password: z.string().min(1, "Informe a senha"),
+  // teto: o hash de uma "senha" de 1 MB é trabalho gratuito para quem ataca
+  password: z.string().min(1, "Informe a senha").max(256),
 });
 
 export type LoginState = {
@@ -28,9 +29,18 @@ export type LoginState = {
   organizacoes?: { id: number; nome: string }[];
 };
 
-/** Teto por endereço, que também cobre tentativas contra e-mails inexistentes. */
-const MAX_POR_IP = 20;
+/**
+ * Teto de senhas ERRADAS por endereço, que também cobre tentativas contra
+ * e-mails inexistentes (onde não há conta para bloquear).
+ *
+ * Conta só falhas, e um acerto NÃO zera: antes, quem tinha uma conta válida
+ * entrava com ela a cada 19 tentativas e zerava o balde, testando senhas de
+ * outras contas sem limite a partir do mesmo endereço.
+ */
+const MAX_FALHAS_POR_IP = 20;
 const JANELA_IP_MS = 15 * 60_000;
+
+const ipDe = (h: Headers) => h.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconhecido";
 
 export async function loginAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const parsed = Schema.safeParse({
@@ -40,9 +50,9 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   if (!parsed.success) return { error: "Informe e-mail e senha válidos." };
 
   const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconhecido";
-  const porIp = consumir(`login:${ip}`, MAX_POR_IP, JANELA_IP_MS);
-  if (porIp.bloqueado) {
+  const ip = ipDe(h);
+  const porIp = await contagem(`login:${ip}`);
+  if (porIp.total >= MAX_FALHAS_POR_IP) {
     return { error: `Muitas tentativas deste dispositivo. Aguarde ${Math.ceil(porIp.esperaSeg / 60)} minuto(s).` };
   }
 
@@ -50,7 +60,10 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   // igual para e-mail inexistente, conta homônima em outra organização.
   const orgPedida = Number(formData.get("orgId")) || null;
   const r = await conferirSenha(parsed.data.email, parsed.data.password, orgPedida, ip, h.get("user-agent") ?? null);
-  if (r.tipo === "erro") return { error: r.erro };
+  if (r.tipo === "erro") {
+    await consumir(`login:${ip}`, MAX_FALHAS_POR_IP, JANELA_IP_MS);
+    return { error: r.erro };
+  }
 
   if (r.tipo === "varias") {
     await abrirEscolha(r.contas.map((a) => a.id));
@@ -107,7 +120,7 @@ export async function escolherOrganizacaoAction(_prev: LoginState, formData: For
 
   await fecharEscolha();
   const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconhecido";
+  const ip = ipDe(h);
   return depoisDaSenha(u, ip, h.get("user-agent"));
 }
 
@@ -120,8 +133,7 @@ async function concluirLogin(
     organizationId: orgId, tableName: "users", recordId: userId, action: "LOGIN",
     actorId: userId, actorIp: ip, actorUserAgent: userAgent,
   });
-  liberar(`login:${ip}`);
-  await createSession({ userId, orgId, isSuperAdmin, name, email });
+  await createSession({ userId, orgId, isSuperAdmin, name, email }, { ip, userAgent });
   redirect("/dashboard");
 }
 
@@ -131,10 +143,10 @@ export async function verifyTwoFactorAction(_prev: LoginState, formData: FormDat
   if (!pend) return { error: "O tempo para responder expirou. Entre novamente." };
 
   const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconhecido";
+  const ip = ipDe(h);
 
   // limita as tentativas de adivinhar o resultado
-  const tent = consumir(`2fa:${pend.userId}`, 5, 10 * 60_000);
+  const tent = await consumir(`2fa:${pend.userId}`, 5, 10 * 60_000);
   if (tent.bloqueado) {
     await fecharDesafio();
     return { error: "Muitas respostas erradas. Entre novamente." };
@@ -151,11 +163,14 @@ export async function verifyTwoFactorAction(_prev: LoginState, formData: FormDat
         pedirCodigo: true,
       };
     }
-  } else {
-    const resposta = Number(digitado);
-    if (!Number.isFinite(resposta) || resposta !== pend.resposta) {
-      return { error: "Resultado incorreto. Confira a conta e tente de novo.", desafio: pend.pergunta };
-    }
+  } else if (!respostaConfere(pend, digitado)) {
+    return { error: "Resultado incorreto. Confira a conta e tente de novo.", desafio: pend.pergunta };
+  }
+
+  // Uso único: o mesmo cookie da 2ª etapa, copiado, não abre uma segunda sessão.
+  if (!(await usarUmaVez(`desafio:${pend.nonce}`, VALIDADE_DESAFIO_MS))) {
+    await fecharDesafio();
+    return { error: "Esta etapa já foi concluída. Entre novamente." };
   }
 
   await fecharDesafio();

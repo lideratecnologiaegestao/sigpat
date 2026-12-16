@@ -41,7 +41,7 @@ export default async function AcessorioPage({
       pessoa: people.name, usuario: users.name, local: locations.name, depto: departments.name,
     })
       .from(accessoryCheckouts)
-      .leftJoin(people, eq(people.id, accessoryCheckouts.assignedToId))
+      .leftJoin(people, and(eq(people.id, accessoryCheckouts.assignedToId), eq(people.organizationId, accessoryCheckouts.organizationId)))
       .leftJoin(users, eq(users.id, accessoryCheckouts.assignedToId))
       .leftJoin(locations, eq(locations.id, accessoryCheckouts.assignedToId))
       .leftJoin(departments, eq(departments.id, accessoryCheckouts.assignedToId))

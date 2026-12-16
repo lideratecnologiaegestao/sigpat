@@ -27,6 +27,10 @@ import {
 const SIGILOSOS = new Set([
   "password_hash", "two_factor_secret", "two_factor_backup_codes",
   "token_hash", "secret", "api_token", "signature_url",
+  // 16/12/2026 (SEC-29): chave de licença de software; token da captura por
+  // QR (autoriza envio); configuração salva de equipamento de rede (traz
+  // senhas, PSK, comunidades SNMP) e comando digitado no terminal do app.
+  "product_key", "token", "content", "command",
 ]);
 
 /** Dado pessoal: aparece parcialmente, o bastante para conferir sem expor. */

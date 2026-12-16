@@ -5,7 +5,7 @@ import { hash } from "@node-rs/argon2";
 import { db } from "@/db";
 import { passwordResets, users, organizations } from "@/db/schema";
 import { registrarEvento } from "@/db/evento";
-import { revogarInstalacoesDaPessoa } from "@/modules/rede-revogacao";
+import { revogarAcessosDaPessoa } from "@/modules/sessoes";
 import { withAudit } from "@/db/context";
 
 /** Validade do link enviado por e-mail. */
@@ -88,21 +88,26 @@ export async function redefinir(token: string, novaSenha: string, ip: string | n
   const passwordHash = await hash(novaSenha);
   const [u] = await db.select({ orgId: users.organizationId }).from(users).where(eq(users.id, pedido.userId));
 
-  await withAudit({ userId: pedido.userId, orgId: u?.orgId ?? null, ip, requestId: "reset:use" }, async (tx) => {
+  const usado = await withAudit({ userId: pedido.userId, orgId: u?.orgId ?? null, ip, requestId: "reset:use" }, async (tx) => {
+    // Queima o link ANTES de trocar a senha, e só se ninguém o queimou: dois
+    // envios simultâneos do mesmo link não passam os dois.
+    const queimado = await tx.update(passwordResets)
+      .set({ usedAt: new Date(), updatedAt: new Date(), updatedBy: pedido.userId })
+      .where(and(eq(passwordResets.id, pedido.id), isNull(passwordResets.usedAt)))
+      .returning({ id: passwordResets.id });
+    if (!queimado.length) return false;
     await tx.update(users)
       .set({ passwordHash, updatedAt: new Date(), updatedBy: pedido.userId })
       .where(eq(users.id, pedido.userId));
-    await tx.update(passwordResets)
-      .set({ usedAt: new Date(), updatedAt: new Date(), updatedBy: pedido.userId })
-      .where(eq(passwordResets.id, pedido.id));
-    // senha nova: os computadores do app SIGPAT Rede entram de novo (FR-07)
-    await revogarInstalacoesDaPessoa(tx, pedido.userId, pedido.userId);
+    // senha nova: caem as sessões abertas e os computadores do app SIGPAT Rede
+    await revogarAcessosDaPessoa(tx, pedido.userId, pedido.userId);
     // registra explicitamente para a trilha, já que a troca de senha é evento sensível
     await registrarEvento(tx, {
       organizationId: u?.orgId ?? null, tableName: "users", recordId: pedido.userId,
       action: "UPDATE", newData: { evento: "senha redefinida por link de recuperação" },
       actorId: pedido.userId, actorIp: ip,
     });
+    return true;
   });
-  return true;
+  return usado;
 }

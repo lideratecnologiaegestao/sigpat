@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { withAudit, type AuditContext } from "@/db/context";
 import { getResource, RESOURCES, type ResourceDef } from "./registry";
 import { exigirDestinoExterno } from "@/lib/destino-externo";
+import { exigirDaOrganizacao } from "@/lib/da-organizacao";
 
 type Row = Record<string, unknown>;
 
@@ -18,8 +19,30 @@ const VALIDADORES: Record<string, (v: Row) => Promise<void>> = {
   },
 };
 
-async function conferir(def: ResourceDef, values: Row) {
+/**
+ * Todo campo `ref` (local pai, categoria do modelo…) aponta para um registro
+ * DESTA organização (SEC-13), e o pai de um local ou departamento não pode ser
+ * ele mesmo nem um descendente dele — o ciclo tirava a subárvore da árvore.
+ */
+async function conferir(def: ResourceDef, values: Row, orgId: number, id?: number) {
   await VALIDADORES[def.key]?.(values);
+  for (const f of def.fields) {
+    if (f.type !== "ref" || !f.ref) continue;
+    const v = values[f.name];
+    if (v == null) continue;
+    const rdef = getResource(f.ref);
+    if (!rdef) throw new Error(`${f.label}: cadastro desconhecido.`);
+    await exigirDaOrganizacao(rdef.table, Number(v), orgId, `${f.label} não encontrado(a) nesta organização.`);
+    if (f.name === "parentId" && f.ref === def.key && id != null) {
+      let atual: number | null = Number(v);
+      for (let i = 0; atual != null && i < 200; i++) {
+        if (atual === id) throw new Error(`${f.label}: não pode ser o próprio registro nem um que está abaixo dele.`);
+        const [linha] = await db.select({ pai: def.table.parentId }).from(def.table)
+          .where(and(eq(def.table.id, atual), eq(def.table.organizationId, orgId))).limit(1);
+        atual = (linha?.pai as number | null | undefined) ?? null;
+      }
+    }
+  }
 }
 
 export async function listRows(def: ResourceDef, org: number): Promise<Row[]> {
@@ -51,7 +74,7 @@ export async function refOptionsFor(def: ResourceDef, org: number): Promise<Reco
 }
 
 export async function createRow(def: ResourceDef, ctx: AuditContext, values: Row) {
-  await conferir(def, values);
+  await conferir(def, values, ctx.orgId!);
   return withAudit(ctx, async (tx) => {
     const [row] = await tx.insert(def.table).values({
       ...values, organizationId: ctx.orgId!, createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
@@ -61,7 +84,7 @@ export async function createRow(def: ResourceDef, ctx: AuditContext, values: Row
 }
 
 export async function updateRow(def: ResourceDef, ctx: AuditContext, id: number, values: Row) {
-  await conferir(def, values);
+  await conferir(def, values, ctx.orgId!, id);
   return withAudit(ctx, async (tx) => {
     await tx.update(def.table)
       .set({ ...values, updatedAt: new Date(), updatedBy: ctx.userId ?? null })

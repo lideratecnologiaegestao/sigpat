@@ -103,7 +103,7 @@ export async function bensEmprestados(orgId: number, f: FiltroEmprestimo = {}, l
     .leftJoin(saida, eq(saida.itemId, assets.id))
     .leftJoin(cat, eq(cat.id, assets.categoryId))
     .leftJoin(sub, eq(sub.id, assets.subcategoryId))
-    .leftJoin(people, eq(people.id, assets.assignedToId))
+    .leftJoin(people, and(eq(people.id, assets.assignedToId), eq(people.organizationId, assets.organizationId)))
     .leftJoin(users, eq(users.id, assets.assignedToId))
     .leftJoin(locations, eq(locations.id, assets.assignedToId))
     .leftJoin(departments, eq(departments.id, assets.assignedToId))
@@ -144,7 +144,7 @@ export async function emprestimosEncerrados(orgId: number, escopo?: Escopo, limi
   })
     .from(checkoutAcceptances)
     .innerJoin(assets, eq(assets.id, checkoutAcceptances.itemId))
-    .leftJoin(people, eq(people.id, checkoutAcceptances.assignedToId))
+    .leftJoin(people, and(eq(people.id, checkoutAcceptances.assignedToId), eq(people.organizationId, checkoutAcceptances.organizationId)))
     .where(and(
       eq(checkoutAcceptances.organizationId, orgId),
       eq(checkoutAcceptances.itemType, "asset"),

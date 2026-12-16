@@ -3,6 +3,7 @@ import { isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { organizations } from "@/db/schema";
 import { runJobs } from "@/modules/jobs";
+import { segredoConfere } from "@/lib/segredo-confere";
 
 /**
  * Runner das rotinas periódicas. Agende um cron externo para chamar:
@@ -10,8 +11,8 @@ import { runJobs } from "@/modules/jobs";
  * Roda para todas as organizações ativas.
  */
 export async function POST(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get("x-cron-secret") !== secret) {
+  // comparação em tempo constante; sem CRON_SECRET a rota fica fechada
+  if (!segredoConfere(req.headers.get("x-cron-secret"), process.env.CRON_SECRET)) {
     return NextResponse.json({ error: "não autorizado" }, { status: 401 });
   }
   const orgs = await db.select({ id: organizations.id }).from(organizations).where(isNull(organizations.deletedAt));

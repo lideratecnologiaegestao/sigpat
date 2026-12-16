@@ -59,13 +59,30 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("verificação em duas etapas",
     expect(u.guardados!.some((h) => codigos.includes(h))).toBe(false);
   });
 
-  it("aceita o código do momento na entrada", async () => {
-    expect(await conferirNaEntrada(userId, codigoAgora(segredo))).toBe(true);
+  it("aceita o código do momento na entrada — uma vez só", async () => {
+    const codigo = codigoAgora(segredo);
+    expect(await conferirNaEntrada(userId, codigo)).toBe(true);
+    // o mesmo código, visto por cima do ombro, não abre uma segunda sessão
+    expect(await conferirNaEntrada(userId, codigo)).toBe(false);
     expect(await conferirNaEntrada(userId, "123456")).toBe(false);
   });
 
+  it("o código de recuperação não passa duas vezes nem em entradas simultâneas", async () => {
+    const codigos = await renovarCodigos({ ...c.ctx, userId }, userId, SENHA);
+    const um = codigos[1];
+    const resultados = await Promise.all([conferirNaEntrada(userId, um), conferirNaEntrada(userId, um)]);
+    expect(resultados.filter(Boolean)).toHaveLength(1);
+  });
+
+  it("recadastrar com a verificação ligada é recusado (desligaria sem a senha)", async () => {
+    await expect(iniciarCadastro({ ...c.ctx, userId }, userId, "x@teste.local")).rejects.toThrow(/já está ativa/);
+    expect((await situacaoDoSegundoFator(userId)).ativo).toBe(true);
+  });
+
   it("o código de recuperação vale uma vez só", async () => {
-    const codigos = await renovarCodigos({ ...c.ctx, userId }, userId);
+    // um lote novo é uma porta nova: pede a senha
+    await expect(renovarCodigos({ ...c.ctx, userId }, userId, "senha-errada")).rejects.toThrow(/senha incorreta/i);
+    const codigos = await renovarCodigos({ ...c.ctx, userId }, userId, SENHA);
     const um = codigos[0];
 
     expect(await conferirNaEntrada(userId, um)).toBe(true);

@@ -3,7 +3,9 @@ import { mascarar, diferencas, rotuloTabela, ROTULO_ACAO } from "@/modules/audit
 
 describe("mascaramento na trilha (LGPD)", () => {
   it("nunca mostra senha, segredo de duas etapas nem assinatura", () => {
-    for (const campo of ["password_hash", "two_factor_secret", "two_factor_backup_codes", "signature_url", "token_hash"]) {
+    for (const campo of ["password_hash", "two_factor_secret", "two_factor_backup_codes", "signature_url", "token_hash",
+      // SEC-29: chave de licença, token da captura, configuração de rede e comando digitado
+      "product_key", "token", "content", "command"]) {
       const saida = mascarar(campo, "valor-super-secreto-de-verdade");
       expect(saida, campo).not.toContain("secreto");
       expect(saida, campo).toContain("não exibido");

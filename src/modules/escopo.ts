@@ -516,11 +516,21 @@ export async function adicionarRecorte(ctx: AuditContext, roleId: number, data: 
 }
 
 /** Remove um recorte. Sem nenhum, o grupo volta a alcançar tudo. */
-export async function removerRecorte(ctx: AuditContext, id: number) {
+/**
+ * Retira um recorte. O `roleId` vem junto e é conferido: sem ele, quem
+ * podia mexer num grupo qualquer removia o recorte do PRÓPRIO grupo passando
+ * o id dele com o `roleId` de outro.
+ */
+export async function removerRecorte(ctx: AuditContext, id: number, roleId?: number) {
   return withAudit(ctx, async (tx) => {
-    await tx.update(roleScopes)
+    const r = await tx.update(roleScopes)
       .set({ deletedAt: new Date(), deletedBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null })
-      .where(and(eq(roleScopes.id, id), eq(roleScopes.organizationId, ctx.orgId!)));
+      .where(and(
+        eq(roleScopes.id, id), eq(roleScopes.organizationId, ctx.orgId!),
+        ...(roleId != null ? [eq(roleScopes.roleId, roleId)] : []),
+      ))
+      .returning({ id: roleScopes.id });
+    if (!r.length) throw new Error("Recorte não encontrado neste grupo.");
   });
 }
 

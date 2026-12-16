@@ -2,7 +2,7 @@ import Link from "next/link";
 import { isNull, asc } from "drizzle-orm";
 import { db } from "@/db";
 import { organizations } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
+import { exigirPlataforma } from "@/lib/guarda";
 import { Badge, Button, Card } from "@/components/ui";
 import { deactivateOrganizationAction } from "./actions";
 import { ChevronLeft, Plus, Building2 } from "lucide-react";
@@ -10,7 +10,7 @@ import { ChevronLeft, Plus, Building2 } from "lucide-react";
 const TYPE: Record<string, string> = { church: "Igreja", school: "Escola", company: "Empresa" };
 
 export default async function OrganizacoesPage() {
-  const s = await requireUser();
+  const s = await exigirPlataforma();
   const rows = await db.select({
     id: organizations.id, name: organizations.name, type: organizations.type, slug: organizations.slug, active: organizations.isActive,
   }).from(organizations).where(isNull(organizations.deletedAt)).orderBy(asc(organizations.name));

@@ -4,6 +4,8 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { captureSessions } from "@/db/schema";
 import { saveUpload } from "@/lib/uploads";
+import { consumir } from "@/lib/rate-limit";
+import type { Tabela } from "@/lib/guarda";
 
 /** Quanto tempo o QR Code continua valendo. */
 export const VALIDADE_MIN = 15;
@@ -23,11 +25,33 @@ export const PASTAS_DE_CAPTURA = ["loans", "inventory", "kits", "frota", "manute
 // tentativa, e o teste pegou.
 export const DESTINO_VALIDO = new RegExp(`^(${PASTAS_DE_CAPTURA.join("|")})/[0-9]+$`);
 
+/**
+ * O cadastro a que cada pasta pertence: o id do destino (`loans/12`) é
+ * conferido contra a organização e a área de quem abre a captura (SEC-25) —
+ * antes um destino com id de outra organização era aceito e a foto ia para a
+ * pasta dela.
+ */
+export const TABELA_DA_PASTA: Record<(typeof PASTAS_DE_CAPTURA)[number], Tabela> = {
+  loans: "asset", inventory: "inventory_session", kits: "kit",
+  frota: "vehicle", manutencao: "maintenance", imoveis: "real_estate",
+};
+
+export function alvoDoDestino(destino: string): { tipo: Tabela; id: number } | null {
+  if (!DESTINO_VALIDO.test(destino)) return null;
+  const [pasta, id] = destino.split("/");
+  return { tipo: TABELA_DA_PASTA[pasta as keyof typeof TABELA_DA_PASTA], id: Number(id) };
+}
+
+/** Envios aceitos por QR além do roteiro (refazer uma foto). */
+const FOLGA_DE_ENVIOS = 5;
+
 export type ItemCaptura = { ordem: number; rotulo: string };
 export type FotoCaptura = { ordem: number; rotulo: string; path: string };
 
 export type SessaoCaptura = {
   token: string;
+  organizationId: number;
+  createdBy: number | null;
   destino: string;
   rotulo: string | null;
   photoPath: string | null;
@@ -64,6 +88,8 @@ export async function abrirCaptura(
 export async function lerCaptura(token: string): Promise<SessaoCaptura | null> {
   const [row] = await db.select({
     token: captureSessions.token,
+    organizationId: captureSessions.organizationId,
+    createdBy: captureSessions.createdBy,
     destino: captureSessions.destino,
     rotulo: captureSessions.rotulo,
     photoPath: captureSessions.photoPath,
@@ -95,6 +121,13 @@ export async function receberFoto(token: string, arquivo: File, ordem?: number):
   if (arquivo.size === 0) throw new Error("Nenhuma imagem foi enviada.");
   if (arquivo.size > 8 * 1024 * 1024) throw new Error("Imagem acima de 8 MB.");
   if (!arquivo.type.startsWith("image/")) throw new Error("Envie um arquivo de imagem.");
+  // O token autoriza um punhado de envios, não um disco aberto por 15 min:
+  // roteiro + folga para refazer (SEC-25). O conteúdo da imagem é conferido
+  // pelos bytes em `saveUpload`.
+  const teto = Math.max(1, sessao.itens.length) + FOLGA_DE_ENVIOS;
+  if (!(await consumir(`captura:${token}`, teto, VALIDADE_MIN * 60_000))) {
+    throw new Error("Limite de envios deste QR Code atingido. Gere um novo na tela do computador.");
+  }
 
   const temRoteiro = sessao.itens.length > 0;
   if (!temRoteiro && sessao.photoPath) throw new Error("Esta sessão já recebeu uma foto.");
@@ -106,20 +139,32 @@ export async function receberFoto(token: string, arquivo: File, ordem?: number):
 
   const caminho = await saveUpload(arquivo, sessao.destino, `captura-${alvo?.ordem ?? 0}-${Date.now()}`);
 
-  // refazer a foto de um item substitui a anterior, em vez de acumular
-  const fotos = sessao.fotos.filter((f) => f.ordem !== (alvo?.ordem ?? 0));
-  fotos.push({ ordem: alvo?.ordem ?? 0, rotulo: alvo?.rotulo ?? (sessao.rotulo ?? "Foto"), path: caminho });
-  fotos.sort((a, b) => a.ordem - b.ordem);
+  // Relê a sessão TRAVADA antes de gravar: com roteiro, duas fotos enviadas
+  // juntas regravavam a lista inteira e uma sumia (SEC-30); sem roteiro, a
+  // segunda foto simultânea encontra a sessão já usada e é recusada.
+  const faltam = await db.transaction(async (tx) => {
+    const [atual] = await tx.select({ fotos: captureSessions.fotos, usedAt: captureSessions.usedAt })
+      .from(captureSessions)
+      .where(eq(captureSessions.token, token))
+      .for("update");
+    if (!atual || atual.usedAt) throw new Error("Esta sessão já recebeu as fotos.");
 
-  const completo = temRoteiro ? fotos.length >= sessao.itens.length : true;
-  await db.update(captureSessions)
-    .set({
-      fotos,
-      ...(temRoteiro ? {} : { photoPath: caminho }),
-      ...(completo ? { usedAt: new Date() } : {}),
-      updatedAt: new Date(),
-    })
-    .where(eq(captureSessions.token, token));
+    // refazer a foto de um item substitui a anterior, em vez de acumular
+    const fotos = ((atual.fotos as FotoCaptura[] | null) ?? []).filter((f) => f.ordem !== (alvo?.ordem ?? 0));
+    fotos.push({ ordem: alvo?.ordem ?? 0, rotulo: alvo?.rotulo ?? (sessao.rotulo ?? "Foto"), path: caminho });
+    fotos.sort((a, b) => a.ordem - b.ordem);
 
-  return { path: caminho, faltam: temRoteiro ? Math.max(0, sessao.itens.length - fotos.length) : 0 };
+    const completo = temRoteiro ? fotos.length >= sessao.itens.length : true;
+    await tx.update(captureSessions)
+      .set({
+        fotos,
+        ...(temRoteiro ? {} : { photoPath: caminho }),
+        ...(completo ? { usedAt: new Date() } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(captureSessions.token, token));
+    return temRoteiro ? Math.max(0, sessao.itens.length - fotos.length) : 0;
+  });
+
+  return { path: caminho, faltam };
 }

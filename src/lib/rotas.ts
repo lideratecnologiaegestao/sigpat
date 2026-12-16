@@ -16,6 +16,12 @@
  */
 
 /** Rota → permissão exigida. O prefixo mais específico ganha. */
+/**
+ * Permissão que não existe no catálogo: nenhum papel de organização a recebe
+ * (nem o "todas" da Equipe de TI), então só o superadministrador passa.
+ */
+export const PERMISSAO_DE_PLATAFORMA = "plataforma:operar";
+
 export const PERMISSAO_DA_ROTA: Record<string, string> = {
   "/ativos": "asset:view",
   // cadastrar é outra conversa: quem só consulta o acervo não abre o campo
@@ -62,7 +68,12 @@ export const PERMISSAO_DA_ROTA: Record<string, string> = {
   "/config": "org:manage",
   "/config/usuarios": "user:view",
   "/config/papeis": "role:view",
-  "/config/organizacoes": "org:manage",
+  // Da PLATAFORMA, não da organização (SEC-11): o backup é do banco inteiro,
+  // a lista de organizações é de todos os clientes e a tela de entrada é uma
+  // só. Nenhum papel recebe esta permissão — só o superadministrador abre.
+  "/config/organizacoes": PERMISSAO_DE_PLATAFORMA,
+  "/config/backups": PERMISSAO_DE_PLATAFORMA,
+  "/config/identidade": PERMISSAO_DE_PLATAFORMA,
   "/config/locais": "location:view",
   "/config/numeracao": "location:view",
   "/config/departamentos": "department:view",

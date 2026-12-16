@@ -29,6 +29,22 @@ export async function createSession(ctx: AuditContext, data: { name: string; sco
 /** Marca um item como encontrado pela etiqueta; fora do escopo vira 'unexpected'. Grava GPS se informado. */
 export async function countByTag(ctx: AuditContext, sessionId: number, tag: string, geo?: { lat?: string | null; lng?: string | null }) {
   return withAudit(ctx, async (tx) => {
+    // a sessão precisa ser desta organização e ainda estar aberta (SEC-17):
+    // antes, a API gravava contagem na sessão de outra organização e em
+    // inventário já encerrado, que é documento da comissão
+    // FOR UPDATE: as leituras da mesma sessão entram uma de cada vez — duas
+    // simultâneas do mesmo bem gravavam duas contagens (SEC-30)
+    const [sess] = await tx.select({ status: inventorySessions.status })
+      .from(inventorySessions)
+      .where(and(
+        eq(inventorySessions.id, sessionId),
+        eq(inventorySessions.organizationId, ctx.orgId!),
+        isNull(inventorySessions.deletedAt),
+      ))
+      .for("update");
+    if (!sess) throw new Error("Sessão de inventário não encontrada nesta organização.");
+    if (sess.status === "closed") throw new Error("Esta sessão de inventário já foi encerrada.");
+
     const [asset] = await tx.select({ id: assets.id, name: assets.name })
       .from(assets)
       .where(and(eq(assets.organizationId, ctx.orgId!), eq(assets.assetTag, tag.trim()), isNull(assets.deletedAt)));
@@ -38,7 +54,10 @@ export async function countByTag(ctx: AuditContext, sessionId: number, tag: stri
 
     const [existing] = await tx.select({ id: inventoryCounts.id })
       .from(inventoryCounts)
-      .where(and(eq(inventoryCounts.sessionId, sessionId), eq(inventoryCounts.itemId, asset.id), eq(inventoryCounts.itemType, "asset")));
+      .where(and(
+        eq(inventoryCounts.sessionId, sessionId), eq(inventoryCounts.itemId, asset.id),
+        eq(inventoryCounts.itemType, "asset"), eq(inventoryCounts.organizationId, ctx.orgId!),
+      ));
 
     const agora = new Date();
     if (existing) {
@@ -140,7 +159,8 @@ export async function contarLote(
         eq(inventorySessions.id, sessionId),
         eq(inventorySessions.organizationId, ctx.orgId!),
         isNull(inventorySessions.deletedAt),
-      ));
+      ))
+      .for("update"); // um lote de cada vez por sessão (SEC-30)
     if (!sess) throw new Error("Sessão de inventário não encontrada nesta organização.");
     if (sess.status === "closed") throw new Error("Esta sessão de inventário já foi encerrada.");
 

@@ -28,15 +28,21 @@ export async function setRolePermissions(ctx: AuditContext, roleId: number, perm
     if (!role) throw new Error("Papel não encontrado nesta organização.");
 
     const now = new Date();
-    const existing = await tx.select({ id: rolePermissions.id, permissionId: rolePermissions.permissionId, deletedAt: rolePermissions.deletedAt })
-      .from(rolePermissions).where(eq(rolePermissions.roleId, roleId));
+    const existing = await tx.select({
+      id: rolePermissions.id, permissionId: rolePermissions.permissionId,
+      deletedAt: rolePermissions.deletedAt, effect: rolePermissions.effect,
+    }).from(rolePermissions).where(eq(rolePermissions.roleId, roleId));
 
-    const before = existing.filter((p) => !p.deletedAt).map((p) => p.permissionId);
-    const wanted = [...new Set(permissionIds)];
+    // Uma RECUSA (`deny`) ativa não é uma caixa do formulário: salvar sem ela
+    // a revogava, e revogar uma recusa é CONCEDER (achado 9). Recusas ficam
+    // como estão, e o formulário não concede por cima delas.
+    const recusadas = new Set(existing.filter((p) => !p.deletedAt && p.effect === "deny").map((p) => p.permissionId));
+    const before = existing.filter((p) => !p.deletedAt && p.effect === "allow").map((p) => p.permissionId);
+    const wanted = [...new Set(permissionIds)].filter((pid) => !recusadas.has(pid));
     const known = new Map(existing.map((p) => [p.permissionId, p]));
 
     // revoga o que saiu da seleção
-    const revoke = existing.filter((p) => !p.deletedAt && !wanted.includes(p.permissionId)).map((p) => p.id);
+    const revoke = existing.filter((p) => !p.deletedAt && p.effect === "allow" && !wanted.includes(p.permissionId)).map((p) => p.id);
     if (revoke.length) {
       await tx.update(rolePermissions)
         .set({ deletedAt: now, deletedBy: ctx.userId ?? null, updatedAt: now, updatedBy: ctx.userId ?? null })
@@ -47,7 +53,7 @@ export async function setRolePermissions(ctx: AuditContext, roleId: number, perm
     const revive = wanted.filter((pid) => known.get(pid)?.deletedAt).map((pid) => known.get(pid)!.id);
     if (revive.length) {
       await tx.update(rolePermissions)
-        .set({ deletedAt: null, deletedBy: null, updatedAt: now, updatedBy: ctx.userId ?? null })
+        .set({ deletedAt: null, deletedBy: null, effect: "allow", updatedAt: now, updatedBy: ctx.userId ?? null })
         .where(inArray(rolePermissions.id, revive));
     }
 

@@ -7,33 +7,39 @@ import { escopoDe } from "@/modules/escopo";
 import { getReport } from "@/reports/registry";
 import { registrarConsulta } from "@/modules/auditoria";
 import { formatBRL } from "@/lib/utils";
+import { semCache } from "@/lib/resposta-api";
+import { csvCell } from "@/lib/csv";
+import { registrarEvento } from "@/db/evento";
+import { db } from "@/db";
 
-function csvCell(v: unknown): string {
-  const s = v == null ? "" : String(v);
-  return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ key: string }> }) {
   const session = await getSession();
-  if (!session) return new NextResponse("Não autenticado", { status: 401 });
+  if (!session) return semCache(new NextResponse("Não autenticado", { status: 401 }));
 
   const { key } = await params;
   const def = getReport(key);
   if (!def) return new NextResponse("Relatório não encontrado", { status: 404 });
 
-  if (!(await can(session, def.permissao ?? "report:view"))) {
-    return new NextResponse("Sem permissão", { status: 403 });
+  // Baixar o arquivo é EXPORTAR: além da permissão do relatório, pede
+  // `report:export` — a permissão existia nos perfis e nunca era conferida, e
+  // o "Agente patrimonial setorial", de propósito sem ela, baixava tudo (SEC-22).
+  if (!(await can(session, def.permissao ?? "report:view")) || !(await can(session, "report:export"))) {
+    return semCache(new NextResponse("Sem permissão", { status: 403 }));
   }
 
-  // Exportar a trilha tira dado pessoal do sistema. Fica registrado, sempre —
-  // aqui não há janela de silêncio como na consulta em tela.
+  // Exportar tira dado (muitas vezes pessoal) do sistema: fica registrado,
+  // sempre — a trilha com o próprio registro de consulta, os demais com um
+  // evento EXPORT na trilha da organização.
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   if (key === "auditoria") {
-    const h = await headers();
-    await registrarConsulta(session, {
-      ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
-      agente: h.get("user-agent"),
-      filtro: {},
-      acao: "EXPORT",
+    await registrarConsulta(session, { ip, agente: h.get("user-agent"), filtro: {}, acao: "EXPORT" });
+  } else {
+    await registrarEvento(db, {
+      organizationId: session.orgId, tableName: "relatorios", action: "EXPORT",
+      newData: { relatorio: key, formato: req.nextUrl.searchParams.get("format") ?? "csv" },
+      actorId: session.userId, actorIp: ip, actorUserAgent: h.get("user-agent"),
     });
   }
 
@@ -72,6 +78,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition": `attachment; filename="${key}.xlsx"`,
+        "Cache-Control": "no-store, private",
       },
     });
   }
@@ -87,6 +94,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${key}.csv"`,
+      "Cache-Control": "no-store, private",
     },
   });
 }
