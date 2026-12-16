@@ -29,7 +29,7 @@ Cron do servidor ─► /api/cron/* (x-cron-secret)
 | Termos assinados e fotos | documentos com valor de prova |
 | Backups (`pg_dump`) | contêm **todas** as organizações, hashes e segredos TOTP |
 | Credenciais: hash de senha, segredo TOTP, códigos de recuperação, tokens | tomada de conta |
-| `AUTH_SECRET`, `CRON_SECRET`, `MCP_API_TOKEN`, credenciais do banco | forjar sessão, acionar rotinas, ler a organização inteira |
+| `AUTH_SECRET`, `CRON_SECRET`, `SEGREDO_2FA_CHAVE`, tokens da API v1, credenciais do banco | forjar sessão, acionar rotinas, gerar código de 2FA, ler a organização (no escopo do token) |
 | Integridade do patrimônio (saldo, portador, inventário) | prestação de contas do cliente |
 
 ## 3. Atores
@@ -75,7 +75,7 @@ Cron do servidor ─► /api/cron/* (x-cron-secret)
 | T12 | I | Mensagem de erro revelando esquema ou caminho | mensagens genéricas; detalhe no log | SEC-19 |
 | T13 | I | Resposta autenticada em cache | `no-store` | SEC-18 |
 | T14 | I | Enumerar contas | resposta e custo iguais | SEC-04 |
-| T15 | I | Segredo legível na trilha | máscara na exibição (gravação: pendente) | SEC-29, SEC-40 |
+| T15 | I | Segredo legível na trilha | máscara na exibição; credenciais gravadas como "[sigiloso]"; semente do 2FA cifrada no banco | SEC-29, SEC-40 |
 | T16 | D | Abuso de recurso (assentos, uploads, lotes) | tetos; limite por token e IP | SEC-25, SEC-31 |
 | T17 | D | DoS por avisos do Next | versão corrigida; otimizador de imagem desligado | SEC-32 |
 | T18 | E | Tela aberta sem permissão | guarda no middleware em toda requisição | SEC-20 |
@@ -83,9 +83,9 @@ Cron do servidor ─► /api/cron/* (x-cron-secret)
 | T20 | E | Admin de filial vira admin da rede | configuração exige escopo irrestrito; alvo mais forte protegido | SEC-33, SEC-34, SEC-35 |
 | T21 | E | Admin de cliente vira admin da plataforma | operações da plataforma exigem `isSuperAdmin` | SEC-11 |
 | T22 | E | CSRF de mesmo site | `SameSite=Lax` + conferência de `Origin` | SEC-24 |
-| T23 | S/E | Token de serviço vazado | comparação constante, limite por IP, sem acesso à trilha | SEC-23, SEC-48 |
-| T24 | I | SSRF por webhook | destino externo conferido (resta DNS rebinding) | SEC-47 |
-| T25 | E | Pegar recurso de outra área por kit ou devolução | **pendente** | SEC-41, SEC-42 |
+| T23 | S/E | Token de serviço vazado | token por organização, com escopo, validade e revogação; só o hash no banco; limite por IP; sem acesso à trilha | SEC-23, SEC-48 |
+| T24 | I | SSRF por webhook | destino externo conferido e conexão no IP conferido | SEC-47 |
+| T25 | E | Pegar recurso de outra área por kit ou devolução | destino e cada peça do kit conferidos | SEC-41, SEC-42 |
 
 ## 6. Premissas
 
@@ -97,5 +97,7 @@ Cron do servidor ─► /api/cron/* (x-cron-secret)
 
 ## 7. Riscos aceitos ou pendentes
 
-Ver a tabela "Pendentes" em SECURITY_AUDIT.md (SEC-40 a SEC-48). O maior é o **SEC-40** (segredo
-TOTP em texto puro no banco e na trilha), mitigado porque hoje só a plataforma alcança o backup.
+SEC-40 a SEC-48 foram fechados no PR #38. Fica um risco aceito, à espera de decisão: as
+sementes de 2FA gravadas na trilha **antes** do PR #38 continuam lá, porque a trilha é imutável.
+Só quem tem acesso ao banco de auditoria as lê, e recadastrar o autenticador as invalida
+(SECURITY_AUDIT.md, SEC-40, "Decisão").

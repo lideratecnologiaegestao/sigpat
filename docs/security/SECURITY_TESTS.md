@@ -34,8 +34,14 @@ integrações. Os testes criam organizações fictícias; nenhum usa dado real.
 | SEC-30, 31 corridas e teto | `concorrencia-e-chaves.test.ts` |
 | SEC-33, 34, 35 escalada | `tests/integracao/escalada.test.ts` |
 | Guarda em toda action | `tests/guarda-das-acoes.test.ts` (estático) |
+| SEC-40 semente cifrada e trilha sem credencial | `tests/cifra-segredo.test.ts`; `tests/integracao/sigilo-na-trilha.test.ts` |
+| SEC-41, 42, 43 destino e peças do kit | `tests/seguranca-destino.test.ts` (estático, ação por ação); `tests/integracao/destino-e-kit.test.ts` |
+| SEC-44 dependências | `tests/dependencias.test.ts`; `seguranca-arquivos-e-rotas.test.ts` › "falha embrulhada pelo Drizzle"; testes com `tests/erro-do-banco.ts` |
+| SEC-45 imagem enxuta | publicação no HML (comandos de banco e saúde do contêiner na imagem sem dependências de desenvolvimento) |
+| SEC-46, 47 teto do painel e webhook | `tests/seguranca-conexoes.test.ts` |
+| SEC-48 tokens da API v1 | `tests/integracao/api-tokens.test.ts` |
 
-**Resultado no PR #37:** lint, tipos e todos os testes verdes no CI. Os números de cada execução
+**Resultado no PR #37 e no PR #38:** lint, tipos e todos os testes verdes no CI. Os números de cada execução
 ficam no job `verificar`.
 
 ## 3. Varredura contínua (`.github/workflows/seguranca.yml`)

@@ -27,6 +27,7 @@ desenvolvedor precisa fazer ao escrever código novo.
 | 6. Consulta | cada `select`/`update` com `eq(tabela.organizationId, orgId)`; `join` com organização **e** tipo | nada de outra organização volta, nem por `join` polimórfico |
 | 7. Arquivos | `/api/media` com o caminho resolvido e o dono conferido (SEC-15); `saveUpload` estrito (SEC-16) | fotos e anexos por organização |
 | 8. Operações de plataforma | `exigirPlataforma()` | backup, organizações e identidade fora do alcance dos clientes (SEC-11) |
+| 9. API v1 | `apiAuth` + `api_tokens` (`src/modules/api-tokens.ts`) | o token é de **uma** organização, com escopo, validade e revogação; organização excluída derruba o token (SEC-48) |
 
 ## 3. Por que não RLS (Row Level Security) agora
 
@@ -72,6 +73,7 @@ Todos criam as organizações A e B num banco descartável e provam que A não l
 | `tests/integracao/escalada.test.ts` | conta de B fora do alcance, local pai de B (SEC-33, SEC-35) |
 | `tests/integracao/escopo.test.ts`, `guarda.test.ts`, `comigo.test.ts` | recorte por área dentro da organização |
 | `tests/integracao/rotas-api.test.ts` | rotas de API com sessão real: permissão, origem e cache |
+| `tests/integracao/api-tokens.test.ts` | token da organização A não é revogado por B; rota da API v1 com token, sem token e com escopo errado (SEC-48) |
 
 **Lacuna conhecida:** não há teste automatizado para conta de **organização excluída** (o filtro
 `organizations.deletedAt is null` em `sessaoDoToken` e na entrada foi revisado no código).
