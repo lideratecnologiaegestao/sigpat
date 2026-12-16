@@ -145,11 +145,17 @@ export async function checkoutAssetAction(formData: FormData) {
 export async function checkinAssetAction(formData: FormData) {
   const id = Number(formData.get("id"));
   if (!id) return;
-  const { s } = await autorizar("asset:checkin", { tipo: "asset", id });
+  const { s, escopo } = await autorizar("asset:checkin", { tipo: "asset", id });
+  // devolver num local é pôr o bem naquela área (SEC-41)
+  const localDaVolta = num(formData.get("locationId"));
+  if (localDaVolta != null) {
+    const recusa = recusaDeDestino(escopo, { locationId: localDaVolta });
+    if (recusa) redirect(`/ativos/${id}?erro=${encodeURIComponent(recusa)}`);
+  }
   const ctx = await auditContextFrom(s);
   const erro = await tentar(() => checkinAsset(ctx, {
     assetId: id,
-    locationId: num(formData.get("locationId")),
+    locationId: localDaVolta,
     note: String(formData.get("note") ?? "").trim() || null,
   }));
   if (erro) redirect(`/ativos/${id}?erro=${encodeURIComponent(erro)}`);

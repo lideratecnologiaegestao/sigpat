@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import {
   assets, vehicles, kits, accessories, consumables, components, realEstate, people, locations,
@@ -205,6 +205,33 @@ export async function recusaDeArea(
   return alcanca(escopo, recorte)
     ? `Você pode consultar, mas não alterar: ${nome.toLowerCase()} é de outra área. Quem altera é a área responsável por ele.`
     : `${nome} está fora da sua área de atuação. Fale com quem administra o sistema se precisar de acesso.`;
+}
+
+/** Tipos de peça do kit que apontam para um cadastro com área ("avulso" não aponta). */
+const PECA_DO_KIT: Record<string, Tabela> = {
+  asset: "asset", accessory: "accessory", consumable: "consumable", component: "component", location: "location",
+};
+
+/**
+ * Cada peça do kit precisa estar na área de quem empresta ou devolve (SEC-42).
+ *
+ * O empréstimo mexe em cada bem e acessório do kit (entrega, baixa de estoque,
+ * volta ao local). Autorizar só o kit deixava o kit servir de porta: quem
+ * responde pela área do kit movimentava, por ele, o bem de outra área que
+ * alguém tivesse posto dentro. O kit sai inteiro ou não sai — então uma peça
+ * fora da área recusa a operação toda.
+ */
+export async function recusaDosItensDoKit(s: SessionPayload, escopo: Escopo, kitId: number): Promise<string | null> {
+  if (escopo.irrestrito) return null;
+  const linhas = await db.select({ tipo: kitItems.itemType, itemId: kitItems.itemId }).from(kitItems)
+    .where(and(eq(kitItems.kitId, kitId), eq(kitItems.organizationId, s.orgId), isNull(kitItems.deletedAt)));
+  for (const l of linhas) {
+    const tipo = PECA_DO_KIT[l.tipo];
+    if (!tipo || !l.itemId) continue; // item avulso: não tem cadastro nem área
+    const recusa = await recusaDeArea(s, escopo, { tipo, id: l.itemId });
+    if (recusa) return `Uma peça do kit não é da sua área — ${recusa}`;
+  }
+  return null;
 }
 
 /**

@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { autorizar, autorizarCriacao } from "@/lib/guarda";
+import { autorizar, autorizarCriacao, recusaDeDestino, recusaDosItensDoKit } from "@/lib/guarda";
 import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import {
   criarKit, atualizarKit, adicionarItem, removerItem, desativarKit,
@@ -85,10 +85,13 @@ export async function atualizarKitAction(formData: FormData) {
   const id = Number(formData.get("id"));
   if (!id) return;
   // confere permissão E área: poder editar não é poder editar *este*
-  const { s } = await autorizar("kit:update", { tipo: "kit", id });
-  if (!id) return;
+  const { s, escopo } = await autorizar("kit:update", { tipo: "kit", id });
+  const data = ler(formData);
+  // o destino da mudança também precisa ser da sua área (SEC-41)
+  const recusa = recusaDeDestino(escopo, { locationId: data.locationId, categoryId: data.categoryId });
+  if (recusa) redirect(`/kits/${id}?erro=${encodeURIComponent(recusa)}`);
   const ctx = await auditContextFrom(s);
-  const erro = await tentar(() => atualizarKit(ctx, id, ler(formData)));
+  const erro = await tentar(() => atualizarKit(ctx, id, data));
   revalidatePath(`/kits/${id}`); revalidatePath("/kits");
   redirect(erro ? `/kits/${id}?erro=${encodeURIComponent(erro)}` : `/kits/${id}?ok=${encodeURIComponent("Kit atualizado.")}`);
 }
@@ -154,7 +157,9 @@ export async function emprestarKitAction(formData: FormData) {
   const m = alvo.match(/^(person|user|location|department):(\d+)$/);
   if (!kitId) redirect(`/kits?erro=${encodeURIComponent("Kit não informado.")}`);
   if (!m) redirect(`/kits/${kitId}?erro=${encodeURIComponent("Escolha para quem será o empréstimo.")}`);
-  const { s } = await autorizar("asset:checkout", { tipo: "kit", id: kitId });
+  const { s, escopo } = await autorizar("asset:checkout", { tipo: "kit", id: kitId });
+  const recusaItem = await recusaDosItensDoKit(s, escopo, kitId);
+  if (recusaItem) redirect(`/kits/${kitId}?erro=${encodeURIComponent(recusaItem)}`);
 
   const exp = String(formData.get("expectedReturn") ?? "");
   const ctx = await auditContextFrom(s);
@@ -189,7 +194,15 @@ export async function emprestarKitAction(formData: FormData) {
 export async function devolverKitAction(formData: FormData) {
   const kitId = Number(formData.get("kitId"));
   if (!kitId) return;
-  const { s } = await autorizar("asset:checkin", { tipo: "kit", id: kitId });
+  const { s, escopo } = await autorizar("asset:checkin", { tipo: "kit", id: kitId });
+  const recusaItem = await recusaDosItensDoKit(s, escopo, kitId);
+  if (recusaItem) redirect(`/kits/${kitId}?erro=${encodeURIComponent(recusaItem)}`);
+  // devolver num local é pôr o kit (e os bens dele) naquela área (SEC-41)
+  const localDaVolta = num(formData.get("locationId"));
+  if (localDaVolta != null) {
+    const recusa = recusaDeDestino(escopo, { locationId: localDaVolta });
+    if (recusa) redirect(`/kits/${kitId}?erro=${encodeURIComponent(recusa)}`);
+  }
 
   const ctx = await auditContextFrom(s);
 

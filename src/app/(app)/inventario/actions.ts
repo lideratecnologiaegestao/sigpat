@@ -6,6 +6,9 @@ import { autorizar, autorizarCriacao } from "@/lib/guarda";
 import { createSession, countByTag, toggleCount, recordCount, closeSession } from "@/modules/inventory-sessions";
 import { contarKitNoInventario } from "@/modules/kits";
 import { saveUpload } from "@/lib/uploads";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { inventoryCounts } from "@/db/schema";
 
 export async function createSessionAction(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
@@ -77,7 +80,13 @@ export async function recordCountAction(formData: FormData) {
   let photoPath: string | null = null;
   const photo = formData.get("photo");
   if (photo instanceof File && photo.size > 0) {
-    photoPath = await saveUpload(photo, `inventory/${sessionId}`, `${countId}`);
+    // a pasta é a da sessão DA CONTAGEM (já autorizada acima), não o
+    // `sessionId` do formulário — senão a foto ia parar na pasta de outro
+    // inventário (SEC-43)
+    const [cont] = await db.select({ sessao: inventoryCounts.sessionId }).from(inventoryCounts)
+      .where(and(eq(inventoryCounts.id, countId), eq(inventoryCounts.organizationId, s.orgId)));
+    if (!cont) throw new Error("Contagem não encontrada.");
+    photoPath = await saveUpload(photo, `inventory/${cont.sessao}`, `${countId}`);
   }
 
   const ctx = await auditContextFrom(s);

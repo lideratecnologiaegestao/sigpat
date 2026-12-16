@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { autorizar, autorizarCriacao } from "@/lib/guarda";
+import { autorizar, autorizarCriacao, recusaDeDestino } from "@/lib/guarda";
 import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import { tentar } from "@/lib/acao";
 import {
@@ -46,10 +46,14 @@ export async function atualizarAcessorioAction(formData: FormData) {
   const id = Number(formData.get("id"));
   if (!id) return;
   // confere permissão E área: poder editar não é poder editar *este*
-  const { s } = await autorizar("asset:update", { tipo: "accessory", id });
-  if (!id) return;
+  const { s, escopo } = await autorizar("asset:update", { tipo: "accessory", id });
+  const data = ler(formData);
+  // mudar de local ou categoria é pôr o item noutra área: o destino também
+  // precisa ser seu (SEC-41, PERF-03)
+  const recusa = recusaDeDestino(escopo, { locationId: data.locationId, categoryId: data.categoryId });
+  if (recusa) redirect(`/acessorios/${id}?erro=${encodeURIComponent(recusa)}`);
   const ctx = await auditContextFrom(s);
-  const erro = await tentar(() => updateAccessory(ctx, id, ler(formData)));
+  const erro = await tentar(() => updateAccessory(ctx, id, data));
   revalidatePath(`/acessorios/${id}`); revalidatePath("/acessorios");
   redirect(erro ? `/acessorios/${id}?erro=${encodeURIComponent(erro)}` : `/acessorios/${id}?ok=${encodeURIComponent("Alterações salvas.")}`);
 }

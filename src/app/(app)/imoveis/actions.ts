@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, auditContextFrom } from "@/lib/auth";
-import { autorizar, autorizarCriacao } from "@/lib/guarda";
+import { autorizar, autorizarCriacao, recusaDeDestino } from "@/lib/guarda";
 import { contextoAtivo, localDoContexto } from "@/modules/contexto";
 import { createRealEstate, updateRealEstate, softDeleteRealEstate, type RealEstateInput } from "@/modules/real-estate";
 
@@ -63,9 +63,12 @@ export async function updateRealEstateAction(formData: FormData) {
   const id = Number(formData.get("id"));
   if (!id) return;
   // confere permissão E área: poder editar não é poder editar *este*
-  const { s } = await autorizar("real_estate:update", { tipo: "real_estate", id });
+  const { s, escopo } = await autorizar("real_estate:update", { tipo: "real_estate", id });
   const data = parse(formData);
   if (!data.name) return;
+  // o destino da mudança também precisa ser da sua área (SEC-41)
+  const recusa = recusaDeDestino(escopo, { locationId: data.locationId, categoryId: data.categoryId });
+  if (recusa) throw new Error(recusa);
   const ctx = await auditContextFrom(s);
   await updateRealEstate(ctx, id, data);
   revalidatePath(`/imoveis/${id}`); revalidatePath("/imoveis");
