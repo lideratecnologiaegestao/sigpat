@@ -3,7 +3,7 @@ import { apiAuth } from "@/lib/api-auth";
 import { getReport } from "@/reports/registry";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ key: string }> }) {
-  const auth = apiAuth(req);
+  const auth = await apiAuth(req);
   if (!auth) return NextResponse.json({ error: "não autorizado" }, { status: 401 });
   const { key } = await params;
   const def = getReport(key);

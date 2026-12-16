@@ -4,6 +4,7 @@ import { hash } from "@node-rs/argon2";
 import { db } from "@/db";
 import { users, userRoles, roles, locations, departments } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
+import { revogarAcessosDaPessoa } from "@/modules/sessoes";
 
 export async function createUser(
   ctx: AuditContext,
@@ -51,15 +52,20 @@ export async function createUser(
 
 export async function setUserActivated(ctx: AuditContext, id: number, activated: boolean) {
   return withAudit(ctx, async (tx) => {
-    await tx.update(users).set({ activated, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-      .where(and(eq(users.id, id), eq(users.organizationId, ctx.orgId!)));
+    const r = await tx.update(users).set({ activated, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
+      .where(and(eq(users.id, id), eq(users.organizationId, ctx.orgId!)))
+      .returning({ id: users.id });
+    // conta desativada sai de todo lugar — e reativar não ressuscita sessão antiga
+    if (!activated && r.length) await revogarAcessosDaPessoa(tx, id, ctx.userId ?? null);
   });
 }
 
 export async function softDeleteUser(ctx: AuditContext, id: number) {
   return withAudit(ctx, async (tx) => {
-    await tx.update(users).set({ deletedAt: new Date(), deletedBy: ctx.userId ?? null, activated: false, updatedBy: ctx.userId ?? null })
-      .where(and(eq(users.id, id), eq(users.organizationId, ctx.orgId!)));
+    const r = await tx.update(users).set({ deletedAt: new Date(), deletedBy: ctx.userId ?? null, activated: false, updatedBy: ctx.userId ?? null })
+      .where(and(eq(users.id, id), eq(users.organizationId, ctx.orgId!)))
+      .returning({ id: users.id });
+    if (r.length) await revogarAcessosDaPessoa(tx, id, ctx.userId ?? null);
   });
 }
 

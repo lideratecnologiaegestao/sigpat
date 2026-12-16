@@ -1,8 +1,16 @@
 import "server-only";
+import crypto from "node:crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
+import { and, eq, gt, isNull } from "drizzle-orm";
+import { db } from "@/db";
+import { sessions, users } from "@/db/schema";
+import { withAudit } from "@/db/context";
 import { selar, abrirSelo } from "./selo";
 
 const COOKIE = "sigpat_session";
+const VALIDADE_DIAS = 7;
+const VALIDADE_MS = VALIDADE_DIAS * 24 * 60 * 60_000;
 
 export type SessionPayload = {
   userId: number;
@@ -12,30 +20,108 @@ export type SessionPayload = {
   email: string;
 };
 
-export async function createSession(p: SessionPayload) {
-  const token = await selar({ ...p }, "sessao", "7d");
+/**
+ * Sessão = cookie assinado + linha em `sessions`.
+ *
+ * Até 16/12/2026 a sessão era só o cookie: valia 7 dias para quem a tivesse,
+ * mesmo depois de sair, de trocar a senha ou de a conta ser desativada — e o
+ * `isSuperAdmin` vinha do próprio cookie, então rebaixar alguém não tinha
+ * efeito até ele expirar. Agora o cookie aponta para uma linha (`sid`) e cada
+ * requisição confere, no banco, que a linha está viva e que a conta continua
+ * ativa; nome, e-mail e superadministração são lidos da conta, não do cookie.
+ *
+ * O `sid` é um número aleatório de 62 bits: a tabela é auditada, e o gatilho
+ * da trilha lê o `id` como número. Saber o `sid` não basta para entrar — o
+ * cookie ainda precisa da assinatura do `AUTH_SECRET`.
+ */
+function novoSid(): string {
+  return (crypto.randomBytes(8).readBigUInt64BE() >> 2n).toString();
+}
+
+export async function createSession(
+  p: SessionPayload,
+  meta: { ip?: string | null; userAgent?: string | null } = {},
+) {
+  const sid = novoSid();
+  await withAudit({ userId: p.userId, orgId: p.orgId, ip: meta.ip ?? null, userAgent: meta.userAgent ?? null, requestId: "sessao:entrar" },
+    async (tx) => {
+      await tx.insert(sessions).values({
+        id: sid, userId: p.userId, organizationId: p.orgId,
+        ip: meta.ip?.slice(0, 64) ?? null, userAgent: meta.userAgent?.slice(0, 500) ?? null,
+        expiresAt: Date.now() + VALIDADE_MS,
+        createdBy: p.userId, updatedBy: p.userId,
+      });
+    });
+
+  const token = await selar({ sid, userId: p.userId, orgId: p.orgId }, "sessao", `${VALIDADE_DIAS}d`);
   const c = await cookies();
   c.set(COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: VALIDADE_MS / 1000,
   });
 }
 
-export async function getSession(): Promise<SessionPayload | null> {
+type Selo = { sid: string; userId: number; orgId: number };
+
+async function lerSelo(): Promise<Selo | null> {
   const c = await cookies();
   const t = c.get(COOKIE)?.value;
   if (!t) return null;
   // Só o selo de SESSÃO abre a sessão: o da etapa do 2º fator também traz
   // userId e orgId, e aceitá-lo aqui pulava o código do autenticador.
-  const payload = await abrirSelo(t, "sessao");
-  if (!payload || typeof payload.userId !== "number" || typeof payload.orgId !== "number") return null;
-  return payload as unknown as SessionPayload;
+  const p = await abrirSelo(t, "sessao");
+  // selo antigo, sem `sid`, não vale: não há linha para revogar
+  if (!p || typeof p.sid !== "string" || typeof p.userId !== "number" || typeof p.orgId !== "number") return null;
+  return { sid: p.sid, userId: p.userId, orgId: p.orgId };
 }
 
-export async function destroySession() {
+/** O identificador da sessão atual (para revogar "as outras"). */
+export async function sessaoAtualId(): Promise<string | null> {
+  return (await lerSelo())?.sid ?? null;
+}
+
+/**
+ * A sessão da requisição, conferida no banco. Uma consulta por requisição:
+ * o `cache` do React reaproveita o resultado entre o layout, a página e as
+ * ações da mesma renderização.
+ */
+export const getSession = cache(async (): Promise<SessionPayload | null> => {
+  const selo = await lerSelo();
+  if (!selo) return null;
+
+  const [r] = await db.select({
+    userId: users.id, orgId: users.organizationId, isSuperAdmin: users.isSuperAdmin,
+    name: users.name, email: users.email,
+  })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(and(
+      eq(sessions.id, selo.sid),
+      eq(sessions.userId, selo.userId),
+      eq(sessions.organizationId, selo.orgId),
+      isNull(sessions.deletedAt),
+      gt(sessions.expiresAt, Date.now()),
+      eq(users.organizationId, selo.orgId),
+      isNull(users.deletedAt),
+      eq(users.activated, true),
+    ));
+  return r ?? null;
+});
+
+/** Sai: a linha da sessão é encerrada (não apagada) e o cookie, removido. */
+export async function destroySession(meta: { ip?: string | null; userAgent?: string | null } = {}) {
+  const selo = await lerSelo();
+  if (selo) {
+    await withAudit({ userId: selo.userId, orgId: selo.orgId, ip: meta.ip ?? null, userAgent: meta.userAgent ?? null, requestId: "sessao:sair" },
+      async (tx) => {
+        await tx.update(sessions)
+          .set({ deletedAt: new Date(), deletedBy: selo.userId, updatedAt: new Date(), updatedBy: selo.userId })
+          .where(and(eq(sessions.id, selo.sid), eq(sessions.userId, selo.userId), isNull(sessions.deletedAt)));
+      });
+  }
   const c = await cookies();
   c.delete(COOKIE);
 }

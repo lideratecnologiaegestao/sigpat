@@ -10,7 +10,7 @@ import {
 import { withAudit, type AuditContext } from "@/db/context";
 import { registrarEvento } from "@/db/evento";
 import { can } from "@/lib/rbac";
-import { consumir, liberar } from "@/lib/rate-limit";
+import { consumir, contagem } from "@/lib/rate-limit";
 import type { SessionPayload } from "@/lib/session";
 import { conferirSenha, type ContaConferida } from "@/modules/entrada";
 import { conferirNaEntrada } from "@/modules/two-factor";
@@ -69,13 +69,17 @@ export type ResultadoDaEntrada =
 export async function entrarNoApp(
   dados: { email: string; senha: string; organizacao?: number }, ip: string, agente: string | null,
 ): Promise<ResultadoDaEntrada> {
-  const porIp = consumir(`login:${ip}`, MAX_POR_IP, JANELA_IP_MS);
-  if (porIp.bloqueado) {
+  // mesmo balde da tela de acesso: só senhas erradas contam, e um acerto não zera
+  const porIp = await contagem(`login:${ip}`);
+  if (porIp.total >= MAX_POR_IP) {
     return falha(429, "muitas-tentativas", `Muitas tentativas deste endereço. Aguarde ${Math.ceil(porIp.esperaSeg / 60)} minuto(s).`);
   }
 
   const r = await conferirSenha(dados.email, dados.senha, dados.organizacao ?? null, ip, agente);
-  if (r.tipo === "erro") return falha(401, "credenciais", r.erro);
+  if (r.tipo === "erro") {
+    await consumir(`login:${ip}`, MAX_POR_IP, JANELA_IP_MS);
+    return falha(401, "credenciais", r.erro);
+  }
 
   if (r.tipo === "varias") {
     const orgs = await db.select({ id: organizations.id, nome: organizations.name })
@@ -118,7 +122,7 @@ export async function confirmarCodigoNoApp(
     return falha(401, "desafio-expirado", "O tempo para digitar o código expirou. Entre novamente.");
   }
 
-  const tent = consumir(`2fa:${uid}`, 5, 10 * 60_000);
+  const tent = await consumir(`2fa:${uid}`, 5, 10 * 60_000);
   if (tent.bloqueado) return falha(429, "muitas-tentativas", "Muitos códigos errados. Entre novamente daqui a alguns minutos.");
 
   if (!(await conferirNaEntrada(uid, dados.codigo))) {
@@ -156,7 +160,6 @@ export async function confirmarCodigoNoApp(
     });
     return linha.id;
   });
-  liberar(`login:${ip}`);
 
   return {
     tipo: "ok", token,

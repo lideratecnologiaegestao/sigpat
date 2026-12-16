@@ -7,6 +7,7 @@ import {
   roleScopes, users,
 } from "@/db/schema";
 import { codigoAgora } from "@/lib/totp";
+import { ERRO_DE_ENTRADA } from "@/modules/entrada";
 import { iniciarCadastro, confirmarCadastro, desativar } from "@/modules/two-factor";
 import { criarPedido, redefinir } from "@/modules/password-reset";
 import {
@@ -50,11 +51,29 @@ async function tecnico(c: Cenario, nome: string, chaves: string[], local?: numbe
   return { ...u, segredo };
 }
 
+/**
+ * Código do autenticador ainda NÃO usado: o mesmo código vale uma vez só
+ * (RFC 6238, 5.2). Anda pelos passos aceitos (−1, 0, +1) e, esgotados, espera
+ * o próximo — como faria a pessoa diante do celular.
+ */
+const ultimoPasso = new Map<string, number>();
+async function codigoInedito(segredo: string): Promise<string> {
+  for (;;) {
+    const atual = Math.floor(Date.now() / 30_000);
+    const passo = Math.max(atual - 1, (ultimoPasso.get(segredo) ?? -Infinity) + 1);
+    if (passo <= atual + 1) {
+      ultimoPasso.set(segredo, passo);
+      return codigoAgora(segredo, passo * 30_000);
+    }
+    await new Promise((r) => setTimeout(r, 1_000));
+  }
+}
+
 /** Faz as duas etapas e devolve o token. */
 async function conectar(email: string, segredo: string, maquina = "NOTE-TI") {
   const e = await entrarNoApp({ email, senha: SENHA }, ip(), "teste");
   if (e.tipo !== "codigo") throw new Error(`entrada: ${JSON.stringify(e)}`);
-  const r = await confirmarCodigoNoApp({ desafio: e.desafio, codigo: codigoAgora(segredo), maquina, sistema: "windows", versao: "0.1.0" }, ip(), "teste");
+  const r = await confirmarCodigoNoApp({ desafio: e.desafio, codigo: await codigoInedito(segredo), maquina, sistema: "windows", versao: "0.1.0" }, ip(), "teste");
   if (r.tipo !== "ok") throw new Error(`código: ${JSON.stringify(r)}`);
   return r;
 }
@@ -95,7 +114,8 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("API do app SIGPAT Rede (FR-07)
   it("senha errada é recusada e conta para o bloqueio", async () => {
     const r = await entrarNoApp({ email: ti.usuario.email, senha: "errada" }, ip(), null);
     expect(r).toMatchObject({ tipo: "erro", status: 401, codigo: "credenciais" });
-    if (r.tipo === "erro") expect(r.mensagem).toMatch(/tentativa\(s\) antes do bloqueio/);
+    // a mesma frase de um e-mail que não existe: a resposta não revela a conta
+    if (r.tipo === "erro") expect(r.mensagem).toBe(ERRO_DE_ENTRADA);
   });
 
   it("sem aplicativo autenticador, o app não entra", async () => {
@@ -277,8 +297,11 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("API do app SIGPAT Rede (FR-07)
     const ctx = { ...c.ctx, userId: t.usuario.id };
 
     const r1 = await conectar(t.usuario.email, t.segredo, "NOTE-1");
-    const novo = await iniciarCadastro(ctx, t.usuario.id, t.usuario.email);
+    // recadastrar com a verificação LIGADA a desligaria sem senha: é recusado
+    await expect(iniciarCadastro(ctx, t.usuario.id, t.usuario.email)).rejects.toThrow(/já está ativa/);
+    await desativar(ctx, t.usuario.id, SENHA);
     expect(await autenticarInstalacao(r1.token, null)).toBeNull();
+    const novo = await iniciarCadastro(ctx, t.usuario.id, t.usuario.email);
     await confirmarCadastro(ctx, t.usuario.id, codigoAgora(novo.segredo));
 
     const r2 = await conectar(t.usuario.email, novo.segredo, "NOTE-2");

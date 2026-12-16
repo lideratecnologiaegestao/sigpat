@@ -4,7 +4,7 @@ import { analytics } from "@/modules/analytics";
 import { computeAlerts } from "@/modules/alerts";
 
 export async function GET(req: NextRequest) {
-  const auth = apiAuth(req);
+  const auth = await apiAuth(req);
   if (!auth) return NextResponse.json({ error: "não autorizado" }, { status: 401 });
   const [a, alerts] = await Promise.all([analytics(auth.orgId), computeAlerts(auth.orgId)]);
   return NextResponse.json({

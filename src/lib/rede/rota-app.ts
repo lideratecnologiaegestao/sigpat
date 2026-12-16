@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import type { z } from "zod";
-import { consumir, liberar } from "@/lib/rate-limit";
+import { consumir, contagem } from "@/lib/rate-limit";
 import { autenticarInstalacao, type Falha, type Instalacao } from "@/modules/rede-app";
 import { primeiroErro } from "./api-app";
 
@@ -66,8 +66,10 @@ export async function autenticar(
   req: NextRequest,
 ): Promise<{ ok: true; inst: Instalacao } | { ok: false; resposta: NextResponse }> {
   const ip = ipDe(req);
-  const falhas = consumir(`rede-app-token:${ip}`, MAX_FALHAS_POR_IP, 60_000);
-  if (falhas.bloqueado) {
+  // Conta só tokens INVÁLIDOS, e um válido não zera: senão quem tem um token
+  // bom o intercalaria para testar tokens alheios sem limite.
+  const falhas = await contagem(`rede-app-token:${ip}`);
+  if (falhas.total >= MAX_FALHAS_POR_IP) {
     return {
       ok: false,
       resposta: erro(429, "muitas-chamadas", "Muitos tokens inválidos deste endereço. Aguarde um pouco.",
@@ -77,15 +79,15 @@ export async function autenticar(
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   const inst = token ? await autenticarInstalacao(token, ip) : null;
-  if (inst) liberar(`rede-app-token:${ip}`);
   if (!inst) {
+    await consumir(`rede-app-token:${ip}`, MAX_FALHAS_POR_IP, 60_000);
     return {
       ok: false,
       resposta: erro(401, "token-invalido", "Token do app inválido ou revogado. Entre novamente no SIGPAT Rede.",
         { "WWW-Authenticate": 'Bearer realm="sigpat-rede"' }),
     };
   }
-  const limite = consumir(`rede-app:${inst.id}`, MAX_POR_MINUTO, 60_000);
+  const limite = await consumir(`rede-app:${inst.id}`, MAX_POR_MINUTO, 60_000);
   if (limite.bloqueado) {
     return {
       ok: false,

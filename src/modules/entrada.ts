@@ -34,6 +34,17 @@ async function gastarTempoComoSeFosseReal(senha: string) {
   await verify(hashFalso, senha).catch(() => false);
 }
 
+/**
+ * A MESMA mensagem para e-mail inexistente, senha errada e conta bloqueada.
+ *
+ * Até 16/12/2026 a senha errada dizia "N tentativa(s) antes do bloqueio" e a
+ * conta bloqueada dizia que estava bloqueada — frases que só aparecem quando a
+ * conta existe, e a tela virava um verificador de e-mails cadastrados. O aviso
+ * do bloqueio continua, mas genérico, para todos.
+ */
+export const ERRO_DE_ENTRADA =
+  `E-mail ou senha incorretos. Depois de ${MAX_FALHAS_CONTA} tentativas erradas, o acesso fica bloqueado por ${JANELA_CONTA_MIN} minutos.`;
+
 export async function conferirSenha(
   email: string, senha: string, orgPedida: number | null, ip: string, agente: string | null,
 ): Promise<ResultadoDaSenha> {
@@ -46,7 +57,7 @@ export async function conferirSenha(
 
   if (!alvo.length) {
     await gastarTempoComoSeFosseReal(senha);
-    return { tipo: "erro", erro: "Credenciais inválidas." };
+    return { tipo: "erro", erro: ERRO_DE_ENTRADA };
   }
 
   // Bloqueio por conta, contado em `login_failures` no banco principal (ver o módulo).
@@ -55,10 +66,9 @@ export async function conferirSenha(
     if (await falhasRecentes(c.id) < MAX_FALHAS_CONTA) liberadas.push(c);
   }
   if (!liberadas.length) {
-    return {
-      tipo: "erro",
-      erro: `Conta temporariamente bloqueada por tentativas seguidas. Tente novamente em ${JANELA_CONTA_MIN} minutos.`,
-    };
+    // bloqueada: gasta o tempo de uma conferência, e responde como senha errada
+    await gastarTempoComoSeFosseReal(senha);
+    return { tipo: "erro", erro: ERRO_DE_ENTRADA };
   }
 
   // A senha decide qual conta é: contas homônimas em organizações diferentes
@@ -70,15 +80,8 @@ export async function conferirSenha(
   }
 
   if (!acertos.length) {
-    const primeira = liberadas[0];
-    await registrarFalha(primeira, ip, agente);
-    const restantes = MAX_FALHAS_CONTA - (await falhasRecentes(primeira.id));
-    return {
-      tipo: "erro",
-      erro: restantes > 0
-        ? `Credenciais inválidas. ${restantes} tentativa(s) antes do bloqueio temporário.`
-        : `Credenciais inválidas. Conta bloqueada por ${JANELA_CONTA_MIN} minutos.`,
-    };
+    await registrarFalha(liberadas[0], ip, agente);
+    return { tipo: "erro", erro: ERRO_DE_ENTRADA };
   }
 
   return acertos.length > 1 ? { tipo: "varias", contas: acertos } : { tipo: "conta", conta: acertos[0] };
