@@ -29,6 +29,10 @@ const csp = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // O otimizador de imagem (/_next/image) não é usado — a única <Image> é
+  // `unoptimized` e as fotos saem por /api/media. Desligado, some a superfície
+  // dos avisos de execução remota por SVG/AVIF nesse otimizador (SEC-32).
+  images: { unoptimized: true },
   serverExternalPackages: ["postgres", "@node-rs/argon2", "bwip-js", "xlsx", "pdfkit", "nodemailer"],
   // Fixa a raiz do projeto (há outros lockfiles em D:\LIDERA).
   outputFileTracingRoot: dirname(fileURLToPath(import.meta.url)),

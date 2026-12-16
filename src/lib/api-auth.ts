@@ -1,7 +1,7 @@
 import "server-only";
-import crypto from "node:crypto";
 import type { NextRequest } from "next/server";
 import { consumir, contagem } from "@/lib/rate-limit";
+import { segredoConfere } from "@/lib/segredo-confere";
 
 /**
  * Autenticação de serviço para a API v1 (usada pelo MCP de domínio).
@@ -22,10 +22,6 @@ import { consumir, contagem } from "@/lib/rate-limit";
 const MINIMO = 32;
 const MAX_FALHAS_POR_IP = 20;
 
-function resumo(v: string) {
-  return crypto.createHash("sha256").update(v).digest();
-}
-
 export async function apiAuth(req: NextRequest): Promise<{ orgId: number } | null> {
   const token = process.env.MCP_API_TOKEN;
   const orgId = Number(process.env.MCP_ORG_ID);
@@ -36,8 +32,7 @@ export async function apiAuth(req: NextRequest): Promise<{ orgId: number } | nul
 
   const auth = req.headers.get("authorization") ?? "";
   const provided = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  // resumos de tamanho fixo: o timingSafeEqual exige o mesmo comprimento
-  const ok = provided.length > 0 && crypto.timingSafeEqual(resumo(provided), resumo(token));
+  const ok = segredoConfere(provided, token);
   if (!ok) {
     await consumir(`api-v1:${ip}`, MAX_FALHAS_POR_IP, 60_000);
     return null;

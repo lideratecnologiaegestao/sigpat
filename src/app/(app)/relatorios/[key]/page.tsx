@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUserComEscopo } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { assertCan, can } from "@/lib/rbac";
 import { formatBRL } from "@/lib/utils";
 import { getReport } from "@/reports/registry";
 import { Button, Card } from "@/components/ui";
@@ -17,6 +17,8 @@ export default async function RelatorioPage({ params }: { params: Promise<{ key:
   // abria o relatório da trilha e exportava a trilha inteira.
   await assertCan(s, def.permissao ?? "report:view");
   const { columns, rows } = await def.run(s.orgId, abrangencia);
+  // os botões de arquivo só para quem pode exportar (a rota confere de novo)
+  const exporta = await can(s, "report:export");
 
   return (
     <div className="flex flex-col gap-4">
@@ -29,8 +31,12 @@ export default async function RelatorioPage({ params }: { params: Promise<{ key:
           <p className="text-sm text-muted-foreground">{rows.length} linha(s) · {def.description}</p>
         </div>
         <div className="ml-auto flex gap-2">
-          <Button asChild variant="outline" size="sm"><a href={`/api/relatorios/${key}?format=csv`}><FileDown size={14} /> CSV</a></Button>
-          <Button asChild variant="outline" size="sm"><a href={`/api/relatorios/${key}?format=xlsx`}><FileSpreadsheet size={14} /> XLSX</a></Button>
+          {exporta && (
+            <>
+              <Button asChild variant="outline" size="sm"><a href={`/api/relatorios/${key}?format=csv`}><FileDown size={14} /> CSV</a></Button>
+              <Button asChild variant="outline" size="sm"><a href={`/api/relatorios/${key}?format=xlsx`}><FileSpreadsheet size={14} /> XLSX</a></Button>
+            </>
+          )}
           <PrintButton />
         </div>
       </div>

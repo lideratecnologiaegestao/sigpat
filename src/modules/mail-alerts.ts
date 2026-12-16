@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { organizations } from "@/db/schema";
 import { sendMail } from "@/lib/mailer";
+import { h } from "@/lib/html-seguro";
 import { getBranding } from "@/modules/branding";
 import { computeAlerts, type AlertGroups } from "@/modules/alerts";
 import { getOrgSettings, updateOrgSettings } from "@/modules/org-settings";
@@ -19,9 +20,9 @@ function bloco(titulo: string, itens: AlertGroups["lowStock"], cor: string) {
   const linhas = itens.slice(0, 25).map((i) => `
     <tr>
       <td style="padding:6px 10px;border-bottom:1px solid #eee">
-        <a href="${baseUrl()}${i.href}" style="color:#0d9488;text-decoration:none">${i.title}</a>
+        <a href="${h(baseUrl() + i.href)}" style="color:#0d9488;text-decoration:none">${h(i.title)}</a>
       </td>
-      <td style="padding:6px 10px;border-bottom:1px solid #eee;color:#555">${i.detail}</td>
+      <td style="padding:6px 10px;border-bottom:1px solid #eee;color:#555">${h(i.detail)}</td>
     </tr>`).join("");
   const resto = itens.length > 25 ? `<p style="color:#888;font-size:12px;margin:4px 0 0">… e mais ${itens.length - 25}.</p>` : "";
   return `
@@ -58,7 +59,7 @@ export async function enviarResumoAlertas(orgId: number, forcar = false): Promis
   const html = `
     <div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:640px;margin:0 auto;color:#111">
       <h2 style="margin:0 0 2px">Pendências do patrimônio</h2>
-      <p style="color:#555;margin:0 0 4px">${entidade}</p>
+      <p style="color:#555;margin:0 0 4px">${h(entidade)}</p>
       <p style="color:#555;font-size:14px">${a.total} item(ns) precisam de atenção.</p>
       ${bloco("Devoluções atrasadas", a.overdueCheckins, "#dc2626")}
       ${bloco("Manutenções atrasadas", a.overdueMaintenance, "#d97706")}

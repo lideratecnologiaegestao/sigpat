@@ -18,8 +18,18 @@ export type LicenseInput = {
   notes?: string | null;
 };
 
+/**
+ * Teto de assentos por licença. Cada assento é uma linha gravada na mesma
+ * transação: um "1e9" no formulário travava o servidor montando a lista
+ * (SEC-31, CWE-770).
+ */
+export const MAX_ASSENTOS = 10_000;
+
 export async function createLicense(ctx: AuditContext, data: LicenseInput) {
-  const seats = Math.max(1, Math.trunc(data.seats || 1));
+  const seats = Math.max(1, Math.trunc(Number(data.seats) || 1));
+  if (!Number.isSafeInteger(seats) || seats > MAX_ASSENTOS) {
+    throw new Error(`Máximo de ${MAX_ASSENTOS.toLocaleString("pt-BR")} assentos por licença.`);
+  }
   return withAudit(ctx, async (tx) => {
     const [lic] = await tx.insert(licenses).values({
       organizationId: ctx.orgId!,
@@ -83,7 +93,10 @@ export async function assignSeat(
         isNull(licenseSeats.assignedToId),
         isNull(licenseSeats.deletedAt),
       ))
-      .limit(1);
+      .limit(1)
+      // dois pedidos simultâneos pegavam o MESMO assento livre (SEC-30): o
+      // SKIP LOCKED faz o segundo pular para o próximo livre
+      .for("update", { skipLocked: true });
     if (!free) throw new Error("Sem assentos livres nesta licença.");
 
     await tx.update(licenseSeats)

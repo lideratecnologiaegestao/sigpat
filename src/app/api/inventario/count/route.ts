@@ -4,7 +4,7 @@ import { can } from "@/lib/rbac";
 import { recusaDeArea } from "@/lib/guarda";
 import { escopoDe } from "@/modules/escopo";
 import { countByTag } from "@/modules/inventory-sessions";
-import { semCache, mensagemSegura } from "@/lib/resposta-api";
+import { semCache, mensagemSegura, origemConfere } from "@/lib/resposta-api";
 
 /**
  * Contagem de inventário pela câmera (leitura de etiqueta).
@@ -16,6 +16,7 @@ import { semCache, mensagemSegura } from "@/lib/resposta-api";
 export async function POST(req: NextRequest) {
   const session = await getSession();
   if (!session) return semCache(NextResponse.json({ error: "Não autenticado" }, { status: 401 }));
+  if (!origemConfere(req)) return semCache(NextResponse.json({ error: "Origem recusada" }, { status: 403 }));
   if (!(await can(session, "asset:audit"))) return semCache(NextResponse.json({ error: "Sem permissão" }, { status: 403 }));
 
   let body: Record<string, unknown> = {};

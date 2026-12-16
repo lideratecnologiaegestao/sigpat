@@ -145,5 +145,7 @@ export const REPORTS: Record<string, ReportDef> = {
 };
 
 export function getReport(key: string): ReportDef | null {
-  return REPORTS[key] ?? null;
+  // só as chaves do próprio registro: `constructor`, `toString`, `__proto__`
+  // vinham do protótipo e quebravam a rota com erro 500
+  return Object.hasOwn(REPORTS, key) ? REPORTS[key] : null;
 }

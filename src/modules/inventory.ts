@@ -42,10 +42,14 @@ export async function stockMove(
   input: { consumableId: number; type: "in" | "out" | "adjust"; qty: number; reason?: string | null; unitCost?: number | null },
 ) {
   return withAudit(ctx, async (tx) => {
+    // FOR UPDATE: duas saídas ao mesmo tempo liam o mesmo saldo, passavam as
+    // duas na checagem e a segunda sobrescrevia a primeira (SEC-30, CWE-362).
+    // A trava segura a linha até o fim da transação; a outra espera e relê.
     const [c] = await tx
       .select({ qty: consumables.qty })
       .from(consumables)
-      .where(and(eq(consumables.id, input.consumableId), eq(consumables.organizationId, ctx.orgId!)));
+      .where(and(eq(consumables.id, input.consumableId), eq(consumables.organizationId, ctx.orgId!)))
+      .for("update");
     if (!c) throw new Error("Consumível não encontrado");
 
     let newBalance: number;

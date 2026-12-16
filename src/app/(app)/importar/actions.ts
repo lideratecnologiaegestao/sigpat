@@ -4,15 +4,21 @@ import { revalidatePath } from "next/cache";
 import { auditContextFrom } from "@/lib/auth";
 import { autorizarGeral } from "@/lib/guarda";
 import { destinoDe } from "@/lib/acao";
-import { importarCsv, TIPOS, type TipoImportacao } from "@/modules/importer";
+import { assertCan } from "@/lib/rbac";
+import { importarCsv, TIPOS, RECURSO_DA_IMPORTACAO, type TipoImportacao } from "@/modules/importer";
 
 export async function importarAction(formData: FormData) {
-  // a planilha cria e atualiza cadastros sem área conferida linha a linha:
-  // só quem altera a organização inteira importa
-  const { s } = await autorizarGeral("asset:create");
-
   const tipo = String(formData.get("tipo") ?? "") as TipoImportacao;
-  if (!(tipo in TIPOS)) redirect(`/importar?erro=${encodeURIComponent("Escolha o que deseja importar.")}`);
+  if (!Object.hasOwn(TIPOS, tipo)) redirect(`/importar?erro=${encodeURIComponent("Escolha o que deseja importar.")}`);
+
+  // A planilha cria e atualiza cadastros sem área conferida linha a linha: só
+  // quem altera a organização inteira importa, e com a permissão de criar
+  // AQUELE cadastro — e de alterá-lo, quando pede para atualizar os que já
+  // existem (SEC-27).
+  const recurso = RECURSO_DA_IMPORTACAO[tipo];
+  const { s } = await autorizarGeral(`${recurso}:create`);
+  const atualizar = formData.get("atualizar") != null;
+  if (atualizar) await assertCan(s, `${recurso}:update`);
 
   const arquivo = formData.get("arquivo");
   const colado = String(formData.get("csv") ?? "").trim();
@@ -26,7 +32,6 @@ export async function importarAction(formData: FormData) {
   }
   if (!conteudo) redirect(`/importar?tipo=${tipo}&erro=${encodeURIComponent("Envie um arquivo CSV ou cole o conteúdo.")}`);
 
-  const atualizar = formData.get("atualizar") != null;
   const ctx = await auditContextFrom(s);
 
   const destino = await destinoDe(

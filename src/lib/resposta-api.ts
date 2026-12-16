@@ -42,3 +42,24 @@ export function mensagemSegura(e: unknown, padrao = GENERICA): string {
   }
   return (e as Error).message || padrao;
 }
+
+/**
+ * CSRF nas rotas POST que se autenticam pelo cookie (SEC-24). O `SameSite=Lax`
+ * já barra o POST vindo de OUTRO site; esta conferência fecha o resto: a
+ * requisição de navegador traz `Origin`, e ele tem de ser o próprio endereço
+ * — a mesma regra que o Next aplica às Server Actions (`Origin` contra
+ * `x-forwarded-host`/`host`). Sem `Origin` (cliente que não é navegador) a
+ * rota segue como antes, porque aí não há cookie de vítima em jogo.
+ */
+export function origemConfere(req: Request): boolean {
+  const origem = req.headers.get("origin");
+  if (!origem) return true;
+  if (origem === "null") return false;
+  const host = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || req.headers.get("host");
+  if (!host) return false;
+  try {
+    return new URL(origem).host.toLowerCase() === host.toLowerCase();
+  } catch {
+    return false;
+  }
+}

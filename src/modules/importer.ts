@@ -10,6 +10,18 @@ type Campo = { chave: string; rotulo: string; apelidos: string[]; obrigatorio?: 
 
 export type TipoImportacao = "ativos" | "pessoas" | "almoxarifado" | "licencas" | "locais" | "departamentos" | "fornecedores" | "fabricantes" | "categorias";
 
+/**
+ * O recurso de permissão de cada planilha. Até 16/12/2026 toda importação
+ * pedia `asset:create` — quem cadastra bens importava pessoas, com CPF,
+ * e-mail e telefone, sem ter `person:create` (SEC-27). O almoxarifado segue a
+ * tela dele, que pede `asset:create`.
+ */
+export const RECURSO_DA_IMPORTACAO: Record<TipoImportacao, string> = {
+  ativos: "asset", pessoas: "person", almoxarifado: "asset", licencas: "license",
+  locais: "location", departamentos: "department", fornecedores: "supplier",
+  fabricantes: "manufacturer", categorias: "category",
+};
+
 export const TIPOS: Record<TipoImportacao, { rotulo: string; campos: Campo[] }> = {
   ativos: {
     rotulo: "Ativos",
@@ -263,7 +275,7 @@ async function gravarLinha(
     }
     await tx.insert(licenses).values({
       organizationId: org, name: reg.name,
-      seats: Math.max(1, num(reg.seats) || 1), productKey: reg.productKey || null, ...trilha,
+      seats: Math.min(10_000, Math.max(1, Math.trunc(num(reg.seats) || 1))), productKey: reg.productKey || null, ...trilha,
     });
     return "criado";
   });

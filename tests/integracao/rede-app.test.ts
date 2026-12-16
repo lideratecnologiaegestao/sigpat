@@ -56,13 +56,15 @@ async function tecnico(c: Cenario, nome: string, chaves: string[], local?: numbe
  * (RFC 6238, 5.2). Anda pelos passos aceitos (−1, 0, +1) e, esgotados, espera
  * o próximo — como faria a pessoa diante do celular.
  */
+// O passo usado fica marcado POR CONTA (não por segredo): recadastrar o
+// autenticador não libera de novo o passo que a conta acabou de usar.
 const ultimoPasso = new Map<string, number>();
-async function codigoInedito(segredo: string): Promise<string> {
+async function codigoInedito(conta: string, segredo: string): Promise<string> {
   for (;;) {
     const atual = Math.floor(Date.now() / 30_000);
-    const passo = Math.max(atual - 1, (ultimoPasso.get(segredo) ?? -Infinity) + 1);
+    const passo = Math.max(atual - 1, (ultimoPasso.get(conta) ?? -Infinity) + 1);
     if (passo <= atual + 1) {
-      ultimoPasso.set(segredo, passo);
+      ultimoPasso.set(conta, passo);
       return codigoAgora(segredo, passo * 30_000);
     }
     await new Promise((r) => setTimeout(r, 1_000));
@@ -73,7 +75,7 @@ async function codigoInedito(segredo: string): Promise<string> {
 async function conectar(email: string, segredo: string, maquina = "NOTE-TI") {
   const e = await entrarNoApp({ email, senha: SENHA }, ip(), "teste");
   if (e.tipo !== "codigo") throw new Error(`entrada: ${JSON.stringify(e)}`);
-  const r = await confirmarCodigoNoApp({ desafio: e.desafio, codigo: await codigoInedito(segredo), maquina, sistema: "windows", versao: "0.1.0" }, ip(), "teste");
+  const r = await confirmarCodigoNoApp({ desafio: e.desafio, codigo: await codigoInedito(email, segredo), maquina, sistema: "windows", versao: "0.1.0" }, ip(), "teste");
   if (r.tipo !== "ok") throw new Error(`código: ${JSON.stringify(r)}`);
   return r;
 }

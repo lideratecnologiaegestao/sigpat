@@ -169,5 +169,5 @@ export const RESOURCES: Record<string, ResourceDef> = {
 };
 
 export function getResource(key: string): ResourceDef | null {
-  return RESOURCES[key] ?? null;
+  return Object.hasOwn(RESOURCES, key) ? RESOURCES[key] : null;
 }
