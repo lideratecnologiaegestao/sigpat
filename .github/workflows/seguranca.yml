@@ -1,0 +1,171 @@
+name: Segurança
+
+# Varredura de segurança (docs/security/SECURITY_TESTS.md).
+#
+# BLOQUEIAM o PR: segredo novo nos commits do PR (Gitleaks) e vulnerabilidade
+# CRÍTICA em dependência de produção (npm audit).
+# INFORMAM (relatório como artefato, sem bloquear) até a triagem inicial:
+# Semgrep (SAST), OSV-Scanner (SCA), Trivy (dependências, configuração,
+# segredos e a imagem) e o SBOM. Depois da triagem, trocar `continue-on-error`
+# por bloqueio onde fizer sentido (ver SECURITY_CHECKLIST.md).
+#
+# O DAST (ZAP baseline, só passivo) roda à mão contra o HML; nunca contra a
+# produção.
+
+on:
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # segunda, 03:17 em Brasília
+  workflow_dispatch:
+    inputs:
+      dast:
+        description: "Rodar o ZAP baseline (passivo) contra o HML"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seguranca-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  segredos:
+    name: Segredos (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # No PR: só os commits novos, e bloqueia. No agendamento: o histórico
+      # inteiro, como relatório (achado antigo se trata à parte, girando a
+      # credencial — apagar do histórico não a desfaz).
+      - name: Commits do PR
+        if: github.event_name == 'pull_request'
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:latest \
+            git --redact --no-banner --log-opts="origin/${{ github.base_ref }}..HEAD" .
+      - name: Histórico inteiro (relatório)
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:latest \
+            git --redact --no-banner --report-format sarif --report-path gitleaks.sarif .
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name != 'pull_request'
+        with:
+          name: gitleaks
+          path: gitleaks.sarif
+          if-no-files-found: ignore
+
+  dependencias:
+    name: Dependências (npm audit, OSV, SBOM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: npm audit — produção, bloqueia em crítica
+        run: npm audit --omit=dev --audit-level=critical
+      - name: npm audit — relatório completo
+        if: always()
+        run: npm audit --json > npm-audit.json || true
+      - name: OSV-Scanner (relatório)
+        if: always()
+        continue-on-error: true
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src ghcr.io/google/osv-scanner:latest \
+            scan source --lockfile=package-lock.json --format json --output osv.json
+      - name: SBOM (CycloneDX, só produção)
+        if: always()
+        run: npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependencias
+          path: |
+            npm-audit.json
+            osv.json
+            sbom.cdx.json
+          if-no-files-found: ignore
+
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Semgrep (regras públicas, sem envio de métricas)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:latest \
+            semgrep scan --metrics=off \
+              --config p/typescript --config p/react --config p/nextjs \
+              --config p/secrets --config p/owasp-top-ten \
+              --exclude src/conteudo --exclude tests \
+              --sarif --output semgrep.sarif
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semgrep
+          path: semgrep.sarif
+          if-no-files-found: ignore
+
+  trivy:
+    name: Trivy (código, configuração e imagem)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    # a imagem leva alguns minutos para compilar: só no agendamento e à mão
+    steps:
+      - uses: actions/checkout@v4
+      - name: Repositório — dependências, configuração e segredos
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:latest \
+            fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL \
+            --format json --output trivy-fs.json .
+      - name: Montar a imagem
+        if: github.event_name != 'pull_request'
+        run: docker build -t sigpat:verificacao .
+      - name: Imagem — pacotes do sistema e do Node
+        if: github.event_name != 'pull_request'
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out" \
+            aquasec/trivy:latest image --severity HIGH,CRITICAL \
+            --format json --output /out/trivy-imagem.json sigpat:verificacao
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy
+          path: trivy-*.json
+          if-no-files-found: ignore
+
+  dast:
+    name: DAST no HML (ZAP baseline, passivo)
+    if: github.event_name == 'workflow_dispatch' && inputs.dast
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      # Endereço do HML na variável do repositório HML_URL. O baseline só
+      # navega e lê respostas: não envia ataque, não preenche formulário.
+      - name: ZAP baseline
+        env:
+          ALVO: ${{ vars.HML_URL }}
+        run: |
+          test -n "$ALVO" || { echo "Defina a variável HML_URL no repositório."; exit 1; }
+          case "$ALVO" in *hml*|*homolog*) ;; *) echo "HML_URL não parece ser o HML; recusado."; exit 1;; esac
+          mkdir -p zap && chmod 777 zap
+          docker run --rm -v "$PWD/zap:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t "$ALVO" -I -J zap.json -r zap.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap
+          path: zap/
+          if-no-files-found: ignore
