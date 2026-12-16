@@ -39,6 +39,8 @@ const DOMAIN_TABLES = [
   "kb_scenarios",
   // FR-07: cada computador com o app SIGPAT Rede (token por instalação, revogável)
   "net_installations",
+  // SEC-48: tokens da API v1 por organização (escopo, validade, revogação)
+  "api_tokens",
 ];
 
 /**

@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { semCache } from "@/lib/resposta-api";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ key: string }> }) {
-  const auth = await apiAuth(req);
+  const auth = await apiAuth(req, "relatorios:ler");
   if (!auth) return semCache(NextResponse.json({ error: "não autorizado" }, { status: 401 }));
   const { key } = await params;
   const def = getReport(key);
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
   const { columns, rows } = await def.run(auth.orgId);
   await registrarEvento(db, {
     organizationId: auth.orgId, tableName: "relatorios", action: "EXPORT",
-    newData: { relatorio: key, via: "api-v1", linhas: rows.length },
+    newData: { relatorio: key, via: "api-v1", token_id: auth.tokenId, linhas: rows.length },
     actorIp: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
     actorUserAgent: req.headers.get("user-agent"),
   });

@@ -84,6 +84,8 @@ export const PERMISSAO_DA_ROTA: Record<string, string> = {
   "/config/modelos": "asset_model:view",
   "/config/depreciacoes": "asset_model:view",
   "/config/campos": "org:manage",
+  // SEC-48: tokens da API v1 — alcançam a organização inteira
+  "/config/api": "org:manage",
   "/config/webhooks": "webhook:view",
 };
 

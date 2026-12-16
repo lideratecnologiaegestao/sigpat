@@ -107,8 +107,9 @@ O script envia o **commit** (`git archive`), não a pasta: o que não está comm
 | E-mail | — | nenhum (`MAIL_*` não definidos) |
 | Credenciais | `.secrets/CREDENCIAIS-SIGPAT.txt` | `.secrets/CREDENCIAIS-SIGPAT-HML.txt` (cópia de `/opt/lidera/sigpat-hml/env/`) |
 
-Os segredos da homologação são **outros** (`AUTH_SECRET`, `CRON_SECRET`, senha do banco);
-nada cifrado na produção abre aqui. Buscadores são barrados (`X-Robots-Tag: noindex` e
+Os segredos da homologação são **outros** (`AUTH_SECRET`, `CRON_SECRET`, `SEGREDO_2FA_CHAVE`,
+senha do banco); nada cifrado na produção abre aqui — inclusive a semente do 2FA: um banco de
+produção copiado para a homologação deixa o autenticador de todos sem funcionar lá. Buscadores são barrados (`X-Robots-Tag: noindex` e
 `robots.txt`).
 
 **Recriar do zero** (dados de homologação são descartáveis). A ordem importa: o `db:seed`
@@ -249,6 +250,12 @@ copie para `/opt/lidera/sigpat/rotinas/` e para `/etc/systemd/system/` e rode
   `sigpat` e o `sigpat_auditoria` todo dia, mas a cópia fica no próprio `.4`.
 - **Sem `AUTH_SECRET` o código assina a sessão com `"dev-secret"` sem avisar**
   (`src/lib/session.ts`). O env tem o segredo; nunca deixe a variável vazia.
+  Desde 16/12/2026 a produção recusa subir sem ele (SEC-03), e os `publicar*.sh`
+  conferem o tamanho dele e da `SEGREDO_2FA_CHAVE` antes de enviar o código.
+- **`SEGREDO_2FA_CHAVE` (SEC-40)** cifra a semente do autenticador no banco. Perder a
+  chave = ninguém com 2FA entra pelo aplicativo (só pelo código de recuperação). Mantenha
+  uma cópia no cofre, junto das credenciais do SIGPAT. Trocar a chave exige decifrar com a
+  antiga e cifrar com a nova — não é só editar o env.
 
 ## Correções feitas no código para a primeira publicação
 
