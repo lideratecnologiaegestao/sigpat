@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { exigirPlataforma } from "@/lib/guarda";
 import { getBranding } from "@/modules/branding";
 import { Alert, Button, Card } from "@/components/ui";
 import { Field, Input } from "@/components/form";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function IdentidadePage({ searchParams }: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const { ok, erro } = await searchParams;
-  await requireUser();
+  await exigirPlataforma();
   const b = await getBranding();
 
   return (

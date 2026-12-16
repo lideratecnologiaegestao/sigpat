@@ -8,6 +8,8 @@
  * subir.
  */
 
+import { mensagemSegura } from "./resposta-api";
+
 /** Verdadeiro para as exceções de controle do próprio Next, que não são falhas. */
 export function eSinalDoNext(e: unknown): boolean {
   const digest = (e as { digest?: unknown } | null)?.digest;
@@ -27,7 +29,8 @@ export async function tentar(fn: () => Promise<unknown>): Promise<string | null>
     return null;
   } catch (e) {
     if (eSinalDoNext(e)) throw e;
-    return (e as Error).message || "Não foi possível concluir a operação.";
+    // erro do banco ou do disco não vai para a tela (nem para a URL): SEC-19
+    return mensagemSegura(e);
   }
 }
 
@@ -44,6 +47,6 @@ export async function destinoDe(
     return await fn();
   } catch (e) {
     if (eSinalDoNext(e)) throw e;
-    return aoFalhar((e as Error).message || "Não foi possível concluir a operação.");
+    return aoFalhar(mensagemSegura(e));
   }
 }

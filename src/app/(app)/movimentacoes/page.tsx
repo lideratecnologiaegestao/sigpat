@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { eq, desc, sql } from "drizzle-orm";
+import { and, eq, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { movements, assets, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -31,7 +31,7 @@ export default async function MovimentacoesPage({ searchParams }: { searchParams
       by: users.name, at: movements.performedAt, expected: movements.expectedReturn,
     })
       .from(movements)
-      .leftJoin(assets, eq(assets.id, movements.itemId))
+      .leftJoin(assets, and(eq(movements.itemType, "asset"), eq(assets.id, movements.itemId), eq(assets.organizationId, movements.organizationId)))
       .leftJoin(users, eq(users.id, movements.performedBy))
       .where(escopo)
       .orderBy(desc(movements.performedAt))

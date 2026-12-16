@@ -1,7 +1,8 @@
 import "server-only";
+import { exigirDestinatario, exigirDaOrganizacao } from "@/lib/da-organizacao";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, movements, checkoutAcceptances, organizations } from "@/db/schema";
+import { assets, movements, checkoutAcceptances, organizations, locations } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
 import { PREFIXO_PADRAO, normalizarPrefixo, formatarTag, digitosValidos } from "@/lib/tombo";
 import {
@@ -537,6 +538,7 @@ export async function checkoutAsset(
     if (atual.loanable === false) {
       throw new Error("Este bem está marcado como não emprestável. Altere o cadastro se quiser liberá-lo.");
     }
+    await exigirDestinatario(tx, ctx.orgId!, input.toType, input.toId);
 
     await tx
       .update(assets)
@@ -600,6 +602,7 @@ export async function checkinAsset(
       .where(and(eq(assets.id, input.assetId), eq(assets.organizationId, ctx.orgId!)));
     if (!current) throw new Error("Bem não encontrado nesta organização.");
     if (current.i == null) throw new Error("Este bem não está emprestado.");
+    await exigirDaOrganizacao(locations, input.locationId, ctx.orgId!, "Local não encontrado nesta organização.", tx);
 
     const agora = new Date();
     await tx

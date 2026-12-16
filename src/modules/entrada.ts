@@ -1,8 +1,8 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { hash, verify } from "@node-rs/argon2";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { organizations, users } from "@/db/schema";
 import { MAX_FALHAS_CONTA, JANELA_CONTA_MIN, falhasRecentes, registrarFalha } from "@/modules/bloqueio-de-login";
 
 /**
@@ -51,7 +51,11 @@ export async function conferirSenha(
   // O e-mail é único por organização, não na instalação: a mesma pessoa pode
   // ter conta na igreja e na escola que rodam aqui. Por isso o acesso começa
   // com uma lista de candidatas, e não com uma conta só.
-  const candidatas = (await db.select().from(users).where(eq(users.email, email)))
+  // conta de organização desativada não entra (até 16/12/2026 entrava)
+  const candidatas = (await db.select({ u: users }).from(users)
+    .innerJoin(organizations, and(eq(organizations.id, users.organizationId), isNull(organizations.deletedAt)))
+    .where(eq(users.email, email)))
+    .map((r) => r.u)
     .filter((c) => !c.deletedAt && c.activated);
   const alvo = orgPedida ? candidatas.filter((c) => c.organizationId === orgPedida) : candidatas;
 

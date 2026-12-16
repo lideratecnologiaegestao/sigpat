@@ -7,6 +7,9 @@ import { inventorySessions, assets, kits } from "@/db/schema";
 import { getSession } from "@/lib/session";
 import { uploadsRoot } from "@/lib/uploads";
 
+/** Um segmento do caminho: sem barra, sem `..`, sem começar com ponto. */
+const SEGMENTO = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,150}$/;
+
 const TIPOS: Record<string, string> = {
   png: "image/png", webp: "image/webp", gif: "image/gif", jpg: "image/jpeg", jpeg: "image/jpeg",
 };
@@ -55,6 +58,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ pat
   const { path: parts } = await params;
   if (!parts?.length) return new NextResponse("Não encontrado", { status: 404 });
 
+  // Cada segmento é um nome simples. O Next divide o caminho em "/" ANTES de
+  // decodificar, então `..%2F..%2Finventory%2F77%2Fx.jpg` chegava como UM
+  // segmento com barras dentro: o dono era conferido pelos dois primeiros
+  // segmentos e o arquivo lido era o de outra organização (SEC-15).
+  if (!parts.every((p) => SEGMENTO.test(p))) return new NextResponse("Proibido", { status: 403 });
+
   const ROOT = uploadsRoot();
   const abs = path.resolve(ROOT, ...parts);
   // path.relative é confiável para detectar fuga da raiz; startsWith aceitaria
@@ -65,12 +74,16 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ pat
   const ext = abs.split(".").pop()?.toLowerCase() ?? "";
   if (!TIPOS[ext]) return new NextResponse("Proibido", { status: 403 });
 
-  if (!(await podeVer(parts, session.orgId))) return new NextResponse("Não encontrado", { status: 404 });
+  // o dono é conferido pelo caminho RESOLVIDO, que é o que será lido
+  if (!(await podeVer(rel.split(path.sep), session.orgId))) return new NextResponse("Não encontrado", { status: 404 });
 
   try {
     const buf = await fs.readFile(abs);
     return new NextResponse(new Uint8Array(buf), {
-      headers: { "Content-Type": TIPOS[ext], "Cache-Control": "private, max-age=3600" },
+      headers: {
+        "Content-Type": TIPOS[ext], "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline",
+      },
     });
   } catch {
     return new NextResponse("Não encontrado", { status: 404 });

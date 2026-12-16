@@ -1,4 +1,5 @@
 import "server-only";
+import { exigirDestinatario } from "@/lib/da-organizacao";
 import { and, eq, gt, lt, isNull, inArray, asc, sql, or } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -75,6 +76,7 @@ export async function conflitos(
  */
 export async function criarReserva(ctx: AuditContext, data: ReservaInput) {
   if (data.fim <= data.inicio) throw new Error("O término precisa ser depois do início.");
+  await exigirDestinatario(db, ctx.orgId!, data.toType, data.toId);
 
   const colisoes = await conflitos(ctx.orgId!, data.itemType, data.itemId, data.inicio, data.fim);
   const status = colisoes.length ? "fila" : "solicitada";

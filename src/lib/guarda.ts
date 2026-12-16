@@ -188,9 +188,13 @@ export async function recusaDeArea(
   s: SessionPayload, escopo: Escopo, alvo: { tipo: Tabela; id: number },
   basta: "alterar" | "ver" = "alterar",
 ): Promise<string | null> {
-  if (escopo.irrestrito) return null;
+  // A existência NA ORGANIZAÇÃO vem antes de tudo, inclusive para quem não tem
+  // recorte: até 16/12/2026 o irrestrito saía antes desta consulta, e o guarda
+  // aprovava o id de um registro de OUTRA organização (SEC-10) — a ação seguia
+  // e gravava, por exemplo, uma manutenção apontando para o bem alheio.
   const recorte = await recorteDoRegistro(alvo.tipo, alvo.id, s.orgId);
   if (!recorte) return "Registro não encontrado.";
+  if (escopo.irrestrito) return null;
   const nome = NOME[alvo.tipo];
   if (basta === "ver") {
     return alcanca(escopo, recorte) ? null
@@ -218,6 +222,22 @@ export async function autorizar(
   const recusa = await recusaDeArea(s, escopo, alvo, opcoes?.basta);
   if (recusa) throw new Error(recusa);
   return { s, escopo };
+}
+
+/**
+ * Operações da PLATAFORMA, acima de qualquer organização: backup do banco
+ * inteiro, criar e desativar organizações, a identidade da tela de entrada.
+ *
+ * Até 16/12/2026 bastava `org:manage`, que todo Administrador e toda Equipe
+ * de TI de cada organização têm — o administrador de um cliente baixava o
+ * `pg_dump` com os dados de todos os outros (SEC-11).
+ */
+export async function exigirPlataforma(): Promise<SessionPayload> {
+  const s = await requireUser();
+  if (!s.isSuperAdmin) {
+    throw new Error("Só a administração da plataforma faz esta operação.");
+  }
+  return s;
 }
 
 /**

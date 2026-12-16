@@ -5,7 +5,8 @@ import { eq, and } from "drizzle-orm";
 import { requireUser, auditContextFrom } from "@/lib/auth";
 import { assertCan } from "@/lib/rbac";
 import { withAudit } from "@/db/context";
-import { categories, contasContabeis } from "@/db/schema";
+import { categories, contasContabeis, indicesEconomicos } from "@/db/schema";
+import { existeNaOrganizacao } from "@/lib/da-organizacao";
 import { lancarIndice, fecharCompetencia, vincularCategoriasPadrao, instalarPlanoDeContas, dadosDaEntidade } from "@/modules/contabil";
 
 const ERRO = (rota: string, msg: string) => redirect(`${rota}?erro=${encodeURIComponent(msg)}`);
@@ -82,6 +83,7 @@ export async function definirIndiceDaContaAction(formData: FormData) {
   const contaId = Number(formData.get("contaId"));
   if (!contaId) ERRO("/contabil/plano", "Conta não informada.");
   const indiceId = Number(formData.get("indiceId")) || null;
+  if (!(await existeNaOrganizacao(indicesEconomicos, indiceId, s.orgId))) ERRO("/contabil/plano", "Índice não encontrado nesta organização.");
 
   const ctx = await auditContextFrom(s);
   await withAudit(ctx, async (tx) => {
@@ -101,6 +103,9 @@ export async function vincularCategoriaAction(formData: FormData) {
   if (!categoriaId) ERRO("/contabil/plano", "Categoria não informada.");
   const contaId = Number(formData.get("contaContabilId")) || null;
   const indiceId = Number(formData.get("indiceId")) || null;
+  // conta e índice vêm do formulário: os dois têm de ser desta organização (SEC-13)
+  if (!(await existeNaOrganizacao(contasContabeis, contaId, s.orgId))) ERRO("/contabil/plano", "Conta não encontrada nesta organização.");
+  if (!(await existeNaOrganizacao(indicesEconomicos, indiceId, s.orgId))) ERRO("/contabil/plano", "Índice não encontrado nesta organização.");
 
   const ctx = await auditContextFrom(s);
   await withAudit(ctx, async (tx) => {

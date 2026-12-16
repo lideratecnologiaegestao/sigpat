@@ -5,7 +5,7 @@ import { assertCan } from "@/lib/rbac";
 import { autorizarCriacao } from "@/lib/guarda";
 import { contextoAtivo } from "@/modules/contexto";
 import { createAsset, lerFaixa, situacaoDaFaixa, tomboEmUso } from "@/modules/assets";
-import { saveUpload } from "@/lib/uploads";
+import { saveUpload, nomeDeArquivo } from "@/lib/uploads";
 
 export type ResultadoCampo = {
   ok?: boolean;
@@ -67,7 +67,7 @@ export async function cadastrarEmCampoAction(formData: FormData): Promise<Result
   let fotoPath: string | null = null;
   const foto = formData.get("foto");
   if (foto instanceof File && foto.size > 0) {
-    fotoPath = await saveUpload(foto, "assets", `${tombo}-${Date.now()}`);
+    fotoPath = await saveUpload(foto, "assets", `${nomeDeArquivo(tombo)}-${Date.now()}`);
   }
 
   const ctx = await auditContextFrom(s);

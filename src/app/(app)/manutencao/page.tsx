@@ -30,7 +30,7 @@ export default async function ManutencaoPage({ searchParams }: { searchParams: P
       asset: assets.name, tag: assets.assetTag, start: maintenances.startDate,
     })
       .from(maintenances)
-      .leftJoin(assets, eq(assets.id, maintenances.itemId))
+      .leftJoin(assets, and(eq(maintenances.itemType, "asset"), eq(assets.id, maintenances.itemId), eq(assets.organizationId, maintenances.organizationId)))
       .where(escopo)
       .orderBy(desc(maintenances.id))
       .limit(PAGE_SIZE).offset(offsetFor(page)),

@@ -1,13 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { auditContextFrom } from "@/lib/auth";
+import { exigirPlataforma } from "@/lib/guarda";
 import { createOrganization, softDeleteOrganization } from "@/modules/organizations";
 
 export async function createOrganizationAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "org:create");
+  // criar organização é da plataforma, não de um cliente (SEC-11)
+  const s = await exigirPlataforma();
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return;
   const adminEmail = String(formData.get("adminEmail") ?? "").trim();
@@ -28,8 +28,7 @@ export async function createOrganizationAction(formData: FormData) {
 }
 
 export async function deactivateOrganizationAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "org:delete");
+  const s = await exigirPlataforma();
   const id = Number(formData.get("id"));
   if (!id || id === s.orgId) return; // não desativar a própria organização atual
   const ctx = await auditContextFrom(s);

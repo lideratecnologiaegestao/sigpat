@@ -1,4 +1,5 @@
 import "server-only";
+import { exigirDestinatario } from "@/lib/da-organizacao";
 import { and, eq, isNull } from "drizzle-orm";
 import { licenses, licenseSeats } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
@@ -72,6 +73,7 @@ export async function assignSeat(
   input: { licenseId: number; toType: "user" | "asset"; toId: number; note?: string | null },
 ) {
   return withAudit(ctx, async (tx) => {
+    await exigirDestinatario(tx, ctx.orgId!, input.toType, input.toId);
     const [free] = await tx
       .select({ id: licenseSeats.id })
       .from(licenseSeats)

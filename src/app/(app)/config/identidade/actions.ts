@@ -1,16 +1,16 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { auditContextFrom } from "@/lib/auth";
+import { exigirPlataforma } from "@/lib/guarda";
 import { setBranding } from "@/modules/branding";
 import { saveUpload } from "@/lib/uploads";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 
 export async function salvarIdentidadeAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "org:manage");
+  // a tela de entrada é UMA para todas as organizações: só a plataforma muda (SEC-11)
+  const s = await exigirPlataforma();
   const ctx = await auditContextFrom(s);
 
   const patch: Record<string, string | null> = {

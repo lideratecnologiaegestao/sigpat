@@ -4,7 +4,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { sessions, users } from "@/db/schema";
+import { organizations, sessions, users } from "@/db/schema";
 import { withAudit } from "@/db/context";
 import { selar, abrirSelo } from "./selo";
 
@@ -66,9 +66,7 @@ export async function createSession(
 
 type Selo = { sid: string; userId: number; orgId: number };
 
-async function lerSelo(): Promise<Selo | null> {
-  const c = await cookies();
-  const t = c.get(COOKIE)?.value;
+async function abrirToken(t: string | undefined): Promise<Selo | null> {
   if (!t) return null;
   // Só o selo de SESSÃO abre a sessão: o da etapa do 2º fator também traz
   // userId e orgId, e aceitá-lo aqui pulava o código do autenticador.
@@ -78,18 +76,26 @@ async function lerSelo(): Promise<Selo | null> {
   return { sid: p.sid, userId: p.userId, orgId: p.orgId };
 }
 
+async function lerSelo(): Promise<Selo | null> {
+  const c = await cookies();
+  return abrirToken(c.get(COOKIE)?.value);
+}
+
 /** O identificador da sessão atual (para revogar "as outras"). */
 export async function sessaoAtualId(): Promise<string | null> {
   return (await lerSelo())?.sid ?? null;
 }
 
+/** Nome do cookie, para o middleware ler sem `next/headers`. */
+export const COOKIE_DA_SESSAO = COOKIE;
+
 /**
- * A sessão da requisição, conferida no banco. Uma consulta por requisição:
- * o `cache` do React reaproveita o resultado entre o layout, a página e as
- * ações da mesma renderização.
+ * A sessão de um token, conferida no banco: a linha viva e não vencida, a
+ * conta ativa e a organização não desativada. Usada pelo middleware (que não
+ * tem `cookies()`) e por `getSession`.
  */
-export const getSession = cache(async (): Promise<SessionPayload | null> => {
-  const selo = await lerSelo();
+export async function sessaoDoToken(token: string | undefined): Promise<SessionPayload | null> {
+  const selo = await abrirToken(token);
   if (!selo) return null;
 
   const [r] = await db.select({
@@ -98,6 +104,8 @@ export const getSession = cache(async (): Promise<SessionPayload | null> => {
   })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
+    // organização desativada não tem mais ninguém dentro
+    .innerJoin(organizations, and(eq(organizations.id, users.organizationId), isNull(organizations.deletedAt)))
     .where(and(
       eq(sessions.id, selo.sid),
       eq(sessions.userId, selo.userId),
@@ -109,6 +117,16 @@ export const getSession = cache(async (): Promise<SessionPayload | null> => {
       eq(users.activated, true),
     ));
   return r ?? null;
+}
+
+/**
+ * A sessão da requisição, conferida no banco. Uma consulta por requisição:
+ * o `cache` do React reaproveita o resultado entre o layout, a página e as
+ * ações da mesma renderização.
+ */
+export const getSession = cache(async (): Promise<SessionPayload | null> => {
+  const c = await cookies();
+  return sessaoDoToken(c.get(COOKIE)?.value);
 });
 
 /** Sai: a linha da sessão é encerrada (não apagada) e o cookie, removido. */

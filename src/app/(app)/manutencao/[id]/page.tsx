@@ -30,7 +30,7 @@ export default async function ManutencaoFichaPage({ params }: { params: Promise<
       itemId: maintenances.itemId, asset: assets.name, tag: assets.assetTag, supplier: suppliers.name,
     })
     .from(maintenances)
-    .leftJoin(assets, eq(assets.id, maintenances.itemId))
+    .leftJoin(assets, and(eq(maintenances.itemType, "asset"), eq(assets.id, maintenances.itemId), eq(assets.organizationId, maintenances.organizationId)))
     .leftJoin(suppliers, eq(suppliers.id, maintenances.supplierId))
     .where(and(eq(maintenances.id, Number(id)), eq(maintenances.organizationId, s.orgId)));
   if (!m) notFound();

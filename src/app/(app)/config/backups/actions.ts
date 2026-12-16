@@ -1,8 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan } from "@/lib/rbac";
+import { auditContextFrom } from "@/lib/auth";
+import { exigirPlataforma } from "@/lib/guarda";
 import { destinoDe } from "@/lib/acao";
 import { db } from "@/db";
 import { registrarEvento } from "@/db/evento";
@@ -20,8 +20,7 @@ async function registrar(orgId: number, userId: number, ip: string | null, acao:
 const falha = (erro: string) => `/config/backups?erro=${encodeURIComponent(erro)}`;
 
 export async function gerarBackupAction() {
-  const s = await requireUser();
-  await assertCan(s, "org:manage");
+  const s = await exigirPlataforma();
   const ctx = await auditContextFrom(s);
 
   const destino = await destinoDe(async () => {
@@ -35,8 +34,7 @@ export async function gerarBackupAction() {
 }
 
 export async function apagarBackupAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "org:manage");
+  const s = await exigirPlataforma();
   const ctx = await auditContextFrom(s);
   const nome = String(formData.get("nome") ?? "");
 
@@ -51,8 +49,7 @@ export async function apagarBackupAction(formData: FormData) {
 }
 
 export async function podarBackupsAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "org:manage");
+  await exigirPlataforma();
   const manter = Math.max(1, Number(formData.get("manter") ?? 10));
 
   const destino = await destinoDe(async () => {

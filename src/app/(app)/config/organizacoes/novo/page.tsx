@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { exigirPlataforma } from "@/lib/guarda";
 import { Button, Card } from "@/components/ui";
 import { Field, Input, Select } from "@/components/form";
 import { NATUREZAS, REGIMES } from "@/db/planos-de-contas";
@@ -7,7 +7,7 @@ import { createOrganizationAction } from "../actions";
 import { ChevronLeft, Sparkles } from "lucide-react";
 
 export default async function NovaOrganizacaoPage() {
-  await requireUser();
+  await exigirPlataforma();
   return (
     <div className="flex flex-col gap-4">
       <div>

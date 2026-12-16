@@ -1,0 +1,68 @@
+import "server-only";
+import { and, eq, isNull, type SQL } from "drizzle-orm";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import { db } from "@/db";
+
+/**
+ * Confere que um id vindo do formulário é de um registro DESTA organização
+ * (e não desativado) antes de usá-lo — como chave estrangeira de um cadastro,
+ * destino de uma entrega, pai de um local.
+ *
+ * O registro principal de cada ação já passa pelo guarda; as chaves de apoio
+ * (categoria, local, índice, pessoa que recebe) não passavam, e um id de outra
+ * organização era gravado e depois exibido pelos `join` só por id (SEC-13).
+ */
+type TabelaDaOrganizacao = PgTable & {
+  id: PgColumn;
+  organizationId: PgColumn;
+  deletedAt?: PgColumn;
+};
+
+type Leitor = Pick<typeof db, "select">;
+
+export async function existeNaOrganizacao(
+  tabela: TabelaDaOrganizacao, id: number | null | undefined, orgId: number, leitor: Leitor = db,
+): Promise<boolean> {
+  if (id == null) return true;
+  if (!Number.isSafeInteger(id) || id <= 0) return false;
+  const condicoes: SQL[] = [eq(tabela.id, id), eq(tabela.organizationId, orgId)];
+  if (tabela.deletedAt) condicoes.push(isNull(tabela.deletedAt));
+  const linhas = await leitor.select({ id: tabela.id }).from(tabela as PgTable).where(and(...condicoes)).limit(1);
+  return linhas.length === 1;
+}
+
+/** Como `existeNaOrganizacao`, mas recusa com a mensagem dada. */
+export async function exigirDaOrganizacao(
+  tabela: TabelaDaOrganizacao, id: number | null | undefined, orgId: number,
+  mensagem = "Registro não encontrado nesta organização.", leitor: Leitor = db,
+): Promise<void> {
+  if (!(await existeNaOrganizacao(tabela, id, orgId, leitor))) throw new Error(mensagem);
+}
+
+/** Para quem (ou para onde) um item é entregue, emprestado ou reservado. */
+export type Destinatario = "person" | "user" | "location" | "department" | "asset";
+
+const NOME_DO_DESTINO: Record<Destinatario, string> = {
+  person: "A pessoa", user: "O usuário", location: "O local", department: "O departamento", asset: "O bem",
+};
+
+/**
+ * Confere o destinatário de uma entrega, empréstimo, reserva ou assento.
+ *
+ * Até 16/12/2026 a entrega aceitava `person:<id>` de outra organização: o
+ * termo de responsabilidade mostrava nome, CPF, telefone e e-mail daquela
+ * pessoa, e o sistema ainda lhe mandava o termo por e-mail (SEC-14).
+ */
+export async function exigirDestinatario(
+  leitor: Leitor, orgId: number, tipo: string, id: number | null | undefined,
+): Promise<void> {
+  const { people, users, locations, departments, assets } = await import("@/db/schema");
+  const TABELAS: Record<Destinatario, TabelaDaOrganizacao> = {
+    person: people, user: users, location: locations, department: departments, asset: assets,
+  };
+  const tabela = TABELAS[tipo as Destinatario];
+  if (!tabela || !Object.hasOwn(TABELAS, tipo)) throw new Error("Destinatário inválido.");
+  if (id == null || !(await existeNaOrganizacao(tabela, id, orgId, leitor))) {
+    throw new Error(`${NOME_DO_DESTINO[tipo as Destinatario]} não foi encontrado nesta organização.`);
+  }
+}

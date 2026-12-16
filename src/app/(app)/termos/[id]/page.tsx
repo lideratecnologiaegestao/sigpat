@@ -26,10 +26,10 @@ export default async function TermoPage({ params, searchParams }: { params: Prom
   const deOutro = !(await ehMeuTermo(s.orgId, acc.id, await identidadeDe(s.orgId, s.userId)));
 
   const [[asset], [person], [org], [mov]] = await Promise.all([
-    db.select({ name: assets.name, tag: assets.assetTag, serial: assets.serial }).from(assets).where(eq(assets.id, acc.itemId)),
-    acc.assignedToId ? db.select({ name: people.name, document: people.document, phone: people.phone }).from(people).where(eq(people.id, acc.assignedToId)) : Promise.resolve([undefined]),
+    db.select({ name: assets.name, tag: assets.assetTag, serial: assets.serial }).from(assets).where(and(eq(assets.id, acc.itemId), eq(assets.organizationId, s.orgId))),
+    acc.assignedToId ? db.select({ name: people.name, document: people.document, phone: people.phone }).from(people).where(and(eq(people.id, acc.assignedToId), eq(people.organizationId, s.orgId))) : Promise.resolve([undefined]),
     db.select({ name: organizations.name, document: organizations.document }).from(organizations).where(eq(organizations.id, s.orgId)),
-    acc.movementId ? db.select({ expected: movements.expectedReturn }).from(movements).where(eq(movements.id, acc.movementId)) : Promise.resolve([undefined]),
+    acc.movementId ? db.select({ expected: movements.expectedReturn }).from(movements).where(and(eq(movements.id, acc.movementId), eq(movements.organizationId, s.orgId))) : Promise.resolve([undefined]),
   ]);
 
   return (

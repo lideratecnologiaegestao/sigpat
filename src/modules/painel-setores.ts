@@ -53,7 +53,7 @@ export async function movimentacoesAgora(org: number, escopo: Escopo): Promise<L
     id: movements.id, tipo: movements.movementType, itemType: movements.itemType, itemId: movements.itemId,
     em: movements.performedAt, nome: assets.name, etiqueta: assets.assetTag,
   }).from(movements)
-    .leftJoin(assets, and(eq(movements.itemType, "asset"), eq(assets.id, movements.itemId)))
+    .leftJoin(assets, and(eq(movements.itemType, "asset"), eq(assets.id, movements.itemId), eq(assets.organizationId, movements.organizationId)))
     .where(and(eq(movements.organizationId, org), isNull(movements.deletedAt), condicaoMovimentacoes(escopo)))
     .orderBy(desc(movements.performedAt), desc(movements.id)).limit(LIMITE);
   return lista(linhas.map((l) => ({
