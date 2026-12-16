@@ -72,6 +72,10 @@ jobs:
           cache: npm
       - name: npm audit — produção, bloqueia em crítica
         run: npm audit --omit=dev --audit-level=critical
+      # o SBOM lê a árvore instalada; sem scripts de instalação (nada executa)
+      - name: Instalar dependências
+        if: always()
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: npm audit — relatório completo
         if: always()
         run: npm audit --json > npm-audit.json || true
