@@ -2,8 +2,9 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan, permissoesQueFaltam } from "@/lib/rbac";
+import { auditContextFrom } from "@/lib/auth";
+import { permissoesQueFaltam, recusaDeAlvoMaisForte } from "@/lib/rbac";
+import { autorizarGeral } from "@/lib/guarda";
 import { createUser, setUserActivated, softDeleteUser, salvarVinculo, removerVinculo } from "@/modules/users";
 import { destinoDe } from "@/lib/acao";
 
@@ -22,9 +23,13 @@ const idOuNulo = (v: FormDataEntryValue | null) => {
   return v != null && v !== "" && Number.isInteger(n) && n > 0 ? n : null;
 };
 
+/**
+ * Contas e vínculos só por quem alcança a organização inteira (achado 7): o
+ * vínculo sem unidade e o papel sem recorte dão a conta IRRESTRITA, e o
+ * administrador de uma filial criava assim um usuário que via a rede toda.
+ */
 export async function createUserAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "user:create");
+  const { s } = await autorizarGeral("user:create");
   const parsed = Schema.safeParse({
     name: formData.get("name"), email: formData.get("email"),
     username: formData.get("username") || undefined, password: formData.get("password"),
@@ -53,21 +58,23 @@ export async function createUserAction(formData: FormData) {
 }
 
 export async function toggleActivatedAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "user:update");
+  const { s } = await autorizarGeral("user:update");
   const id = Number(formData.get("id"));
   const activated = formData.get("activated") === "1";
   if (!id) return;
+  const recusa = await recusaDeAlvoMaisForte(s, id);
+  if (recusa) throw new Error(recusa);
   const ctx = await auditContextFrom(s);
   await setUserActivated(ctx, id, activated);
   revalidatePath("/config/usuarios");
 }
 
 export async function deactivateUserAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "user:delete");
+  const { s } = await autorizarGeral("user:delete");
   const id = Number(formData.get("id"));
   if (!id || id === s.userId) return; // não desativar a si mesmo
+  const recusa = await recusaDeAlvoMaisForte(s, id);
+  if (recusa) throw new Error(recusa);
   const ctx = await auditContextFrom(s);
   await softDeleteUser(ctx, id);
   revalidatePath("/config/usuarios");
@@ -95,8 +102,7 @@ function naoEhOProprio(alvo: number, s: { userId: number; isSuperAdmin: boolean 
 }
 
 export async function salvarVinculoAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "user:update");
+  const { s } = await autorizarGeral("user:update");
   const userId = idOuNulo(formData.get("userId"));
   const roleId = idOuNulo(formData.get("roleId"));
   if (!userId) return;
@@ -106,6 +112,8 @@ export async function salvarVinculoAction(formData: FormData) {
       if (!roleId) throw new Error("Escolha o papel.");
       naoEhOProprio(userId, s);
       await naoAmplia(s, roleId);
+      const recusa = await recusaDeAlvoMaisForte(s, userId);
+      if (recusa) throw new Error(recusa);
       await salvarVinculo(ctx, userId, {
         roleId, locationId: idOuNulo(formData.get("locationId")), departmentId: idOuNulo(formData.get("departmentId")),
       });
@@ -119,8 +127,7 @@ export async function salvarVinculoAction(formData: FormData) {
 }
 
 export async function removerVinculoAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "user:update");
+  const { s } = await autorizarGeral("user:update");
   const userId = idOuNulo(formData.get("userId"));
   const roleId = idOuNulo(formData.get("roleId"));
   if (!userId || !roleId) return;
@@ -128,6 +135,8 @@ export async function removerVinculoAction(formData: FormData) {
   const destino = await destinoDe(
     async () => {
       naoEhOProprio(userId, s);
+      const recusa = await recusaDeAlvoMaisForte(s, userId);
+      if (recusa) throw new Error(recusa);
       await removerVinculo(ctx, userId, roleId);
       return `/config/usuarios/${userId}?ok=${encodeURIComponent("Papel retirado.")}`;
     },

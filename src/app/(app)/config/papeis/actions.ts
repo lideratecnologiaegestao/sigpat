@@ -1,8 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, auditContextFrom } from "@/lib/auth";
-import { assertCan, acrescimosQueFaltam } from "@/lib/rbac";
+import { auditContextFrom } from "@/lib/auth";
+import { acrescimosQueFaltam, recusaDePapelMaisForte, ehMembroDoPapel } from "@/lib/rbac";
+import { autorizarGeral } from "@/lib/guarda";
 import { createRole, setRolePermissions } from "@/modules/roles";
 import { tentar } from "@/lib/acao";
 import { adicionarRecorte, removerRecorte } from "@/modules/escopo";
@@ -19,9 +20,13 @@ const numero = (v: FormDataEntryValue | null) => {
 };
 
 
+/**
+ * Papéis, permissões e recortes só por quem alcança a organização inteira
+ * (achado 7): quem tinha recorte removia o recorte do próprio grupo e passava
+ * a alcançar tudo.
+ */
 export async function createRoleAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "role:create");
+  const { s } = await autorizarGeral("role:create");
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return;
   const ctx = await auditContextFrom(s);
@@ -31,10 +36,11 @@ export async function createRoleAction(formData: FormData) {
 }
 
 export async function savePermissionsAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "role:update");
+  const { s } = await autorizarGeral("role:update");
   const roleId = Number(formData.get("roleId"));
   if (!roleId) return;
+  const maisForte = await recusaDePapelMaisForte(s, roleId);
+  if (maisForte) redirect(`/config/papeis/${roleId}?erro=${encodeURIComponent(maisForte)}`);
   const ids = formData.getAll("perm").map((v) => Number(v)).filter((n) => !Number.isNaN(n));
   // só se acrescenta ao grupo o que se tem (PERF-05)
   const desejadas = ids.length
@@ -59,11 +65,20 @@ export async function savePermissionsAction(formData: FormData) {
  * Acrescenta um recorte ao grupo: até onde os seus membros enxergam.
  * Sem nenhum recorte, o grupo alcança a organização inteira.
  */
+/** A área do próprio grupo é alterada por outro administrador (achado 7). */
+async function recusaDoProprioGrupo(s: { userId: number; isSuperAdmin: boolean }, roleId: number): Promise<string | null> {
+  if (s.isSuperAdmin) return null;
+  return (await ehMembroDoPapel(s.userId, roleId))
+    ? "A área do seu próprio grupo é alterada por outro administrador."
+    : null;
+}
+
 export async function adicionarRecorteAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "role:manage");
+  const { s } = await autorizarGeral("role:manage");
   const roleId = Number(formData.get("roleId"));
   if (!roleId) return;
+  const proprio = await recusaDoProprioGrupo(s, roleId);
+  if (proprio) redirect(`/config/papeis/${roleId}?erro=${encodeURIComponent(proprio)}`);
   const ctx = await auditContextFrom(s);
 
   const erro = await tentar(() => adicionarRecorte(ctx, roleId, {
@@ -80,13 +95,14 @@ export async function adicionarRecorteAction(formData: FormData) {
 }
 
 export async function removerRecorteAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "role:manage");
+  const { s } = await autorizarGeral("role:manage");
   const roleId = Number(formData.get("roleId"));
   const id = Number(formData.get("id"));
   if (!roleId || !id) return;
+  const proprio = await recusaDoProprioGrupo(s, roleId);
+  if (proprio) redirect(`/config/papeis/${roleId}?erro=${encodeURIComponent(proprio)}`);
   const ctx = await auditContextFrom(s);
-  const erro = await tentar(() => removerRecorte(ctx, id));
+  const erro = await tentar(() => removerRecorte(ctx, id, roleId));
   revalidatePath(`/config/papeis/${roleId}`);
   redirect(`/config/papeis/${roleId}?${erro ? `erro=${encodeURIComponent(erro)}` : "ok=" + encodeURIComponent("Área removida.")}`);
 }
@@ -99,8 +115,7 @@ export async function removerRecorteAction(formData: FormData) {
  * a confirmação marcada.
  */
 export async function restaurarModeloAction(formData: FormData) {
-  const s = await requireUser();
-  await assertCan(s, "role:update");
+  const { s } = await autorizarGeral("role:update");
   const roleId = Number(formData.get("roleId"));
   if (!roleId) return;
   const volta = `/config/papeis/${roleId}`;
