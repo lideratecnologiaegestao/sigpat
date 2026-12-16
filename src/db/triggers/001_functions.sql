@@ -7,6 +7,13 @@
 --    (audit_outbox), na mesma transação da alteração. O envio leva a fila ao
 --    banco de auditoria separado (docs/20). O id e a hora vêm dos padrões da
 --    fila: a sequência da trilha antiga e now().
+--
+--    Os argumentos do gatilho (TG_ARGV) são as colunas de CREDENCIAL da tabela
+--    — hash de senha, semente do 2FA, hash de token, segredo de webhook. Na
+--    trilha elas aparecem como "[sigiloso]" (ou nulas, se eram nulas): a
+--    mudança fica registrada em `changed_fields`, o valor não (SEC-40, 16/12/2026).
+--    A trilha é imutável e fica em outro banco; uma credencial copiada para lá
+--    não teria como ser retirada depois.
 CREATE OR REPLACE FUNCTION fn_audit_log_change() RETURNS trigger AS $$
 DECLARE
   v_new jsonb := CASE WHEN TG_OP <> 'DELETE' THEN to_jsonb(NEW) ELSE NULL END;
@@ -15,6 +22,7 @@ DECLARE
   v_org bigint;
   v_rec bigint;
   v_changed text[];
+  v_col text;
 BEGIN
   v_org := NULLIF(COALESCE(v_new, v_old) ->> 'organization_id', '')::bigint;
   v_rec := NULLIF(COALESCE(v_new, v_old) ->> 'id', '')::bigint;
@@ -35,6 +43,18 @@ BEGIN
     SELECT array_agg(key ORDER BY key) INTO v_changed
     FROM jsonb_each(v_new) AS n(key, value)
     WHERE n.value IS DISTINCT FROM (v_old -> n.key);
+  END IF;
+
+  -- mascara DEPOIS de comparar: a troca de senha continua aparecendo como mudança
+  IF TG_NARGS > 0 THEN
+    FOREACH v_col IN ARRAY TG_ARGV LOOP
+      IF v_new IS NOT NULL AND jsonb_typeof(v_new -> v_col) IS NOT NULL AND jsonb_typeof(v_new -> v_col) <> 'null' THEN
+        v_new := jsonb_set(v_new, ARRAY[v_col], '"[sigiloso]"'::jsonb);
+      END IF;
+      IF v_old IS NOT NULL AND jsonb_typeof(v_old -> v_col) IS NOT NULL AND jsonb_typeof(v_old -> v_col) <> 'null' THEN
+        v_old := jsonb_set(v_old, ARRAY[v_col], '"[sigiloso]"'::jsonb);
+      END IF;
+    END LOOP;
   END IF;
 
   INSERT INTO audit_outbox(organization_id, table_name, record_id, action,

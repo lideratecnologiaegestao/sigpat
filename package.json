@@ -26,6 +26,7 @@
     "db:guia": "tsx src/db/seed-guia.ts",
     "db:triggers": "tsx src/db/apply-triggers.ts",
     "db:backfill-terms": "tsx src/db/backfill-terms.ts",
+    "db:cifrar-2fa": "tsx src/db/cifrar-segredos-2fa.ts",
     "db:rede-exemplo": "tsx src/db/seed-cristo-salva.ts",
     "db:backup": "tsx src/db/backup-cli.ts",
     "db:restore": "tsx src/db/restore.ts",

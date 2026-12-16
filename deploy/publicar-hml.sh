@@ -30,6 +30,14 @@ git diff --quiet HEAD -- || [ "$REF" != "HEAD" ] \
 ssh "$HOST" "test -f $DESTINO/env/sigpat.env && test -f $DESTINO/env/auditoria.env && test -f $DESTINO/env/auditoria-migracao.env" \
   || { echo "ERRO: falta $DESTINO/env/{sigpat,auditoria,auditoria-migracao}.env no servidor (ver deploy/LEIA-ME.md, seção Homologação)."; exit 1; }
 
+# Segredos obrigatórios com 32+ caracteres (conferido só o tamanho; nada é
+# exibido). Sem o SEGREDO_2FA_CHAVE a app não cifra nem abre a semente do 2FA
+# (SEC-40) e a publicação pararia no meio, depois das migrações.
+for VAR in AUTH_SECRET SEGREDO_2FA_CHAVE; do
+  ssh "$HOST" "grep -Eq '^$VAR=.{32,}' $DESTINO/env/sigpat.env" \
+    || { echo "ERRO: $VAR ausente ou com menos de 32 caracteres em $DESTINO/env/sigpat.env (ver deploy/LEIA-ME.md)."; exit 1; }
+done
+
 echo "→ enviando o código"
 git archive --format=tar.gz "$COMMIT" \
   | ssh "$HOST" "rm -rf $FONTE.novo && mkdir -p $FONTE.novo && tar -xzf - -C $FONTE.novo && rm -rf $FONTE && mv $FONTE.novo $FONTE"
@@ -47,7 +55,8 @@ ssh "$HOST" "cd $DESTINO \
   && docker compose run --rm -T app npm run -s db:migrate \
   && docker compose run --rm -T app npm run -s db:triggers > /dev/null \
   && docker compose run --rm -T app npm run -s db:permissoes \
-  && docker compose run --rm -T app npm run -s db:guia"
+  && docker compose run --rm -T app npm run -s db:guia \
+  && docker compose run --rm -T app npm run -s db:cifrar-2fa"
 
 echo "→ banco de auditoria: migrações (papel dono, só neste passo)"
 ssh "$HOST" "cd $DESTINO && docker compose run --rm -T auditoria-migracao"
