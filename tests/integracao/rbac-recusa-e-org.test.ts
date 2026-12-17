@@ -13,14 +13,17 @@ import { aplicarRecusas, can, loadPermissions } from "@/lib/rbac";
 import { podeAbrir } from "@/lib/rotas";
 import { criarCenario, criarUsuarioComPapel, type Cenario } from "../fabrica";
 
+/** Ids das permissões; cria a que faltar no catálogo (o teste não depende da ordem dos arquivos). */
 async function idsDe(chaves: string[]) {
-  const todas = await db.select({ id: permissions.id, resource: permissions.resource, action: permissions.action })
-    .from(permissions);
-  return chaves.map((k) => {
-    const p = todas.find((x) => `${x.resource}:${x.action}` === k);
-    if (!p) throw new Error(`permissão fora do catálogo: ${k}`);
-    return p.id;
-  });
+  const ids: number[] = [];
+  for (const k of chaves) {
+    const [resource, action] = k.split(":");
+    let [p] = await db.select({ id: permissions.id }).from(permissions)
+      .where(and(eq(permissions.resource, resource), eq(permissions.action, action)));
+    if (!p) [p] = await db.insert(permissions).values({ resource, action, label: k }).returning({ id: permissions.id });
+    ids.push(p.id);
+  }
+  return ids;
 }
 
 describe("aplicarRecusas (sem banco)", () => {
@@ -55,6 +58,8 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("RBAC: recusa e organização d
 
   it("a recusa vence o manage no can() e na guarda das telas", async () => {
     const { papel, sessao } = await criarUsuarioComPapel(a.org.id, "Patrimônio");
+    // as ações que o manage expande precisam estar no catálogo
+    await idsDe(["asset:view", "asset:update"]);
     const [manage, apagar] = await idsDe(["asset:manage", "asset:delete"]);
     await db.insert(rolePermissions).values([
       { roleId: papel.id, permissionId: manage, effect: "allow" },
