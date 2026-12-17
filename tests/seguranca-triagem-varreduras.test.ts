@@ -35,6 +35,12 @@ describe("triagem das varreduras", () => {
     }
   });
 
+  it("a publicação recarrega o nginx (senão a configuração nova não vale)", () => {
+    for (const arq of ["deploy/publicar.sh", "deploy/publicar-hml.sh"]) {
+      expect(ler(arq), arq).toMatch(/nginx -t -q && docker compose exec -T nginx nginx -s reload/);
+    }
+  });
+
   it("a imagem aplica as correções do Debian ao montar", () => {
     const docker = ler("Dockerfile");
     const runtime = docker.slice(docker.indexOf("AS runtime"));
