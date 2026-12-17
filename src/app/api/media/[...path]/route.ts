@@ -83,6 +83,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ pat
       headers: {
         "Content-Type": TIPOS[ext], "Cache-Control": "private, max-age=3600",
         "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline",
+        // aberta direto, a imagem não roda nada nem herda a origem (V2-ARQ-01)
+        "Content-Security-Policy": "default-src 'none'; sandbox",
       },
     });
   } catch {
