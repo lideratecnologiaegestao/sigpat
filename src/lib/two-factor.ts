@@ -1,7 +1,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { selar, abrirSelo, resumoComChave, resumosIguais } from "./selo";
+import { selar, abrirSelo, resumoComChave, resumoConfere } from "./selo";
 
 const COOKIE = "sigpat_2fa";
 /** Tempo para responder o desafio antes de precisar entrar de novo. */
@@ -75,7 +75,7 @@ export function respostaConfere(p: Pick<Pendente, "nonce" | "prova">, digitado: 
   const limpo = digitado.trim();
   // só algarismos: "4.2e1", "0x2a" e afins não viram 42
   if (!p.prova || !p.nonce || !/^\d{1,5}$/.test(limpo)) return false;
-  return resumosIguais(resumoComChave("segundo-fator", `${p.nonce}|${Number(limpo)}`), p.prova);
+  return resumoConfere("segundo-fator", `${p.nonce}|${Number(limpo)}`, p.prova);
 }
 
 export async function lerDesafio(): Promise<Pendente | null> {

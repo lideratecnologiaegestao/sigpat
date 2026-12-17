@@ -26,8 +26,8 @@ Este checklist é atualizado a cada commit.
 - [x] **Frota, camada de serviço** (§3 da missão): commit `V2-FROTA`, testes em `tests/integracao/frota-isolamento.test.ts`
 - [x] **Auditoria multi-tenant global** (§4): mutações revisadas uma a uma, filtro em 34, V2-10 corrigido, trava estática. Ver [TENANT_ISOLATION_V2.md](TENANT_ISOLATION_V2.md)
 - [x] **Integridade no PostgreSQL** (§5): HML e produção medidos sem alterar nada (0 cruzadas, 0 órfãs); 80 FKs compostas (migração 0043) com rollback. Ver [DATABASE_INTEGRITY.md](DATABASE_INTEGRITY.md). Falta aplicar no HML e na produção
-- [ ] Autorização e RBAC: deny-by-default, separação plataforma × organização, testes de regressão (§7)
-- [ ] Credenciais, sessões e incidentes: rotação, revogação seletiva e global, revisão de SEC-10/11/13/14/20 (§2)
+- [x] **Autorização e RBAC** (§7): telas negadas por padrão, recusa vence `manage`, papel de outra organização não conta, organização desativada sai do app e dos leitores, travas de plataforma testadas. Ver V2-RBAC abaixo
+- [x] **Credenciais, sessões e incidentes** (§2): MFA obrigatório para a plataforma, rotação versionada das duas chaves, revogação em massa, revisão de SEC-10/11/13/14/20 na trilha. Ver [AUTHENTICATION_HARDENING.md](AUTHENTICATION_HARDENING.md) e [INCIDENT_REVIEW.md](INCIDENT_REVIEW.md)
 
 ### P1
 
@@ -97,3 +97,68 @@ Qualquer recusa desfaz a transação inteira.
 **Teste.** `tests/integracao/frota-isolamento.test.ts`, 15 testes com duas organizações fictícias,
 chamando os serviços sem passar por action. Contra o código anterior, 13 falham; com a correção,
 os 15 passam, junto com os testes de frota que já existiam.
+
+### V2-RBAC: autorização e RBAC
+
+**Escopo revisado.** `src/middleware.ts`, `src/lib/porteiro.ts`, `src/lib/rotas.ts`,
+`src/lib/rbac.ts`, `src/lib/guarda.ts`, `src/lib/auth.ts`, `src/lib/session.ts`,
+`src/lib/api-auth.ts`, as autenticações do app de rede e dos leitores, as 28 rotas de
+`src/app/api` e as Server Actions de plataforma.
+
+**O que já estava correto e foi mantido.**
+
+- Toda Server Action de `actions.ts` passa por um guarda de área ou é exceção com motivo
+  (`tests/guarda-das-acoes.test.ts`, PERF-03).
+- A sessão web e os tokens da API v1 já recusavam organização desativada.
+- A identidade visual é global por decisão e só a plataforma a altera (`exigirPlataforma`).
+  A desativação de organização também é da plataforma.
+- `permissoesQueFaltam`, `acrescimosQueFaltam`, `recusaDeAlvoMaisForte` e
+  `recusaDePapelMaisForte` impedem escalar por papel ou mexer em conta mais forte.
+
+| ID | Achado | Explorável? | Correção |
+|---|---|---|---|
+| V2-RBAC-01 | Tela fora do mapa `PERMISSAO_DA_ROTA` abria para qualquer pessoa autenticada. Tela nova esquecida no mapa nascia aberta. O middleware tratava `/termosX` e `/apiX` como públicas (prefixo sem fronteira de segmento) | Não hoje: todas as telas do disco têm regra, conferido pelo teste novo. Era risco de regressão | `permissaoDaRota` devolve a permissão da plataforma para rota desconhecida: só o superadministrador abre. O middleware casa por segmento. Teste: toda `page.tsx` autenticada tem regra explícita |
+| V2-RBAC-02 | `createOrganization`, `softDeleteOrganization` e `setBranding` confiavam só na action | Não pela UI: a action chama `exigirPlataforma` | `exigirContextoDaPlataforma(ctx)` dentro das três funções. A pasta `(app)/config/` inteira era exceção no teste das áreas, então um teste próprio exige `exigirPlataforma` em toda ação de organizações, identidade e backups |
+| V2-RBAC-03 | `loadPermissions` não exigia que o papel fosse da organização do usuário. `user_roles` não tem coluna de organização, então a FK composta (0043) não o alcança | Não pela UI: `createUser` e `salvarVinculo` conferem o papel. HML e produção: 0 vínculos cruzados | O `join` com `roles` exige `roles.organization_id = users.organization_id` |
+| V2-RBAC-04 | Recusa (`deny`) de uma ação era anulada por `recurso:manage` no `can()` e no `podeAbrir` | Não hoje: não há tela que grave recusa. HML e produção: 0 recusas ativas | `aplicarRecusas` troca o `manage` pelas ações do catálogo menos as recusadas. Recusar o `manage` recusa o recurso inteiro |
+| V2-RBAC-05 | Desativar a organização não barrava o token do app SIGPAT Rede nem o dos leitores RFID. O 2º passo do login do app também não conferia | Sim, para quem já tinha token emitido antes da desativação | `autenticarInstalacao`, `autenticarDispositivo` e `confirmarCodigoNoApp` exigem organização não desativada |
+
+**Rotas de API.** `tests/guarda-plataforma.test.ts` lista todo método exportado de
+`src/app/api/**/route.ts`. Cada um tem de chamar `getSession`, `apiAuth`, `autenticar`,
+`autenticarDispositivo` ou `segredoConfere`, direto ou por função auxiliar do mesmo arquivo. Os
+que não chamam constam de uma lista de exceções com motivo:
+
+- logotipo da tela de entrada;
+- os dois passos do login do app;
+- eco de desenvolvimento, que responde 404 em produção;
+- envio de foto pelo celular, autenticado pelo token do QR.
+
+Os dois `cron` exigem o segredo em comparação de tempo constante.
+
+**Testes.**
+
+- `tests/rotas.test.ts`: rota desconhecida negada; toda tela do disco tem regra.
+- `tests/guarda-plataforma.test.ts`: ações e telas de plataforma; nenhum perfil recebe a permissão
+  da plataforma; toda rota de API se autentica.
+- `tests/integracao/plataforma.test.ts`: contexto de organização não cria, não desativa e não
+  altera a identidade; a plataforma continua operando.
+- `tests/integracao/rbac-recusa-e-org.test.ts`: recusa vence `manage`; papel de outra organização
+  não concede nada.
+- `tests/integracao/rede-app.test.ts`: organização desativada derruba o app e o leitor.
+
+**Risco residual.** As leituras e os `join` de telas ainda não têm trava estática como as
+gravações (ver TENANT_ISOLATION_V2.md). O superadministrador continua irrestrito por desenho; o
+controle dele é o MFA obrigatório (§2/§8).
+
+### V2-CRED e V2-MFA: credenciais, sessões e incidentes
+
+| ID | Achado | Correção | Teste |
+|---|---|---|---|
+| V2-MFA-01 | A conta da plataforma entrava só com a senha. Produção e HML tinham uma conta de plataforma cada, as duas sem autenticador | A sessão só dá `isSuperAdmin` com o autenticador ligado. Sem ele, a conta age como usuário comum e é levada à tela de segurança para cadastrá-lo | `tests/integracao/sessao.test.ts` |
+| V2-CRED-01 | Girar o `AUTH_SECRET` derrubava tudo de uma vez, sem alternativa | `AUTH_SECRET_ANTERIOR` aceito na leitura durante a rotação | `tests/selo.test.ts` |
+| V2-CRED-02 | A `SEGREDO_2FA_CHAVE` não tinha versão: trocá-la tornava todas as sementes ilegíveis | Versão no prefixo (`v<N>:`), chaves anteriores em `SEGREDO_2FA_CHAVE_V<N>`, recifra pelo `db:cifrar-2fa` da publicação | `tests/cifra-segredo.test.ts` |
+| V2-CRED-03 | Só havia revogação por pessoa, disparada por mudança na conta | `npm run db:encerrar-sessoes` por organização, por pessoa ou de todas, com motivo na trilha | `tests/integracao/revogacao-global.test.ts` |
+
+A revisão de SEC-10/11/13/14/20 na trilha, só leitura, está em [INCIDENT_REVIEW.md](INCIDENT_REVIEW.md).
+Nenhuma das cinco teve como ser explorada em produção, porque a instalação nunca teve conta de
+cliente nem segunda organização. Nenhuma chave foi girada.

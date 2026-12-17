@@ -40,6 +40,8 @@ export async function middleware(req: NextRequest) {
     }
     case "tv":
       return NextResponse.redirect(new URL("/dashboard/tv", req.url));
+    case "cadastrar-mfa":
+      return NextResponse.redirect(new URL("/config/seguranca", req.url));
     case "sem-permissao":
       // A tela pedida NÃO é renderizada: no lugar dela vai o aviso. Vale também
       // para a navegação dentro do app, que não passa de novo pelo layout.

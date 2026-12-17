@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { roles, userRoles } from "@/db/schema";
 import { sessaoDoToken } from "./session";
 import { loadPermissions } from "./rbac";
-import { permissaoDaRota, podeAbrir } from "./rotas";
+import { PERMISSAO_DE_PLATAFORMA, permissaoDaRota, podeAbrir } from "./rotas";
 import { PERFIL_TV, rotaLiberadaParaTv } from "./modo-tv";
 
 /**
@@ -25,6 +25,7 @@ export type Decisao =
   | { tipo: "login" }
   | { tipo: "seguir" }
   | { tipo: "tv" }
+  | { tipo: "cadastrar-mfa" }
   | { tipo: "sem-permissao"; exigida: string };
 
 async function ehContaDeTv(userId: number, orgId: number): Promise<boolean> {
@@ -42,6 +43,9 @@ export async function decidirTela(caminho: string, token: string | undefined): P
   const s = await sessaoDoToken(token);
   if (!s) return { tipo: "login" };
   if (s.isSuperAdmin) return { tipo: "seguir" };
+  // conta da plataforma sem autenticador pedindo tela da plataforma: vai
+  // cadastrá-lo, em vez de ler um "sem permissão" que não explica (V2-MFA-01)
+  if (s.superAdminSemMfa && permissaoDaRota(caminho) === PERMISSAO_DE_PLATAFORMA) return { tipo: "cadastrar-mfa" };
 
   if (!rotaLiberadaParaTv(caminho) && (await ehContaDeTv(s.userId, s.orgId))) return { tipo: "tv" };
 

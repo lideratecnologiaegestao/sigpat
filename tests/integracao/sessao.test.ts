@@ -64,10 +64,14 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("SEC-01 — sessão revogável 
     await entrar();
     // um cookie antigo dizendo "superadmin" não vale: o campo nem é lido do selo
     expect((await getSession())!.isSuperAdmin).toBe(false);
+    // promovida sem autenticador: ainda não opera a plataforma (V2-MFA-01)
     await db.update(users).set({ isSuperAdmin: true }).where(eq(users.id, u.usuario.id));
+    expect((await getSession())!).toMatchObject({ isSuperAdmin: false, superAdminSemMfa: true });
+    await db.update(users).set({ twoFactorEnabled: true, twoFactorSecret: "JBSWY3DPEHPK3PXP" }).where(eq(users.id, u.usuario.id));
     expect((await getSession())!.isSuperAdmin).toBe(true);
     await db.update(users).set({ isSuperAdmin: false }).where(eq(users.id, u.usuario.id));
     expect((await getSession())!.isSuperAdmin).toBe(false);
+    await db.update(users).set({ twoFactorEnabled: false, twoFactorSecret: null }).where(eq(users.id, u.usuario.id));
   });
 
   it("conta desativada perde a sessão — e reativar não a ressuscita", async () => {
@@ -146,5 +150,50 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("SEC-04 — a resposta da entra
     const bloqueada = await conferirSenha(u.usuario.email, SENHA, c.org.id, "10.2.2.2", null);
 
     for (const r of [inexistente, errada, bloqueada]) expect(r).toEqual({ tipo: "erro", erro: ERRO_DE_ENTRADA });
+  });
+});
+
+describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("V2-MFA-01 — plataforma só com autenticador", () => {
+  let c: Cenario;
+  let u: Awaited<ReturnType<typeof criarUsuarioComPapel>>;
+
+  beforeAll(async () => {
+    c = await criarCenario("Entidade da Plataforma");
+    u = await criarUsuarioComPapel(c.org.id, "Plataforma");
+    await db.update(users).set({ isSuperAdmin: true, twoFactorEnabled: false, twoFactorSecret: null })
+      .where(eq(users.id, u.usuario.id));
+  });
+  beforeEach(() => pote.clear());
+
+  it("conta da plataforma sem autenticador age como usuário comum, sem ficar trancada", async () => {
+    await createSession({ ...u.sessao, isSuperAdmin: true }, { ip: "10.3.3.3", userAgent: "teste" });
+    const s = await getSession();
+    expect(s).toMatchObject({ userId: u.usuario.id, isSuperAdmin: false, superAdminSemMfa: true });
+
+    const { exigirPlataforma } = await import("@/lib/guarda");
+    await expect(exigirPlataforma()).rejects.toThrow(/plataforma/);
+    const { decidirTela } = await import("@/lib/porteiro");
+    const token = pote.get("sigpat_session");
+    expect(await decidirTela("/config/organizacoes", token)).toEqual({ tipo: "cadastrar-mfa" });
+    expect(await decidirTela("/config/backups", token)).toEqual({ tipo: "cadastrar-mfa" });
+    // a tela onde se cadastra o autenticador continua aberta
+    expect(await decidirTela("/config/seguranca", token)).toEqual({ tipo: "seguir" });
+  });
+
+  it("com o autenticador ligado, volta a ser da plataforma na mesma sessão", async () => {
+    await createSession({ ...u.sessao, isSuperAdmin: true }, { ip: "10.3.3.4", userAgent: "teste" });
+    await db.update(users).set({ twoFactorEnabled: true, twoFactorSecret: "JBSWY3DPEHPK3PXP" })
+      .where(eq(users.id, u.usuario.id));
+    const s = await getSession();
+    expect(s?.isSuperAdmin).toBe(true);
+    expect(s?.superAdminSemMfa).toBeUndefined();
+    const { decidirTela } = await import("@/lib/porteiro");
+    expect(await decidirTela("/config/organizacoes", pote.get("sigpat_session"))).toEqual({ tipo: "seguir" });
+  });
+
+  it("ligado sem segredo gravado não conta como autenticador", async () => {
+    await db.update(users).set({ twoFactorEnabled: true, twoFactorSecret: null }).where(eq(users.id, u.usuario.id));
+    await createSession({ ...u.sessao, isSuperAdmin: true }, { ip: "10.3.3.5", userAgent: "teste" });
+    expect((await getSession())?.isSuperAdmin).toBe(false);
   });
 });

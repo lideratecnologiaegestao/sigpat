@@ -26,7 +26,9 @@ const EXCECOES: Record<string, { qtd: number; motivo: string }> = {
   "src/db/perfis.ts|roleScopes": { qtd: 1, motivo: "script db:permissoes; id lido do próprio papel da organização" },
   "src/db/seed-cristo-salva.ts|s.assets": { qtd: 1, motivo: "seed de demonstração, organização criada pelo próprio script" },
   "src/db/seed-cristo-salva.ts|s.categories": { qtd: 1, motivo: "seed de demonstração, organização criada pelo próprio script" },
-  "src/db/cifrar-segredos-2fa.ts|users": { qtd: 1, motivo: "script de migração da SEC-40, varre todas as contas" },
+  "src/db/cifrar-segredos-2fa.ts|users": { qtd: 1, motivo: "script de migração da SEC-40 e da rotação da chave (V2-CRED-02), varre todas as contas" },
+  "src/db/revogacao-global.ts|sessions": { qtd: 1, motivo: "resposta a incidente (V2-CRED-03): o filtro de organização entra quando o alcance é --org; --todas é a plataforma inteira" },
+  "src/db/revogacao-global.ts|netInstallations": { qtd: 1, motivo: "resposta a incidente (V2-CRED-03): o filtro de organização entra quando o alcance é --org; --todas é a plataforma inteira" },
   // --- a própria credencial é a autoridade (o token/sessão já foi conferido)
   "src/lib/session.ts|sessions": { qtd: 1, motivo: "sessão do próprio usuário (sid + userId do JWT verificado)" },
   "src/modules/sessoes.ts|sessions": { qtd: 1, motivo: "revoga as sessões de um usuário, por userId" },
