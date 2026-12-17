@@ -70,7 +70,7 @@ imagem. O teste `tests/seguranca-triagem-varreduras.test.ts` impede que as corre
 |---|---|---|---|
 | `github-actions-mutable-action-tag` | 12 | `ci.yml`, `seguranca.yml` | **Corrigido.** As actions agora estão fixadas pelo commit, com a versão em comentário. Quem mudasse a etiqueta `v4` no repositório da action não muda mais o que roda aqui. |
 | `run-shell-injection` | 1 | `seguranca.yml`, Gitleaks no PR | **Corrigido.** O `github.base_ref` vai por variável de ambiente, não interpolado no script. O risco era baixo: só quem tem escrita no repositório cria o ramo de destino. |
-| `possible-nginx-h2c-smuggling` | 2 | `deploy/nginx`, `deploy/hml/nginx` | **Corrigido.** Só `Upgrade: websocket` chega ao app; `h2c` e qualquer outro valor são descartados. A conferência foi feita com contêineres temporários. |
+| `possible-nginx-h2c-smuggling` | 2 | `deploy/nginx`, `deploy/hml/nginx` | **Corrigido.** O nginx não repassa mais `Upgrade` nem `Connection`. O SIGPAT não usa WebSocket: o painel ao vivo é SSE. A conferência foi feita com contêineres temporários: `Upgrade: h2c` não chega ao app, e o SSE e as páginas seguem normais. |
 | `gcm-no-tag-length` | 1 | `src/lib/cifra-segredo.ts` | **Corrigido.** O `authTagLength: 16` fica explícito na cifra e na decifra. Antes a etiqueta já saía sempre com 16 bytes pelo próprio formato. |
 | `request-host-used` | 4 | `deploy/nginx`, `deploy/hml/nginx` (`Host` e `X-Forwarded-Host` com `$host`) | **Aceito (falso positivo nesta topologia).** O nginx só é alcançado pelo túnel, que já escolhe a rota pelo nome do host. O `X-Forwarded-Host` do cliente é sobrescrito. O app precisa do host real para a conferência de origem (SEC-24) e para o endereço do QR da captura, que só a própria pessoa autenticada vê. |
 

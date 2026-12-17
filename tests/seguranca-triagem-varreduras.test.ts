@@ -27,12 +27,11 @@ describe("triagem das varreduras", () => {
     expect(yml).toContain("RAMO_BASE: ${{ github.base_ref }}");
   });
 
-  it("o nginx só repassa o upgrade para WebSocket", () => {
+  it("o nginx não repassa Upgrade nem Connection do cliente (h2c)", () => {
     for (const arq of NGINX) {
       const conf = ler(arq);
-      expect(conf, arq).not.toMatch(/proxy_set_header\s+Upgrade\s+\$http_upgrade/);
-      expect(conf, arq).toMatch(/proxy_set_header\s+Upgrade\s+\$upgrade_permitido/);
-      expect(conf, arq).toMatch(/~\*\^websocket\$\s+websocket;/);
+      expect(conf, arq).not.toMatch(/proxy_set_header\s+(Upgrade|Connection)\b/);
+      expect(conf, arq).not.toContain("$http_upgrade;");
     }
   });
 
