@@ -34,20 +34,20 @@ export function RedefinirForm({ token }: { token: string }) {
         <span className="font-medium">Nova senha</span>
         <div className="relative">
           <input name="senha" type={visivel ? "text" : "password"} autoComplete="new-password"
-            required minLength={8} autoFocus className={campo} />
+            required minLength={12} maxLength={256} autoFocus className={campo} />
           <button type="button" onClick={() => setVisivel((v) => !v)}
             aria-label={visivel ? "Ocultar senha" : "Mostrar senha"} aria-pressed={visivel}
             className="absolute right-1 top-1 grid h-9 w-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {visivel ? <EyeOff size={17} /> : <Eye size={17} />}
           </button>
         </div>
-        <span className="text-xs text-muted-foreground">Mínimo de 8 caracteres.</span>
+        <span className="text-xs text-muted-foreground">Mínimo de 12 caracteres; nada de senha comum nem o próprio e-mail.</span>
       </label>
 
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="font-medium">Repetir a nova senha</span>
         <input name="repetir" type={visivel ? "text" : "password"} autoComplete="new-password"
-          required minLength={8} className={campo} />
+          required minLength={12} maxLength={256} className={campo} />
       </label>
 
       {state.error && (

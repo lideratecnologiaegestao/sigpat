@@ -40,10 +40,46 @@ export function eErroInterno(e: unknown): boolean {
  */
 export function mensagemSegura(e: unknown, padrao = GENERICA): string {
   if (eErroInterno(e)) {
-    console.error("[erro interno]", e);
+    console.error("[erro interno]", erroParaLog(e));
+    // conta para o alerta de erros recorrentes (V2-AUD-02); import tardio: este
+    // arquivo não depende do banco
+    void import("@/lib/contadores-de-seguranca").then((m) => m.contarErro()).catch(() => {});
     return padrao;
   }
   return (e as Error).message || padrao;
+}
+
+const PARAMETROS = /\nparams: [\s\S]*$/;
+
+/** Verdadeiro se o erro (ou a causa dele) traz os parâmetros de uma consulta. */
+export function temParametros(e: unknown): boolean {
+  for (let x = e, n = 0; x instanceof Error && n < 5; x = x.cause, n++) {
+    if (PARAMETROS.test(x.message) || "params" in x || "parameters" in x) return true;
+  }
+  return false;
+}
+
+/**
+ * O erro como pode ir para o log (V2-AUD-03).
+ *
+ * A mensagem do erro de consulta do Drizzle é `Failed query: <sql>\nparams:
+ * <valores>`. Os valores são o que a tela gravava: hash de senha, CPF,
+ * e-mail, endereço. Aqui saem o nome, o código SQLSTATE, o SQL (que só tem
+ * `$1`, `$2`…) e a mensagem do PostgreSQL, que não traz valores (o `detail`,
+ * que traz, fica de fora), mais as linhas da pilha.
+ */
+export function erroParaLog(e: unknown): string {
+  if (!(e instanceof Error)) return String(e).slice(0, 500);
+  const partes: string[] = [];
+  for (let x: unknown = e, n = 0; x instanceof Error && n < 5; x = x.cause, n++) {
+    const c = x as Error & { code?: unknown; query?: unknown };
+    const texto = typeof c.query === "string"
+      ? `Failed query: ${c.query.slice(0, 300)} (parâmetros omitidos)`
+      : c.message.replace(PARAMETROS, "\nparams: [omitidos]").slice(0, 500);
+    partes.push(`${c.name}${typeof c.code === "string" ? ` [${c.code}]` : ""}: ${texto}`);
+  }
+  const pilha = (e.stack ?? "").split("\n").filter((l) => /^\s+at /.test(l)).slice(0, 8);
+  return [partes.join(" <- causa: "), ...pilha].join("\n");
 }
 
 /**

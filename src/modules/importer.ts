@@ -190,7 +190,7 @@ async function gravarLinha(
         .where(and(eq(tabela.organizationId, org), eq(tabela.name, reg.name), isNull(tabela.deletedAt)));
       if (existe) {
         if (!atualizar) return "ignorado";
-        await tx.update(tabela).set({ updatedAt: new Date(), updatedBy: ctx.userId ?? null }).where(eq(tabela.id, existe.id));
+        await tx.update(tabela).set({ updatedAt: new Date(), updatedBy: ctx.userId ?? null }).where(and(eq(tabela.organizationId, org), eq(tabela.id, existe.id)));
         return "atualizado";
       }
       await tx.insert(tabela).values({ organizationId: org, name: reg.name, ...trilha } as never);
@@ -209,7 +209,7 @@ async function gravarLinha(
           await tx.update(assets).set({
             name: reg.name, serial: reg.serial || null, notes: reg.notes || null,
             updatedAt: new Date(), updatedBy: ctx.userId ?? null,
-          }).where(eq(assets.id, existe.id));
+          }).where(and(eq(assets.organizationId, org), eq(assets.id, existe.id)));
         });
         return "atualizado";
       }
@@ -231,7 +231,7 @@ async function gravarLinha(
         await tx.update(people).set({
           document: reg.document || null, email: reg.email || null, phone: reg.phone || null,
           updatedAt: new Date(), updatedBy: ctx.userId ?? null,
-        }).where(eq(people.id, existe.id));
+        }).where(and(eq(people.organizationId, org), eq(people.id, existe.id)));
         return "atualizado";
       }
       await tx.insert(people).values({
@@ -251,7 +251,7 @@ async function gravarLinha(
         await tx.update(consumables).set({
           unit: reg.unit || "un", qty: num(reg.qty), minQty: num(reg.minQty),
           updatedAt: new Date(), updatedBy: ctx.userId ?? null,
-        }).where(eq(consumables.id, existe.id));
+        }).where(and(eq(consumables.organizationId, org), eq(consumables.id, existe.id)));
         return "atualizado";
       }
       await tx.insert(consumables).values({
@@ -270,7 +270,7 @@ async function gravarLinha(
       if (!atualizar) return "ignorado";
       await tx.update(licenses).set({
         productKey: reg.productKey || null, updatedAt: new Date(), updatedBy: ctx.userId ?? null,
-      }).where(eq(licenses.id, existe.id));
+      }).where(and(eq(licenses.organizationId, org), eq(licenses.id, existe.id)));
       return "atualizado";
     }
     await tx.insert(licenses).values({

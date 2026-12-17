@@ -134,7 +134,9 @@ export async function confirmarCodigoNoApp(
     id: users.id, organizationId: users.organizationId, isSuperAdmin: users.isSuperAdmin,
     name: users.name, email: users.email, activated: users.activated, deletedAt: users.deletedAt,
     orgNome: organizations.name,
-  }).from(users).innerJoin(organizations, eq(organizations.id, users.organizationId))
+  }).from(users)
+    // a organização pode ter sido desativada entre a senha e o código (V2-RBAC-05)
+    .innerJoin(organizations, and(eq(organizations.id, users.organizationId), isNull(organizations.deletedAt)))
     .where(and(eq(users.id, uid), eq(users.organizationId, org)));
   if (!u || !u.activated || u.deletedAt) return falha(401, "conta-inativa", "Conta inativa.");
   if (!(await can(sessaoDe(u), "network:view"))) {
@@ -193,6 +195,8 @@ export async function autenticarInstalacao(token: string, ip: string | null): Pr
     isSuperAdmin: users.isSuperAdmin, name: users.name, email: users.email,
   }).from(netInstallations)
     .innerJoin(users, eq(users.id, netInstallations.userId))
+    // organização desativada não tem mais ninguém dentro, nem pelo app (V2-RBAC-05)
+    .innerJoin(organizations, and(eq(organizations.id, netInstallations.organizationId), isNull(organizations.deletedAt)))
     .where(and(eq(netInstallations.tokenHash, digest(token)), isNull(netInstallations.deletedAt)));
 
   if (!r || r.revokedAt || !r.activated || r.uDeleted || r.uOrg !== r.orgId) return null;
@@ -440,6 +444,6 @@ export async function revogarInstalacao(
     if (i.revokedAt) return;
     await tx.update(netInstallations)
       .set({ revokedAt: new Date(), revokedBy: quem.userId, updatedAt: new Date(), updatedBy: quem.userId })
-      .where(eq(netInstallations.id, id));
+      .where(and(eq(netInstallations.organizationId, ctx.orgId!), eq(netInstallations.id, id)));
   });
 }

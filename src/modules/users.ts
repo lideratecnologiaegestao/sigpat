@@ -4,6 +4,7 @@ import { hash } from "@node-rs/argon2";
 import { db } from "@/db";
 import { users, userRoles, roles, locations, departments } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
+import { exigirSenhaValida } from "@/lib/politica-de-senha";
 import { revogarAcessosDaPessoa } from "@/modules/sessoes";
 
 export async function createUser(
@@ -14,6 +15,7 @@ export async function createUser(
   },
 ) {
   const email = data.email.trim().toLowerCase();
+  exigirSenhaValida(data.password, { email });
   const passwordHash = await hash(data.password);
   return withAudit(ctx, async (tx) => {
     // O índice único cobre isto, mas o erro do banco não é legível na tela.

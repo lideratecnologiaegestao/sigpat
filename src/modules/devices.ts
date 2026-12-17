@@ -2,7 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { and, eq, isNull, desc } from "drizzle-orm";
 import { db } from "@/db";
-import { deviceTokens, locations } from "@/db/schema";
+import { deviceTokens, locations, organizations } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
 
 const digest = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
@@ -30,6 +30,8 @@ export async function autenticarDispositivo(token: string): Promise<Dispositivo 
     revokedAt: deviceTokens.revokedAt,
   })
     .from(deviceTokens)
+    // leitor de organização desativada para de ler (V2-RBAC-05)
+    .innerJoin(organizations, and(eq(organizations.id, deviceTokens.organizationId), isNull(organizations.deletedAt)))
     .where(and(eq(deviceTokens.tokenHash, digest(token)), isNull(deviceTokens.deletedAt)));
 
   if (!row || row.revokedAt) return null;

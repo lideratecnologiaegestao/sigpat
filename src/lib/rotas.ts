@@ -109,10 +109,27 @@ export const ROTAS_LIVRES = [
   "/dashboard", "/manual", "/notificacoes", "/alertas", "/config/seguranca", "/perfil",
   // o que está com a própria pessoa, os termos dela e as solicitações (PERF-06)
   "/comigo",
+  // só redirecionam ao painel, e o próprio aviso de "sem permissão"
+  "/analytics", "/sem-permissao",
+  // o termo de responsabilidade: a própria tela confere se é do dono ou de
+  // quem enxerga o item (recusaDoTermo), e o middleware já o trata à parte
+  "/termos",
 ];
+
+/**
+ * Exigência de quem pede uma rota que não está no mapa nem é livre.
+ *
+ * Negar por padrão (V2-RBAC-01, 17/12/2026): até aqui a rota fora do mapa
+ * abria para qualquer pessoa autenticada — a tela nova que alguém esquecesse
+ * de registrar nascia aberta. Agora ela pede a permissão da plataforma, que
+ * nenhum papel recebe: só o superadministrador passa até a tela ganhar regra.
+ */
+export const PERMISSAO_DA_ROTA_DESCONHECIDA = PERMISSAO_DE_PLATAFORMA;
 
 /** A permissão exigida por um caminho, ou `null` quando a tela é livre. */
 export function permissaoDaRota(caminho: string): string | null {
+  // a raiz só redireciona ao painel
+  if (caminho === "/") return null;
   if (ROTAS_LIVRES.some((r) => caminho === r || caminho.startsWith(`${r}/`))) return null;
 
   // O mais específico ganha: /config/usuarios não deve herdar a regra de /config.
@@ -121,7 +138,7 @@ export function permissaoDaRota(caminho: string): string | null {
     if (caminho !== prefixo && !caminho.startsWith(`${prefixo}/`)) continue;
     if (!melhor || prefixo.length > melhor.prefixo.length) melhor = { prefixo, permissao };
   }
-  return melhor?.permissao ?? null;
+  return melhor?.permissao ?? PERMISSAO_DA_ROTA_DESCONHECIDA;
 }
 
 /**

@@ -15,9 +15,16 @@ const VALIDADE_MS = VALIDADE_DIAS * 24 * 60 * 60_000;
 export type SessionPayload = {
   userId: number;
   orgId: number;
+  /**
+   * Superadministração EFETIVA: a conta é da plataforma E tem o autenticador
+   * ligado (V2-MFA-01). Sem o autenticador, a conta da plataforma age como um
+   * usuário comum da própria organização até cadastrá-lo.
+   */
   isSuperAdmin: boolean;
   name: string;
   email: string;
+  /** Conta da plataforma ainda sem autenticador: a tela de segurança avisa. */
+  superAdminSemMfa?: boolean;
 };
 
 /**
@@ -99,8 +106,9 @@ export async function sessaoDoToken(token: string | undefined): Promise<SessionP
   if (!selo) return null;
 
   const [r] = await db.select({
-    userId: users.id, orgId: users.organizationId, isSuperAdmin: users.isSuperAdmin,
+    userId: users.id, orgId: users.organizationId, contaDaPlataforma: users.isSuperAdmin,
     name: users.name, email: users.email,
+    mfa: users.twoFactorEnabled, segredo: users.twoFactorSecret,
   })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -116,7 +124,18 @@ export async function sessaoDoToken(token: string | undefined): Promise<SessionP
       isNull(users.deletedAt),
       eq(users.activated, true),
     ));
-  return r ?? null;
+  if (!r) return null;
+  // MFA obrigatório para a plataforma (V2-MFA-01): sem o autenticador ligado,
+  // nada de plataforma — nem tela, nem ação, nem rota de API, porque todas
+  // leem o `isSuperAdmin` daqui. A conta não fica trancada: a tela de
+  // segurança é livre e é lá que o autenticador se cadastra.
+  const comMfa = r.mfa === true && !!r.segredo;
+  const sessao: SessionPayload = {
+    userId: r.userId, orgId: r.orgId, name: r.name, email: r.email,
+    isSuperAdmin: r.contaDaPlataforma && comMfa,
+  };
+  if (r.contaDaPlataforma && !comMfa) sessao.superAdminSemMfa = true;
+  return sessao;
 }
 
 /**

@@ -106,4 +106,14 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("concorrência e chaves de apoi
     const [s] = await db.select({ usado: captureSessions.usedAt }).from(captureSessions).where(eq(captureSessions.token, token));
     expect(s.usado).not.toBeNull();
   });
+
+  it("V2-ARQ-02: estourado o teto de envios, o QR Code para de aceitar", async () => {
+    // sem roteiro: teto = 1 + folga de 5. Até 16/12 o teste do limitador era
+    // `!objeto` — nunca bloqueava, e o QR aceitava envios sem fim por 15 min.
+    const token = await abrirCaptura(a.org.id, `loans/${await novoBem("Câmera 2")}`, null, ctxA.userId ?? null);
+    const gif = () => new File([Buffer.from("GIF89a\x01\x00\x01\x00\x00\x00\x00;", "latin1")], "f.gif", { type: "image/gif" });
+    await receberFoto(token, gif());
+    for (let i = 0; i < 5; i++) await expect(receberFoto(token, gif())).rejects.toThrow(/já recebeu/);
+    await expect(receberFoto(token, gif())).rejects.toThrow(/Limite de envios/);
+  });
 });

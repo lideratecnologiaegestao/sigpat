@@ -1,0 +1,5 @@
+# Falsos positivos conferidos, um por linha, pela impressão digital do gitleaks
+# (commit:arquivo:regra:linha). Cada entrada precisa do motivo acima dela.
+
+# Lista de senhas FRACAS que a política de senha recusa (V2-AUTH-01); não é segredo.
+df4949987a6f000edcde7787e2f945ee0df45b1e:src/lib/politica-de-senha.ts:generic-api-key:26

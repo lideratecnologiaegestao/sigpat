@@ -30,6 +30,11 @@ concurrency:
   group: seguranca-${{ github.ref }}
   cancel-in-progress: true
 
+# Imagens das ferramentas fixadas por digest (V2-SUP-02, 17/12/2026): o
+# `:latest` trocado na origem rodaria aqui com o código checado — e o Trivy da
+# imagem recebe o docker.sock, que é root no runner. Para atualizar:
+#   docker buildx imagetools inspect <imagem>:<etiqueta> --format '{{json .Manifest.Digest}}'
+# e troque o digest abaixo num PR próprio.
 jobs:
   segredos:
     name: Segredos (Gitleaks)
@@ -49,13 +54,13 @@ jobs:
         env:
           RAMO_BASE: ${{ github.base_ref }}
         run: |
-          docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:latest \
+          docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:latest@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
             git --redact --no-banner --log-opts="origin/${RAMO_BASE}..HEAD" .
       - name: Histórico inteiro (relatório)
         if: github.event_name != 'pull_request'
         continue-on-error: true
         run: |
-          docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:latest \
+          docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:latest@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
             git --redact --no-banner --report-format sarif --report-path gitleaks.sarif .
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always() && github.event_name != 'pull_request'
@@ -87,7 +92,7 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          docker run --rm -v "$PWD:/src" -w /src ghcr.io/google/osv-scanner:latest \
+          docker run --rm -v "$PWD:/src" -w /src ghcr.io/google/osv-scanner:latest@sha256:ac5adadd5ad1bedcb2b09b68f7955084237754dbcc2cb77220fdb05d3d71cb7e \
             scan source --lockfile=package-lock.json --format json --output osv.json
       - name: SBOM (CycloneDX, só produção)
         if: always()
@@ -111,7 +116,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Semgrep (regras públicas, sem envio de métricas)
         run: |
-          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:latest \
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:latest@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
             semgrep scan --metrics=off \
               --config p/typescript --config p/react --config p/nextjs \
               --config p/secrets --config p/owasp-top-ten \
@@ -134,7 +139,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Repositório — dependências, configuração e segredos
         run: |
-          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:latest \
+          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:latest@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
             fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL \
             --format json --output trivy-fs.json .
       - name: Montar a imagem
@@ -144,7 +149,7 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out" \
-            aquasec/trivy:latest image --severity HIGH,CRITICAL \
+            aquasec/trivy:latest@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --severity HIGH,CRITICAL \
             --format json --output /out/trivy-imagem.json sigpat:verificacao
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
@@ -169,7 +174,7 @@ jobs:
           test -n "$ALVO" || { echo "Defina a variável HML_URL no repositório."; exit 1; }
           case "$ALVO" in *hml*|*homolog*) ;; *) echo "HML_URL não parece ser o HML; recusado."; exit 1;; esac
           mkdir -p zap && chmod 777 zap
-          docker run --rm -v "$PWD/zap:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable \
+          docker run --rm -v "$PWD/zap:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
             zap-baseline.py -t "$ALVO" -I -J zap.json -r zap.html
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

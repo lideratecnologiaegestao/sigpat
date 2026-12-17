@@ -28,9 +28,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
     return semCache(new NextResponse("Sem permissão", { status: 403 }));
   }
 
+  const { columns, rows } = await def.run(session.orgId, await escopoDe(session));
+  const format = req.nextUrl.searchParams.get("format") ?? "csv";
+
   // Exportar tira dado (muitas vezes pessoal) do sistema: fica registrado,
   // sempre — a trilha com o próprio registro de consulta, os demais com um
-  // evento EXPORT na trilha da organização.
+  // evento EXPORT na trilha da organização. Registra depois de montar o
+  // relatório para levar o número de linhas: é por ele que o alerta de
+  // exportação volumosa decide (V2-AUD-02).
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   if (key === "auditoria") {
@@ -38,13 +43,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
   } else {
     await registrarEvento(db, {
       organizationId: session.orgId, tableName: "relatorios", action: "EXPORT",
-      newData: { relatorio: key, formato: req.nextUrl.searchParams.get("format") ?? "csv" },
+      newData: { relatorio: key, formato: format, linhas: rows.length },
       actorId: session.userId, actorIp: ip, actorUserAgent: h.get("user-agent"),
     });
   }
-
-  const { columns, rows } = await def.run(session.orgId, await escopoDe(session));
-  const format = req.nextUrl.searchParams.get("format") ?? "csv";
 
   const ehDinheiro = (chave: string) => def.moeda?.includes(chave) ?? false;
 

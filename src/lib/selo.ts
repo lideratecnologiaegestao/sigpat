@@ -47,6 +47,24 @@ function chave() {
 }
 
 /**
+ * Chaves aceitas na LEITURA: a atual e, durante uma rotação, a anterior
+ * (`AUTH_SECRET_ANTERIOR`, V2-CRED-01). Assina-se sempre com a atual. Assim
+ * girar o `AUTH_SECRET` não derruba de uma vez quem está no meio do 2º fator,
+ * da escolha de organização ou de uma sessão; depois de 7 dias (a validade da
+ * sessão) a anterior sai do ambiente. Para derrubar todos de imediato, gira-se
+ * sem a anterior. Procedimento em docs/security/AUTHENTICATION_HARDENING.md.
+ */
+function chavesDeLeitura(): Uint8Array[] {
+  const atual = chave();
+  const anterior = process.env.AUTH_SECRET_ANTERIOR;
+  if (!anterior) return [atual];
+  if (process.env.NODE_ENV === "production" && (FRACOS.has(anterior) || anterior.length < MINIMO_PRODUCAO)) {
+    throw new Error(`AUTH_SECRET_ANTERIOR fraco: em produção ele precisa de ${MINIMO_PRODUCAO}+ caracteres aleatórios.`);
+  }
+  return [atual, new TextEncoder().encode(anterior)];
+}
+
+/**
  * Resumo com chave (HMAC-SHA256) de um dado curto, ligado a um uso.
  *
  * Serve para guardar num selo a PROVA de um valor sem o valor: o resultado da
@@ -63,6 +81,12 @@ export function resumosIguais(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
+/** O resumo guardado confere com o dado, pela chave atual ou pela anterior. */
+export function resumoConfere(uso: Uso, dado: string, guardado: string): boolean {
+  return chavesDeLeitura().some((k) =>
+    resumosIguais(createHmac("sha256", Buffer.from(k)).update(`${audiencia(uso)}|${dado}`).digest("base64url"), guardado));
+}
+
 export async function selar(conteudo: JWTPayload, uso: Uso, validade: string): Promise<string> {
   return new SignJWT(conteudo)
     .setProtectedHeader({ alg: "HS256" })
@@ -75,14 +99,17 @@ export async function selar(conteudo: JWTPayload, uso: Uso, validade: string): P
 
 /** Devolve o conteúdo do selo, ou null se a assinatura, o prazo ou o USO não batem. */
 export async function abrirSelo(token: string, uso: Uso): Promise<JWTPayload | null> {
-  try {
-    const { payload } = await jwtVerify(token, chave(), {
-      issuer: EMISSOR, audience: audiencia(uso), algorithms: ["HS256"],
-    });
-    return payload;
-  } catch (e) {
-    // segredo ausente em produção é defeito de implantação, não selo inválido: sobe
-    if (e instanceof Error && e.message.startsWith("AUTH_SECRET")) throw e;
-    return null;
+  // segredo ausente ou fraco em produção é defeito de implantação, não selo inválido: sobe
+  const chaves = chavesDeLeitura();
+  for (const k of chaves) {
+    try {
+      const { payload } = await jwtVerify(token, k, {
+        issuer: EMISSOR, audience: audiencia(uso), algorithms: ["HS256"],
+      });
+      return payload;
+    } catch {
+      // assinatura de outra chave, prazo vencido, uso errado: tenta a próxima
+    }
   }
+  return null;
 }

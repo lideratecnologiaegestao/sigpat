@@ -122,7 +122,7 @@ export async function checkinAccessory(ctx: AuditContext, checkoutId: number) {
 
     await tx.update(accessoryCheckouts)
       .set({ checkedInAt: new Date(), checkedInBy: ctx.userId ?? null, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-      .where(eq(accessoryCheckouts.id, checkoutId));
+      .where(and(eq(accessoryCheckouts.organizationId, ctx.orgId!), eq(accessoryCheckouts.id, checkoutId)));
   });
 }
 

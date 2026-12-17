@@ -19,4 +19,20 @@ export async function register() {
     );
     process.exit(1);
   }
+
+  const { instalarLogSemParametros } = await import("@/lib/log-sem-parametros");
+  instalarLogSemParametros();
+}
+
+/**
+ * Exceção que escapou de uma tela, ação ou rota. O Next já a escreve no log
+ * (sem os parâmetros de consulta, pelo filtro acima); aqui ela só conta para
+ * o alerta de erros recorrentes (V2-AUD-02).
+ */
+export async function onRequestError() {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  try {
+    const { contarErro } = await import("@/lib/contadores-de-seguranca");
+    await contarErro();
+  } catch { /* contar não pode virar outro erro */ }
 }

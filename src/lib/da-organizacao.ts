@@ -31,6 +31,44 @@ export async function existeNaOrganizacao(
   return linhas.length === 1;
 }
 
+/**
+ * A organização da operação, tirada do contexto da SESSÃO (ou do token) — nunca
+ * do formulário. Sem ela a operação de domínio não roda: um `ctx.orgId` nulo
+ * gravaria a linha sem dono, ou deixaria o filtro `organization_id = null`
+ * casar com nada e a verificação de "linha alterada" passar em branco.
+ */
+export function orgDoContexto(ctx: { orgId?: number | null }): number {
+  const org = ctx.orgId;
+  if (org == null || !Number.isSafeInteger(org) || org <= 0) {
+    throw new Error("Contexto da organização ausente.");
+  }
+  return org;
+}
+
+/**
+ * Operação da PLATAFORMA (criar ou desativar organização, identidade visual
+ * global): só o superadministrador. A action já passa por `exigirPlataforma`;
+ * a função de domínio confere de novo pelo contexto, para que outra porta de
+ * entrada (rota, script, ação nova) não a alcance sem a mesma regra
+ * (V2-RBAC-02, 17/12/2026).
+ */
+export function exigirContextoDaPlataforma(ctx: { isSuperAdmin?: boolean | null }): void {
+  if (ctx.isSuperAdmin !== true) {
+    throw new Error("Só a administração da plataforma faz esta operação.");
+  }
+}
+
+/**
+ * Confere que um UPDATE/DELETE com `.returning()` mexeu em exatamente uma
+ * linha. Zero linhas = o registro não é desta organização, foi desativado ou
+ * mudou de estado no meio do caminho (concorrência); dentro de `withAudit` o
+ * erro desfaz a transação inteira.
+ */
+export function exigirUmaLinha<T>(linhas: T[], mensagem = "Registro não encontrado nesta organização."): T {
+  if (linhas.length !== 1) throw new Error(mensagem);
+  return linhas[0];
+}
+
 /** Como `existeNaOrganizacao`, mas recusa com a mensagem dada. */
 export async function exigirDaOrganizacao(
   tabela: TabelaDaOrganizacao, id: number | null | undefined, orgId: number,

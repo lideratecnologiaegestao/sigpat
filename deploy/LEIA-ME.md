@@ -183,6 +183,21 @@ O vigia chama `POST /api/cron/auditoria` a cada 5 min. Com o item mais antigo da
 
 Nada se perde enquanto isso: a fila guarda tudo e esvazia sozinha quando o envio volta.
 
+### Alertas de segurança
+
+A mesma chamada roda os alertas de segurança (V2-AUD-02, lista e limiares em
+`docs/security/SECURITY_HARDENING_V2.md`, seção V2-AUD). Cada alerta novo:
+
+- vira uma linha `[SIGPAT][alerta-seguranca]` no log do contêiner do app;
+- chega ao sino de cada conta da plataforma;
+- vai por e-mail para `SECURITY_ALARM_EMAIL` (ou, na falta dele, `AUDIT_ALARM_EMAIL`), se houver SMTP.
+
+Se a trilha não puder ser lida, a execução também termina com **503**.
+
+```bash
+docker logs sigpat-app 2>&1 | grep 'alerta-seguranca' | tail -20
+```
+
 **Instalar o vigia** (a produção já recebe pelo `publicar.sh`; no HML, à mão):
 
 ```bash

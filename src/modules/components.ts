@@ -117,7 +117,7 @@ export async function removeComponent(ctx: AuditContext, assignmentId: number) {
 
     await tx.update(componentAssets)
       .set({ removedAt: new Date(), removedBy: ctx.userId ?? null, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-      .where(eq(componentAssets.id, assignmentId));
+      .where(and(eq(componentAssets.organizationId, ctx.orgId!), eq(componentAssets.id, assignmentId)));
   });
 }
 
