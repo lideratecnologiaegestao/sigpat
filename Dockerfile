@@ -33,7 +33,11 @@ RUN DATABASE_URL=postgres://build:build@127.0.0.1:1/build npm run build \
  && npm prune --omit=dev --no-audit --no-fund
 
 FROM base AS runtime
+# `upgrade`: a imagem oficial do Node demora a receber as correções de
+# segurança do Debian (glibc, zstd, shadow...). Sem ele a imagem sai com pacote
+# vulnerável que já tem versão corrigida no repositório.
 RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends postgresql-client-17 tini \
  && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \

@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       # No PR: só os commits novos, e bloqueia. No agendamento: o histórico
@@ -44,16 +44,20 @@ jobs:
       # credencial — apagar do histórico não a desfaz).
       - name: Commits do PR
         if: github.event_name == 'pull_request'
+        # O nome do ramo vai por variável de ambiente, não interpolado no script:
+        # `${{ }}` dentro de `run:` vira texto do shell antes de rodar.
+        env:
+          RAMO_BASE: ${{ github.base_ref }}
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:latest \
-            git --redact --no-banner --log-opts="origin/${{ github.base_ref }}..HEAD" .
+            git --redact --no-banner --log-opts="origin/${RAMO_BASE}..HEAD" .
       - name: Histórico inteiro (relatório)
         if: github.event_name != 'pull_request'
         continue-on-error: true
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:latest \
             git --redact --no-banner --report-format sarif --report-path gitleaks.sarif .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always() && github.event_name != 'pull_request'
         with:
           name: gitleaks
@@ -65,8 +69,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -88,7 +92,7 @@ jobs:
       - name: SBOM (CycloneDX, só produção)
         if: always()
         run: npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: dependencias
@@ -104,7 +108,7 @@ jobs:
     timeout-minutes: 15
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Semgrep (regras públicas, sem envio de métricas)
         run: |
           docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:latest \
@@ -113,7 +117,7 @@ jobs:
               --config p/secrets --config p/owasp-top-ten \
               --exclude src/conteudo --exclude tests \
               --sarif --output semgrep.sarif
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: semgrep
@@ -127,7 +131,7 @@ jobs:
     continue-on-error: true
     # a imagem leva alguns minutos para compilar: só no agendamento e à mão
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Repositório — dependências, configuração e segredos
         run: |
           docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:latest \
@@ -142,7 +146,7 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out" \
             aquasec/trivy:latest image --severity HIGH,CRITICAL \
             --format json --output /out/trivy-imagem.json sigpat:verificacao
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: trivy
@@ -167,7 +171,7 @@ jobs:
           mkdir -p zap && chmod 777 zap
           docker run --rm -v "$PWD/zap:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py -t "$ALVO" -I -J zap.json -r zap.html
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: zap
