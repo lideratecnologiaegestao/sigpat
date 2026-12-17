@@ -125,7 +125,7 @@ export async function receberFoto(token: string, arquivo: File, ordem?: number):
   // roteiro + folga para refazer (SEC-25). O conteúdo da imagem é conferido
   // pelos bytes em `saveUpload`.
   const teto = Math.max(1, sessao.itens.length) + FOLGA_DE_ENVIOS;
-  if (!(await consumir(`captura:${token}`, teto, VALIDADE_MIN * 60_000))) {
+  if ((await consumir(`captura:${token}`, teto, VALIDADE_MIN * 60_000)).bloqueado) {
     throw new Error("Limite de envios deste QR Code atingido. Gere um novo na tela do computador.");
   }
 
