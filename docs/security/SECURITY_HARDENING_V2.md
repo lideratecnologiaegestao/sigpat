@@ -17,6 +17,13 @@ Regras desta etapa:
 - nenhum controle desligado para um teste passar;
 - um commit por grupo de alterações.
 
+Resumo para decidir a publicação:
+
+- [SECURITY_REMEDIATION_MATRIX.json](SECURITY_REMEDIATION_MATRIX.json): os 48 achados, com arquivo,
+  linha, evidência, correção, commit, teste e risco residual de cada um;
+- [RESIDUAL_RISKS.md](RESIDUAL_RISKS.md): o que continua exposto e por quê;
+- [SECURITY_RELEASE_CHECKLIST.md](SECURITY_RELEASE_CHECKLIST.md): HML, validação e produção, passo a passo.
+
 ## Checklist de progresso
 
 Este checklist é atualizado a cada commit.
@@ -302,7 +309,7 @@ Feita em 17/12/2026 com o token já autorizado (só leitura) e pela borda, sem a
 | ID | Achado | Situação |
 |---|---|---|
 | V2-CF-01 | Sem `/.well-known/security.txt` | **Pendente de decisão:** qual contato publicar (e-mail ou formulário que alguém leia). Com o contato, é um arquivo estático |
-| V2-CF-02 | HML alcançável pela rede local sem o Cloudflare | Recomendação: publicar o nginx do HML só em `127.0.0.1`, ou exigir o túnel. Mudança no servidor: com aprovação |
+| V2-CF-02 | HML alcançável pela rede local sem o Cloudflare. A porta 3140 é publicada de propósito: o nginx do `192.168.130.1` encaminha o HML para ela | Recomendação: no firewall do `.4`, liberar a 3140 só para o `192.168.130.1`. Mudança no servidor: com aprovação |
 | V2-CF-03 | HSTS do app (1 ano) diferente da zona (180 dias) | Baixo. A zona vale para todos os sistemas: decidir na auditoria da zona |
 | V2-CF-04 | Eventos de segurança da borda não verificáveis com o token atual | Recomendação: token só leitura com `Analytics:Read`, ou conferência periódica no painel |
 
