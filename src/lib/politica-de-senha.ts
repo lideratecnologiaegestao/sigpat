@@ -23,7 +23,7 @@ export const SENHA_MAXIMO = 256;
 const COMUNS = new Set([
   "123456789012", "1234567890123", "12345678901234", "123456123456", "111111111111", "000000000000",
   "123123123123", "qwertyuiop12", "qwertyuiopas", "qwerty123456", "1q2w3e4r5t6y", "1qaz2wsx3edc",
-  "password1234", "password12345", "passwordpassword", "senha1234567", "senhasenha12", "senha12345678",
+  "password1234", "password12345", "passwordpassword", "senha1234567", "senhasenha12", "senha12345678", // gitleaks:allow (lista de senhas FRACAS que o sistema recusa, não é segredo)
   "mudar1234567", "mudarasenha1", "trocarasenha", "admin1234567", "administrador", "administrator",
   "iloveyou1234", "abc123456789", "abcdefghijkl", "aaaaaaaaaaaa", "welcome12345", "bemvindo1234",
   "patrimonio123", "patrimonio2026", "patrimonio2025", "sigpat123456", "sigpatsigpat", "brasil123456",
