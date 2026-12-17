@@ -1,8 +1,37 @@
 # Cloudflare e infraestrutura: configuração manual
 
-O que o código **não** resolve e precisa ser configurado à mão no painel da Cloudflare e no
-servidor. Nada disto foi aplicado por esta branch: cada item é uma recomendação para quem opera,
-com a ordem sugerida.
+O que o código **não** resolve e precisa ser configurado no painel da Cloudflare e no servidor.
+
+## 0. Situação em 16/12/2026
+
+A zona `lidera.app.br` está no plano **Free** e é compartilhada com outros sistemas. Por isso,
+só foi aplicado o que pode ser restrito ao host `sigpat.lidera.app.br`. Ajustes que valem para a
+zona inteira (WAF gerenciado, Bot Fight Mode, modo SSL) ficaram de fora de propósito: ligá-los
+afeta webhooks, apps e portais dos outros sistemas.
+
+| Item | Situação | Conferência feita de fora |
+|---|---|---|
+| TLS mínimo 1.2, Always Use HTTPS, HSTS | já estava assim | TLS 1.0/1.1 recusados; `http://` → 301; HSTS presente |
+| Bloquear métodos fora de `GET, POST, HEAD, OPTIONS` (§3) | **aplicado** | PUT, DELETE e PATCH → 403; GET e HEAD → 200 |
+| Bloquear `/api/cron/*` vindo de fora (§3) | **aplicado** | `POST /api/cron/run` → 403; o vigia interno continua respondendo `ok` |
+| Limite de taxa em login, recuperação e entrada do app (§4) | **aplicado, com limite do Free** | 20 POSTs seguidos: os 3 últimos → 429; normal após 10 s |
+| Regra de cache (§5) | pendente | o token de API usado não tem permissão para regras de cache |
+| Cache Deception Armor (§5) | indisponível | só nos planos pagos |
+| WAF gerenciado, Bot Fight Mode (§3) | não aplicado | valem para a zona inteira; decidir junto com os outros sistemas |
+| Zero Trust, alertas, Logpush (§7, §8) | não aplicado | dependem de decisão de quem opera |
+
+Onde ficam as regras aplicadas, para conferir ou desfazer:
+
+- **Security › WAF › Custom rules:** duas regras com o nome começando por `SIGPAT:`, ambas com
+  `http.host eq "sigpat.lidera.app.br"` na expressão.
+- **Security › WAF › Rate limiting rules:** o plano Free aceita **uma** regra só, e ela já
+  protegia o login da plataforma. Os caminhos do SIGPAT entraram nela como um `or`, com o host
+  na expressão. O limite é o da regra: 15 requisições por 10 s por IP, bloqueio de 10 s. A
+  tabela do §4 vale para quando o plano permitir regras próprias.
+
+O limite da própria aplicação (no banco, por IP e por conta) continua sendo a barreira principal.
+
+As seções abaixo são a recomendação completa, na ordem sugerida.
 
 ## 1. Como o tráfego chega hoje
 
@@ -59,13 +88,16 @@ Complementa o limite da aplicação (que está no banco, por IP e por conta):
 As Server Actions vão para o caminho da própria página (`POST /login` com o cabeçalho
 `Next-Action`). A regra deve casar o caminho e o método, não um `/api`.
 
+No plano Free a regra só aceita período e bloqueio de 10 s, e há uma regra por zona (ver §0).
+
 ## 5. Cache
 
 - **Não** criar regra "Cache Everything" para o domínio do SIGPAT. As respostas autenticadas
   saem com `Cache-Control: no-store, private` (SEC-18), mas uma regra de cache forçada pode
   ignorar isso em alguns modos.
 - Pode cachear: `/_next/static/*` (imutável, já vem com `max-age` longo) e `/favicon.ico`.
-- *Cache Deception Armor:* ligar.
+- *Cache Deception Armor:* ligar (planos pagos). No Free, o equivalente é uma regra de cache
+  que ignora o cache para o host do SIGPAT, exceto `/_next/static/*` e `/favicon.ico`.
 
 ## 6. Cabeçalhos
 
