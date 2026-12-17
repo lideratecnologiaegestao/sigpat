@@ -34,9 +34,9 @@ Este checklist é atualizado a cada commit.
 - [x] **RLS, prova de conceito** (§6): piloto em `people` só no banco de teste, com papel comum; plano em fases. Nada aplicado em HML nem em produção. Ver [RLS_MIGRATION_PLAN.md](RLS_MIGRATION_PLAN.md)
 - [x] **Autenticação avançada** (§8): MFA da plataforma (V2-MFA-01), política de senha única (V2-AUTH-01); Argon2, TOTP RFC 6238 com passo único e sessão revogável já existiam. Ver [AUTHENTICATION_HARDENING.md](AUTHENTICATION_HARDENING.md)
 - [x] **Recuperação de senha** (§9): já tinha token de 32 bytes com hash, 30 min, uso único e derrubada de sessões; entrou a política de senha com o e-mail da conta e o bloqueio de link para organização desativada (V2-AUTH-02)
-- [ ] APIs e integrações, inventário de `src/app/api` (§10)
-- [ ] CSP e navegador (§11)
-- [ ] Arquivos (§12)
+- [x] **APIs e integrações** (§10): inventário das 29 rotas abaixo; toda rota exige credencial ou está numa lista de 6 exceções com motivo, conferida por teste. Ver V2-API abaixo
+- [x] **CSP e navegador** (§11), fase de observação: política com nonce e sem `unsafe-inline` em modo relatório (V2-CSP-01). A política que vale não mudou; a troca depende dos relatos do HML e da produção
+- [x] **Arquivos** (§12): rota pública da identidade visual sem SVG e com CSP `sandbox` (V2-ARQ-01); teto de envios da captura por QR, que nunca bloqueava, corrigido (V2-ARQ-02)
 - [x] **Dependências e supply chain** (§13): Vitest 4.1.12, imagens da CI por digest, `npm audit fix`. Ver [SUPPLY_CHAIN_SECURITY.md](SUPPLY_CHAIN_SECURITY.md)
 - [x] **Contêineres** (§14): `no-new-privileges`, `cap_drop` e limites, validados com `docker compose config`; validação funcional no HML. Ver [CONTAINER_HARDENING.md](CONTAINER_HARDENING.md)
 - [ ] Cloudflare (§15)
@@ -162,3 +162,66 @@ controle dele é o MFA obrigatório (§2/§8).
 A revisão de SEC-10/11/13/14/20 na trilha, só leitura, está em [INCIDENT_REVIEW.md](INCIDENT_REVIEW.md).
 Nenhuma das cinco teve como ser explorada em produção, porque a instalação nunca teve conta de
 cliente nem segunda organização. Nenhuma chave foi girada.
+
+### V2-API: inventário de `src/app/api` (§10)
+
+| Rota | Métodos | Credencial | Autorização além da credencial |
+|---|---|---|---|
+| `backups/[nome]` | GET | sessão | só superadministrador (com MFA, V2-MFA-01) |
+| `branding/[tipo]` | GET | **pública** | só JPEG/PNG/GIF/WebP, CSP `sandbox` (V2-ARQ-01) |
+| `buscar/bens` | GET | sessão | `asset:view` |
+| `captura` | POST | sessão | origem conferida; destino da organização e ao alcance de quem abre (`recusaDeArea`) |
+| `captura/[token]` | GET | sessão | só quem abriu, na organização dele |
+| `captura/[token]` | POST | **token do QR** | prazo de 15 min, teto por token e por endereço (V2-ARQ-02) |
+| `cron/auditoria`, `cron/run` | POST | segredo do cron | bloqueadas também no Cloudflare |
+| `csp-relatorio` | POST | **pública** | nada vai ao banco; teto de 8 KB e de 120 relatos por endereço em 10 min (V2-CSP-01) |
+| `inventario/count` | POST | sessão | `asset:audit` |
+| `media/[...path]` | GET | sessão | arquivo da organização de quem pede (ver risco residual R-API-01) |
+| `painel/eventos` | GET | sessão | só as chaves dos cartões do próprio painel; teto de conexões |
+| `relatorios/[key]` | GET | sessão | permissão do relatório e `report:export` |
+| `scan` | POST | sessão | `asset:view` e recorte por área |
+| `termos/[id]/pdf` | GET | sessão | dono do termo ou quem enxerga o item (`recusaDoTermo`) |
+| `tombos/faixa` | GET | sessão | `asset:create` |
+| `v1/assets`, `v1/reports/[key]`, `v1/summary`, `v1/tags/[code]/resolve` | GET | token de API | escopo do token |
+| `v1/rede/entrar` | POST | **pública** | é o login do app; teto por endereço |
+| `v1/rede/entrar/codigo` | POST | **pública** | 2ª etapa; desafio de uso único |
+| `v1/rede/*` (6 rotas) | GET/POST | token da instalação | organização ativa (V2-RBAC-05); teto por instalação |
+| `v1/scan/batch` | POST | dispositivo ou sessão | `asset:view`/`asset:audit` |
+| `webhook-echo` | POST | **pública** | 404 em produção |
+
+A tabela é conferida pelo `tests/guarda-plataforma.test.ts`: rota nova sem `getSession`/`apiAuth`/
+`autenticar`/`segredoConfere`, e fora da lista de exceções com motivo, quebra a CI.
+
+**R-API-01** (risco residual, baixo): `/api/media` confere que o arquivo é da organização de quem
+pede, mas não a área nem a permissão. Dentro da mesma organização, quem conhece o número de um bem
+de outra área pode abrir a foto de entrega dele. Não há dado de outra organização em jogo.
+
+### V2-ARQ e V2-CSP: arquivos e navegador (§11, §12)
+
+| ID | Achado | Correção | Teste |
+|---|---|---|---|
+| V2-ARQ-01 | `/api/branding` é pública e servia `.svg`. Um SVG com script, aberto direto, roda na origem do SIGPAT. O envio já recusava SVG pela assinatura do arquivo (SEC-16), e HML e produção não têm identidade gravada | SVG fora da lista; branding e mídia respondem com `Content-Security-Policy: default-src 'none'; sandbox` e `nosniff` | `tests/seguranca-arquivos-e-rotas.test.ts` |
+| V2-ARQ-02 | O limitador devolve `{ bloqueado }`, e a captura testava `!(await consumir(...))`. Um objeto nunca é falso, então o teto de envios por QR Code (SEC-25) e o teto por endereço **nunca bloquearam**. Entrou no #37 e está em produção desde 16/12. Na produção não houve uso de captura por terceiros (só o superadministrador tem conta) | As duas chamadas leem `.bloqueado`; trava estática para qualquer chamador futuro | `tests/integracao/concorrencia-e-chaves.test.ts` (falha no código antigo: o 7º envio entrava), `tests/csp-relatorio.test.ts` |
+| V2-CSP-01 | A CSP que vale tem `'unsafe-inline'` em `script-src`. Um XSS refletido rodaria | Política sem `unsafe-inline`, com nonce por requisição e `'strict-dynamic'`, mais o hash do script do tema, **em modo relatório**. Os relatos chegam em `/api/csp-relatorio` e viram uma linha no log do contêiner, sem a consulta da URL. A política que vale não mudou | `tests/csp-relatorio.test.ts` |
+
+Como fica a CSP agora:
+
+- **Vale (bloqueia):** a de `next.config.mjs`, igual a antes.
+- **Em observação (só relata):** a do `src/middleware.ts`, só em produção (o modo de desenvolvimento
+  do Next usa `eval`). Fora do `script-src`, é a mesma política, e o teste confere isso.
+- O Next marca os próprios scripts com o nonce que lê do cabeçalho de política **da requisição**. O
+  middleware descarta qualquer política mandada pelo cliente e põe a sua.
+
+Para trocar uma pela outra:
+
+1. Publicar no HML e navegar pelas telas principais (entrar, 2ª etapa, bens, inventário, captura,
+   relatórios, painel, configurações).
+2. Contar os relatos: `docker logs <app> 2>&1 | grep csp-relato`.
+3. Se houver relato, investigar a causa. Páginas pré-renderizadas no build não recebem nonce e são
+   suspeitas naturais.
+4. Repetir na produção por alguns dias de uso real.
+5. Sem relatos, mover a política do middleware para o cabeçalho que vale e tirar `'unsafe-inline'`
+   do `next.config.mjs`. Isso fica num commit próprio, com aprovação.
+
+O `'unsafe-inline'` de `style-src` fica: o React escreve `style=""` em vários componentes, e tirá-lo
+exige outra rodada.

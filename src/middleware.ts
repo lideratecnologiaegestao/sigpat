@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { COOKIE_DA_SESSAO } from "@/lib/session";
 import { decidirTela } from "@/lib/porteiro";
+import { HASH_DO_TEMA } from "@/lib/tema-inicial";
 
 /**
  * Telas que existem sem sessão. Tudo o mais dentro do sistema exige entrar —
@@ -15,12 +16,56 @@ const PUBLICAS = ["/login", "/recuperar", "/termos", "/captura", "/api", "/p/"];
 /** Cabeçalho interno com o caminho pedido. O que vier do cliente é descartado. */
 const ROTA = "x-sigpat-rota";
 
+const CSP_RELATORIO = "content-security-policy-report-only";
+
+/**
+ * Política de conteúdo SEM `unsafe-inline` nos scripts, em MODO RELATÓRIO
+ * (V2-CSP-01, 17/12/2026). A que vale continua em next.config.mjs, com
+ * `unsafe-inline`: a missão proíbe tirá-lo sem provar que o Next segue
+ * funcionando. Esta não bloqueia nada — o navegador só relata, em
+ * /api/csp-relatorio, o que ela teria barrado. Sem relato por um período no
+ * HML e na produção, ela troca de lugar com a atual.
+ *
+ * O nonce vai também no cabeçalho da REQUISIÇÃO: é de lá que o Next o lê para
+ * marcar os próprios scripts. O script do tema entra pelo hash.
+ * Só em produção: o modo de desenvolvimento do Next precisa de `eval`.
+ */
+function politicaEmRelatorio(): string | null {
+  if (process.env.NODE_ENV !== "production") return null;
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${HASH_DO_TEMA}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "media-src 'self' blob:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "report-uri /api/csp-relatorio",
+  ].join("; ");
+}
+
 export async function middleware(req: NextRequest) {
+  const csp = politicaEmRelatorio();
+  const res = await responder(req, csp);
+  if (csp) res.headers.set(CSP_RELATORIO, csp);
+  return res;
+}
+
+async function responder(req: NextRequest, csp: string | null): Promise<NextResponse> {
   const { pathname } = req.nextUrl;
   const cabecalhos = new Headers(req.headers);
   // o layout confia neste cabeçalho: o cliente não escolhe o valor
   cabecalhos.delete(ROTA);
   cabecalhos.delete("x-sigpat-exigida");
+  // nem o nonce: o Next o tira do cabeçalho de política da requisição
+  cabecalhos.delete("content-security-policy");
+  cabecalhos.delete(CSP_RELATORIO);
+  if (csp) cabecalhos.set(CSP_RELATORIO, csp);
 
   // casamento por segmento: `/termosX` ou `/apiX` não são públicas (V2-RBAC-01)
   const publica = PUBLICAS.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));

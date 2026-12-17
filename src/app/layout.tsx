@@ -2,6 +2,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { PwaRegister } from "@/components/pwa-register";
+import { TEMA_INICIAL } from "@/lib/tema-inicial";
 
 export const metadata: Metadata = {
   title: "SIGPAT — Gestão de Patrimônio",
@@ -25,12 +26,10 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const themeInit = `(function(){try{var t=localStorage.getItem('sigpat-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();`;
-
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeInit }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: TEMA_INICIAL }} /></head>
       <body className="min-h-screen antialiased">{children}<PwaRegister /></body>
     </html>
   );
