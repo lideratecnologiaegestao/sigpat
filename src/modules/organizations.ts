@@ -8,6 +8,7 @@ import { DEFAULT_TERM } from "@/lib/term";
 import { semearPlanoDeContas } from "@/db/seed-plano";
 import { semearTipos } from "@/db/seed-tipos";
 import { aplicarPerfis } from "@/db/perfis";
+import { exigirContextoDaPlataforma } from "@/lib/da-organizacao";
 
 /**
  * Papéis que não são perfil: o super-admin (de quem opera a plataforma) e o
@@ -39,6 +40,7 @@ export async function createOrganization(
     admin?: { name: string; email: string; password: string };
   },
 ) {
+  exigirContextoDaPlataforma(ctx);
   const natureza = (data.naturezaJuridica ?? "outra") as NonNullable<typeof organizations.$inferInsert.naturezaJuridica>;
   const regime = (data.regimeTributario ?? "simples") as NonNullable<typeof organizations.$inferInsert.regimeTributario>;
   // hash fora da transação (operação CPU-bound)
@@ -114,6 +116,7 @@ export async function createOrganization(
 }
 
 export async function softDeleteOrganization(ctx: AuditContext, id: number) {
+  exigirContextoDaPlataforma(ctx);
   return withAudit(ctx, async (tx) => {
     await tx.update(organizations).set({ deletedAt: new Date(), deletedBy: ctx.userId ?? null, isActive: false, updatedBy: ctx.userId ?? null })
       .where(eq(organizations.id, id));

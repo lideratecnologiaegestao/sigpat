@@ -22,7 +22,8 @@ export async function middleware(req: NextRequest) {
   cabecalhos.delete(ROTA);
   cabecalhos.delete("x-sigpat-exigida");
 
-  const publica = PUBLICAS.some((p) => pathname === p || pathname.startsWith(p));
+  // casamento por segmento: `/termosX` ou `/apiX` não são públicas (V2-RBAC-01)
+  const publica = PUBLICAS.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));
   if (publica) return NextResponse.next({ request: { headers: cabecalhos } });
 
   // O caminho segue num cabeçalho porque o layout, que mostra o aviso de "sem

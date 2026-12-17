@@ -46,6 +46,19 @@ export function orgDoContexto(ctx: { orgId?: number | null }): number {
 }
 
 /**
+ * Operação da PLATAFORMA (criar ou desativar organização, identidade visual
+ * global): só o superadministrador. A action já passa por `exigirPlataforma`;
+ * a função de domínio confere de novo pelo contexto, para que outra porta de
+ * entrada (rota, script, ação nova) não a alcance sem a mesma regra
+ * (V2-RBAC-02, 17/12/2026).
+ */
+export function exigirContextoDaPlataforma(ctx: { isSuperAdmin?: boolean | null }): void {
+  if (ctx.isSuperAdmin !== true) {
+    throw new Error("Só a administração da plataforma faz esta operação.");
+  }
+}
+
+/**
  * Confere que um UPDATE/DELETE com `.returning()` mexeu em exatamente uma
  * linha. Zero linhas = o registro não é desta organização, foi desativado ou
  * mudou de estado no meio do caminho (concorrência); dentro de `withAudit` o
