@@ -75,6 +75,12 @@ ssh "$HOST" "cd $DESTINO && docker compose run --rm -T auditoria-migracao"
 echo "→ subindo"
 ssh "$HOST" "cd $DESTINO && docker compose up -d && docker compose ps --format 'table {{.Name}}\t{{.Status}}'"
 
+# O `up -d` não recria o nginx quando só o arquivo de configuração mudou: sem
+# o reload ele continuaria com a configuração antiga em memória. `nginx -t`
+# antes, para uma configuração quebrada não derrubar o que está no ar.
+echo "→ nginx: conferindo e recarregando a configuração"
+ssh "$HOST" "cd $DESTINO && docker compose exec -T nginx nginx -t -q && docker compose exec -T nginx nginx -s reload"
+
 # Uma vez só, na primeira publicação com a AUD-05; depois diz onde a trilha
 # antiga ficou e não faz nada. Se a conferência falhar, a tabela antiga só não
 # é renomeada: a trilha nova já corre pela fila.

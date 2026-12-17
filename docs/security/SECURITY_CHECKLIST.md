@@ -44,7 +44,7 @@ SEC-40 a SEC-48 foram fechados no PR #38 (SECURITY_AUDIT.md §3, "Fechados no PR
 | Prioridade | Item | Ref. |
 |---|---|---|
 | 1 | Decidir se quem ativou o 2FA antes do PR #38 recadastra o autenticador: a semente antiga segue legível na trilha já gravada, que é imutável | SEC-40, "Decisão" |
-| 2 | Depois da triagem: Semgrep e Trivy passam a **bloquear** em severidade alta | SECURITY_TESTS.md §3 |
+| 2 | Triagem feita em 16/12 (SECURITY_TESTS.md §3.1). Falta: Semgrep e Trivy passarem a **bloquear** em severidade alta | SECURITY_TESTS.md §3.1 |
 | 3 | RLS como segunda barreira e chaves estrangeiras compostas `(organization_id, id)` | MULTI_TENANT_SECURITY.md §3 |
 | 4 | Exigir 2FA (não só oferecer) para papéis administrativos | THREAT_MODEL.md §6 |
 | 5 | Configurações da Cloudflare | CLOUDFLARE_HARDENING.md |

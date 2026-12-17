@@ -46,7 +46,7 @@ export function estaCifrado(valor: string | null | undefined): boolean {
 /** Cifra `texto` ligado ao `contexto` (ex.: `totp:<userId>`). */
 export function cifrar(texto: string, contexto: string): string {
   const iv = crypto.randomBytes(IV_BYTES);
-  const c = crypto.createCipheriv("aes-256-gcm", chave(), iv);
+  const c = crypto.createCipheriv("aes-256-gcm", chave(), iv, { authTagLength: TAG_BYTES });
   c.setAAD(Buffer.from(contexto, "utf8"));
   const corpo = Buffer.concat([c.update(texto, "utf8"), c.final()]);
   return PREFIXO + Buffer.concat([iv, c.getAuthTag(), corpo]).toString("base64url");
@@ -68,7 +68,7 @@ export function decifrar(valor: string, contexto: string): string {
   const iv = bruto.subarray(0, IV_BYTES);
   const tag = bruto.subarray(IV_BYTES, IV_BYTES + TAG_BYTES);
   const corpo = bruto.subarray(IV_BYTES + TAG_BYTES);
-  const d = crypto.createDecipheriv("aes-256-gcm", chave(), iv);
+  const d = crypto.createDecipheriv("aes-256-gcm", chave(), iv, { authTagLength: TAG_BYTES });
   d.setAAD(Buffer.from(contexto, "utf8"));
   d.setAuthTag(tag);
   return Buffer.concat([d.update(corpo), d.final()]).toString("utf8");
