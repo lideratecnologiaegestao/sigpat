@@ -7,6 +7,7 @@ import { passwordResets, users, organizations } from "@/db/schema";
 import { registrarEvento } from "@/db/evento";
 import { revogarAcessosDaPessoa } from "@/modules/sessoes";
 import { withAudit } from "@/db/context";
+import { exigirSenhaValida } from "@/lib/politica-de-senha";
 
 /** Validade do link enviado por e-mail. */
 export const VALIDADE_MIN = 30;
@@ -37,7 +38,8 @@ export async function criarPedido(email: string, ip: string | null): Promise<Ped
     organizacao: organizations.name,
   })
     .from(users)
-    .leftJoin(organizations, eq(organizations.id, users.organizationId))
+    // organização desativada não recebe link (V2-AUTH-02): ninguém entraria com ele
+    .innerJoin(organizations, and(eq(organizations.id, users.organizationId), isNull(organizations.deletedAt)))
     .where(eq(users.email, email.trim().toLowerCase())))
     .filter((u) => !u.deletedAt && u.activated);
 
@@ -85,8 +87,9 @@ export async function redefinir(token: string, novaSenha: string, ip: string | n
   const pedido = await validarToken(token);
   if (!pedido) return false;
 
+  const [u] = await db.select({ orgId: users.organizationId, email: users.email }).from(users).where(eq(users.id, pedido.userId));
+  exigirSenhaValida(novaSenha, { email: u?.email });
   const passwordHash = await hash(novaSenha);
-  const [u] = await db.select({ orgId: users.organizationId }).from(users).where(eq(users.id, pedido.userId));
 
   const usado = await withAudit({ userId: pedido.userId, orgId: u?.orgId ?? null, ip, requestId: "reset:use" }, async (tx) => {
     // Queima o link ANTES de trocar a senha, e só se ninguém o queimou: dois

@@ -133,12 +133,50 @@ intervenção em produção e pede a aprovação do responsável, como qualquer 
 
 **Testes.** `tests/integracao/revogacao-global.test.ts`.
 
-## 5. Ainda aberto nesta etapa
+## 5. Política de senha (V2-AUTH-01)
 
-Itens do §8 da missão que este documento ainda não cobre:
+**Antes.** Cada porta tinha a sua regra:
 
-- política de senha;
-- recuperação de senha (§9);
-- a conta simples da tela de acesso ("desafio"), que não é segundo fator.
+- 6 caracteres para criar usuário e o administrador de organização nova;
+- 8 caracteres para redefinir pelo link;
+- sem teto na criação;
+- nenhuma barreira a senha comum.
 
-O progresso está no checklist de [SECURITY_HARDENING_V2.md](SECURITY_HARDENING_V2.md).
+Senha de administrador com menos de 6 caracteres fazia o administrador **sumir em silêncio**: a
+organização nascia sem ninguém dentro.
+
+**Agora.** `src/lib/politica-de-senha.ts` é a regra única. Ela segue o NIST SP 800-63B:
+
+- de **12 a 256** caracteres;
+- recusa senhas da lista das mais usadas e um único caractere repetido;
+- recusa a senha que contém o e-mail da conta;
+- **não** exige maiúscula, número ou símbolo.
+
+A regra é conferida nas funções de domínio (`createUser`, `createOrganization`, `redefinir`) e
+mostrada nas telas. Vale para senha **nova**: quem já tem a sua continua entrando, e a regra pega
+na próxima troca.
+
+**Testes.** `tests/politica-de-senha.test.ts` e `tests/integracao/politica-de-senha.test.ts`.
+
+## 6. Recuperação de senha (§9)
+
+Já estava correto antes desta etapa:
+
+- token de 32 bytes aleatórios, guardado só como SHA-256;
+- validade de 30 minutos e uso único, queimado antes da troca, inclusive em envios simultâneos;
+- pedido novo invalida os anteriores;
+- limite por endereço e por e-mail;
+- resposta idêntica exista ou não a conta;
+- a troca derruba as sessões e os tokens do app.
+
+Mudou nesta etapa:
+
+- a senha nova passa pela política, com o e-mail da conta. Senha fraca **não** queima o link;
+- organização desativada não recebe link (V2-AUTH-02).
+
+## 7. Ainda aberto
+
+- A "conta" da tela de acesso (desafio aritmético, opção por organização) é proteção contra robô,
+  **não** segundo fator. Contas que precisam de 2º fator devem usar o autenticador.
+- MFA obrigatório para todos os usuários de uma organização (opção por organização) não foi
+  feito. Hoje é obrigatório só para a plataforma.

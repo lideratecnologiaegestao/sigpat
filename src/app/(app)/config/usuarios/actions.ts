@@ -12,7 +12,8 @@ const Schema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
   username: z.string().optional(),
-  password: z.string().min(6),
+  // a política inteira (V2-AUTH-01) é conferida no createUser, com o e-mail
+  password: z.string().min(1).max(256),
   roleId: z.string().optional(),
   locationId: z.string().optional(),
   departmentId: z.string().optional(),

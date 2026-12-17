@@ -31,14 +31,14 @@ Este checklist é atualizado a cada commit.
 
 ### P1
 
-- [ ] RLS: prova de conceito progressiva (§6)
-- [ ] Autenticação avançada: senha, MFA de superadmin, sessão, Argon2, RFC 6238 (§8)
-- [ ] Recuperação de senha (§9)
+- [x] **RLS, prova de conceito** (§6): piloto em `people` só no banco de teste, com papel comum; plano em fases. Nada aplicado em HML nem em produção. Ver [RLS_MIGRATION_PLAN.md](RLS_MIGRATION_PLAN.md)
+- [x] **Autenticação avançada** (§8): MFA da plataforma (V2-MFA-01), política de senha única (V2-AUTH-01); Argon2, TOTP RFC 6238 com passo único e sessão revogável já existiam. Ver [AUTHENTICATION_HARDENING.md](AUTHENTICATION_HARDENING.md)
+- [x] **Recuperação de senha** (§9): já tinha token de 32 bytes com hash, 30 min, uso único e derrubada de sessões; entrou a política de senha com o e-mail da conta e o bloqueio de link para organização desativada (V2-AUTH-02)
 - [ ] APIs e integrações, inventário de `src/app/api` (§10)
 - [ ] CSP e navegador (§11)
 - [ ] Arquivos (§12)
-- [ ] Dependências e supply chain (§13)
-- [ ] Contêineres (§14)
+- [x] **Dependências e supply chain** (§13): Vitest 4.1.12, imagens da CI por digest, `npm audit fix`. Ver [SUPPLY_CHAIN_SECURITY.md](SUPPLY_CHAIN_SECURITY.md)
+- [x] **Contêineres** (§14): `no-new-privileges`, `cap_drop` e limites, validados com `docker compose config`; validação funcional no HML. Ver [CONTAINER_HARDENING.md](CONTAINER_HARDENING.md)
 - [ ] Cloudflare (§15)
 - [ ] Auditoria e alertas (§16)
 - [ ] Backup e ransomware (§17)

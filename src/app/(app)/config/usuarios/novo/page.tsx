@@ -38,7 +38,7 @@ export default async function NovoUsuarioPage(
           <div className="sm:col-span-2"><Field label="Nome" htmlFor="name" required><Input id="name" name="name" required /></Field></div>
           <Field label="E-mail" htmlFor="email" required><Input id="email" name="email" type="email" required /></Field>
           <Field label="Usuário (login)" htmlFor="username"><Input id="username" name="username" /></Field>
-          <Field label="Senha" htmlFor="password" required hint="Mínimo 6 caracteres."><Input id="password" name="password" type="password" minLength={6} required /></Field>
+          <Field label="Senha" htmlFor="password" required hint="Mínimo 12 caracteres; nada de senha comum nem o próprio e-mail."><Input id="password" name="password" type="password" minLength={12} maxLength={256} required /></Field>
           <Field label="Papel" htmlFor="roleId">
             <Select id="roleId" name="roleId" defaultValue="">
               <option value="">—</option>

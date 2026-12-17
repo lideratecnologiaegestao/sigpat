@@ -9,6 +9,7 @@ import { semearPlanoDeContas } from "@/db/seed-plano";
 import { semearTipos } from "@/db/seed-tipos";
 import { aplicarPerfis } from "@/db/perfis";
 import { exigirContextoDaPlataforma } from "@/lib/da-organizacao";
+import { exigirSenhaValida } from "@/lib/politica-de-senha";
 
 /**
  * Papéis que não são perfil: o super-admin (de quem opera a plataforma) e o
@@ -43,6 +44,7 @@ export async function createOrganization(
   exigirContextoDaPlataforma(ctx);
   const natureza = (data.naturezaJuridica ?? "outra") as NonNullable<typeof organizations.$inferInsert.naturezaJuridica>;
   const regime = (data.regimeTributario ?? "simples") as NonNullable<typeof organizations.$inferInsert.regimeTributario>;
+  if (data.admin?.email) exigirSenhaValida(data.admin.password ?? "", { email: data.admin.email });
   // hash fora da transação (operação CPU-bound)
   const adminHash = data.admin?.email && data.admin.password ? await hash(data.admin.password) : null;
 

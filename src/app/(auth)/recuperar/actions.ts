@@ -5,6 +5,8 @@ import { after } from "next/server";
 import { criarPedido, redefinir, VALIDADE_MIN } from "@/modules/password-reset";
 import { enviarLinkRecuperacao } from "@/modules/mail-reset";
 import { consumir } from "@/lib/rate-limit";
+import { problemaDaSenha } from "@/lib/politica-de-senha";
+import { mensagemSegura } from "@/lib/resposta-api";
 
 export type RecuperarState = { ok?: boolean; error?: string };
 
@@ -43,14 +45,20 @@ export async function redefinirSenhaAction(_prev: RedefinirState, formData: Form
   const senha = String(formData.get("senha") ?? "");
   const repetir = String(formData.get("repetir") ?? "");
 
-  if (senha.length < 8) return { error: "A senha precisa ter ao menos 8 caracteres." };
-  if (senha.length > 256) return { error: "A senha pode ter no máximo 256 caracteres." };
+  // a política (V2-AUTH-01) também é conferida no módulo, com o e-mail da conta
+  const problema = problemaDaSenha(senha);
+  if (problema) return { error: problema };
   if (senha !== repetir) return { error: "As senhas não conferem." };
 
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconhecido";
 
-  const ok = await redefinir(token, senha, ip);
+  let ok: boolean;
+  try {
+    ok = await redefinir(token, senha, ip);
+  } catch (e) {
+    return { error: mensagemSegura(e) };
+  }
   if (!ok) return { error: `Este link não é mais válido (expira em ${VALIDADE_MIN} minutos ou já foi usado). Peça um novo.` };
 
   return {};
