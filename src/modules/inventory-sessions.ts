@@ -63,7 +63,7 @@ export async function countByTag(ctx: AuditContext, sessionId: number, tag: stri
     if (existing) {
       await tx.update(inventoryCounts)
         .set({ status: "found", countedBy: ctx.userId ?? null, countedAt: agora, updatedBy: ctx.userId ?? null, ...geoCols })
-        .where(eq(inventoryCounts.id, existing.id));
+        .where(and(eq(inventoryCounts.organizationId, ctx.orgId!), eq(inventoryCounts.id, existing.id)));
     } else {
       await tx.insert(inventoryCounts).values({
         organizationId: ctx.orgId!, sessionId, itemType: "asset", itemId: asset.id,
@@ -183,7 +183,7 @@ export async function contarLote(
     if (paraAtualizar.length) {
       await tx.update(inventoryCounts)
         .set({ status: "found", countedBy: ctx.userId ?? null, countedAt: agora, updatedBy: ctx.userId ?? null, ...geoCols })
-        .where(inArray(inventoryCounts.id, paraAtualizar));
+        .where(and(eq(inventoryCounts.organizationId, ctx.orgId!), inArray(inventoryCounts.id, paraAtualizar)));
     }
 
     // lidos fora do escopo da sessão entram como 'unexpected', para aparecerem na conciliação

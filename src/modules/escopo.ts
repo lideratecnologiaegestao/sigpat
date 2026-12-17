@@ -3,11 +3,12 @@ import { and, eq, isNull, or, inArray, sql, type SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
-  roleScopes, roles, userRoles, locations, departments, categories,
+  roleScopes, roles, userRoles, locations, departments, categories, companies,
   assets, vehicles, kits, accessories, consumables, components, realEstate, people, maintenances,
   reservas,
 } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
+import { exigirDaOrganizacao, orgDoContexto } from "@/lib/da-organizacao";
 import type { SessionPayload } from "@/lib/session";
 
 /**
@@ -446,9 +447,9 @@ export async function recortesDoGrupo(orgId: number, roleId: number) {
     local: locations.name, departamento: departments.name, categoria: categories.name,
   })
     .from(roleScopes)
-    .leftJoin(locations, eq(locations.id, roleScopes.locationId))
-    .leftJoin(departments, eq(departments.id, roleScopes.departmentId))
-    .leftJoin(categories, eq(categories.id, roleScopes.categoryId))
+    .leftJoin(locations, and(eq(locations.id, roleScopes.locationId), eq(locations.organizationId, roleScopes.organizationId)))
+    .leftJoin(departments, and(eq(departments.id, roleScopes.departmentId), eq(departments.organizationId, roleScopes.organizationId)))
+    .leftJoin(categories, and(eq(categories.id, roleScopes.categoryId), eq(categories.organizationId, roleScopes.organizationId)))
     .where(and(
       eq(roleScopes.organizationId, orgId),
       eq(roleScopes.roleId, roleId),
@@ -465,7 +466,7 @@ export async function adicionarRecorte(ctx: AuditContext, roleId: number, data: 
   companyId?: number | null; categoryId?: number | null;
   somenteLeitura?: boolean; descricao?: string | null;
 }) {
-  const org = ctx.orgId!;
+  const org = orgDoContexto(ctx);
   const vazio = data.locationId == null && data.departmentId == null
     && data.companyId == null && data.categoryId == null;
   // Vazio e de escrita seria o mesmo que não ter recorte. Vazio e só leitura é
@@ -481,6 +482,13 @@ export async function adicionarRecorte(ctx: AuditContext, roleId: number, data: 
   if (!papel) throw new Error("Grupo não encontrado.");
 
   return withAudit(ctx, async (tx) => {
+    // Cada dimensão do recorte é DESTA organização (V2-10). Até 17/12/2026 um
+    // id de local, departamento, empresa ou categoria de outra organização era
+    // gravado, e a tela do grupo mostrava o nome daquele registro alheio.
+    await exigirDaOrganizacao(locations, data.locationId ?? null, org, "Local não encontrado nesta organização.", tx);
+    await exigirDaOrganizacao(departments, data.departmentId ?? null, org, "Departamento não encontrado nesta organização.", tx);
+    await exigirDaOrganizacao(companies, data.companyId ?? null, org, "Empresa não encontrada nesta organização.", tx);
+    await exigirDaOrganizacao(categories, data.categoryId ?? null, org, "Categoria não encontrada nesta organização.", tx);
     // reviver em vez de duplicar: a chave única cobre ativo e inativo
     const [ja] = await tx.select({ id: roleScopes.id }).from(roleScopes)
       .where(and(
@@ -497,7 +505,7 @@ export async function adicionarRecorte(ctx: AuditContext, roleId: number, data: 
         descricao: data.descricao ?? null,
         deletedAt: null, deletedBy: null,
         updatedAt: new Date(), updatedBy: ctx.userId ?? null,
-      }).where(eq(roleScopes.id, ja.id));
+      }).where(and(eq(roleScopes.organizationId, org), eq(roleScopes.id, ja.id)));
       return ja.id;
     }
 

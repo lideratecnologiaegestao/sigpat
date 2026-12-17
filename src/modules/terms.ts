@@ -68,7 +68,7 @@ export async function saveNewVersion(ctx: AuditContext, key: string, body: strin
     if (!cur) throw new Error("Termo não encontrado");
 
     await tx.update(termTemplates).set({ isCurrent: false, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-      .where(eq(termTemplates.id, cur.id));
+      .where(and(eq(termTemplates.organizationId, ctx.orgId!), eq(termTemplates.id, cur.id)));
 
     await tx.insert(termTemplates).values({
       organizationId: ctx.orgId!, key, name: cur.name, version: cur.version + 1, body,

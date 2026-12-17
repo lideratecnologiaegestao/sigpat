@@ -24,7 +24,7 @@ Este checklist é atualizado a cada commit.
 ### P0
 
 - [x] **Frota, camada de serviço** (§3 da missão): commit `V2-FROTA`, testes em `tests/integracao/frota-isolamento.test.ts`
-- [ ] Auditoria multi-tenant global: inventário de mutações por id e camada de acesso seguro (§4)
+- [x] **Auditoria multi-tenant global** (§4): mutações revisadas uma a uma, filtro em 34, V2-10 corrigido, trava estática. Ver [TENANT_ISOLATION_V2.md](TENANT_ISOLATION_V2.md)
 - [ ] Integridade no PostgreSQL: relatório de órfãos e inconsistências, plano de FKs compostas (§5)
 - [ ] Autorização e RBAC: deny-by-default, separação plataforma × organização, testes de regressão (§7)
 - [ ] Credenciais, sessões e incidentes: rotação, revogação seletiva e global, revisão de SEC-10/11/13/14/20 (§2)

@@ -440,6 +440,6 @@ export async function revogarInstalacao(
     if (i.revokedAt) return;
     await tx.update(netInstallations)
       .set({ revokedAt: new Date(), revokedBy: quem.userId, updatedAt: new Date(), updatedBy: quem.userId })
-      .where(eq(netInstallations.id, id));
+      .where(and(eq(netInstallations.organizationId, ctx.orgId!), eq(netInstallations.id, id)));
   });
 }

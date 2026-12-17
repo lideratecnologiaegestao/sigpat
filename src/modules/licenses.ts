@@ -101,7 +101,7 @@ export async function assignSeat(
 
     await tx.update(licenseSeats)
       .set({ assignedToType: input.toType, assignedToId: input.toId, note: input.note || null, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-      .where(eq(licenseSeats.id, free.id));
+      .where(and(eq(licenseSeats.organizationId, ctx.orgId!), eq(licenseSeats.id, free.id)));
     return free.id;
   });
 }

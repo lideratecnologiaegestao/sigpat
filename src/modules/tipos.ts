@@ -167,8 +167,8 @@ export async function moverTipo(ctx: AuditContext, id: number, direcao: "cima" |
   if (!vizinho) return; // já está na ponta
 
   return withAudit(ctx, async (tx) => {
-    await tx.update(tipos).set({ ordem: vizinho.ordem, updatedBy: ctx.userId ?? null }).where(eq(tipos.id, alvo.id));
-    await tx.update(tipos).set({ ordem: alvo.ordem, updatedBy: ctx.userId ?? null }).where(eq(tipos.id, vizinho.id));
+    await tx.update(tipos).set({ ordem: vizinho.ordem, updatedBy: ctx.userId ?? null }).where(and(eq(tipos.organizationId, org), eq(tipos.id, alvo.id)));
+    await tx.update(tipos).set({ ordem: alvo.ordem, updatedBy: ctx.userId ?? null }).where(and(eq(tipos.organizationId, org), eq(tipos.id, vizinho.id)));
   });
 }
 
@@ -186,7 +186,7 @@ export async function alternarTipo(ctx: AuditContext, id: number, ativo: boolean
 
   return withAudit(ctx, async (tx) => {
     await tx.update(tipos).set({ ativo, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-      .where(eq(tipos.id, id));
+      .where(and(eq(tipos.organizationId, org), eq(tipos.id, id)));
   });
 }
 
@@ -202,7 +202,7 @@ export async function definirPadrao(ctx: AuditContext, id: number) {
     await tx.update(tipos).set({ padrao: false, updatedBy: ctx.userId ?? null })
       .where(and(eq(tipos.organizationId, org), eq(tipos.dominio, alvo.dominio), ne(tipos.id, id)));
     await tx.update(tipos).set({ padrao: true, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-      .where(eq(tipos.id, id));
+      .where(and(eq(tipos.organizationId, org), eq(tipos.id, id)));
   });
 }
 

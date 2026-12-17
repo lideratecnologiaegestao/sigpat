@@ -100,7 +100,7 @@ export async function completeSchedule(ctx: AuditContext, id: number) {
     });
     await tx.update(maintenanceSchedules)
       .set({ lastDoneAt: now, nextDueAt: next, updatedAt: now, updatedBy: ctx.userId ?? null })
-      .where(eq(maintenanceSchedules.id, id));
+      .where(and(eq(maintenanceSchedules.organizationId, ctx.orgId!), eq(maintenanceSchedules.id, id)));
   });
 }
 

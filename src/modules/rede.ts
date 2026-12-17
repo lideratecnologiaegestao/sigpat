@@ -184,7 +184,7 @@ export async function salvarPerfil(ctx: AuditContext, escopo: Escopo, assetId: n
       updatedAt: new Date(),
     };
     if (atual) {
-      await tx.update(netProfiles).set(valores).where(eq(netProfiles.id, atual.id));
+      await tx.update(netProfiles).set(valores).where(and(eq(netProfiles.organizationId, orgId), eq(netProfiles.id, atual.id)));
       return atual.id;
     }
     const [novo] = await tx.insert(netProfiles).values({
@@ -211,7 +211,7 @@ export async function removerPerfil(ctx: AuditContext, assetId: number) {
         + "Troque o intermediário deles antes.");
     }
     await tx.update(netProfiles).set({ deletedAt: new Date(), deletedBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null })
-      .where(eq(netProfiles.id, p.id));
+      .where(and(eq(netProfiles.organizationId, orgId), eq(netProfiles.id, p.id)));
     return true;
   });
 }
@@ -400,7 +400,7 @@ export async function importarPerfis(
           ...(p.legacyAlgorithms ? { legacyAlgorithms: true } : {}),
           ...(p.readOnly ? { readOnly: true } : {}),
           ...quem,
-        }).where(eq(netProfiles.id, a.perfilAtual));
+        }).where(and(eq(netProfiles.organizationId, orgId), eq(netProfiles.id, a.perfilAtual)));
         idDaLinha.set(a.linha.linha, a.perfilAtual);
         r.atualizados++;
       } else {
@@ -447,7 +447,7 @@ export async function importarPerfis(
         r.avisos.push(`Linha ${a.linha.linha}: ${(e as Error).message} O perfil ficou sem intermediário.`);
         continue;
       }
-      await tx.update(netProfiles).set({ jumpProfileId: jumpId }).where(eq(netProfiles.id, id));
+      await tx.update(netProfiles).set({ jumpProfileId: jumpId }).where(and(eq(netProfiles.organizationId, orgId), eq(netProfiles.id, id)));
       r.intermediarios++;
     }
   });
