@@ -39,9 +39,9 @@ Este checklist é atualizado a cada commit.
 - [x] **Arquivos** (§12): rota pública da identidade visual sem SVG e com CSP `sandbox` (V2-ARQ-01); teto de envios da captura por QR, que nunca bloqueava, corrigido (V2-ARQ-02)
 - [x] **Dependências e supply chain** (§13): Vitest 4.1.12, imagens da CI por digest, `npm audit fix`. Ver [SUPPLY_CHAIN_SECURITY.md](SUPPLY_CHAIN_SECURITY.md)
 - [x] **Contêineres** (§14): `no-new-privileges`, `cap_drop` e limites, validados com `docker compose config`; validação funcional no HML. Ver [CONTAINER_HARDENING.md](CONTAINER_HARDENING.md)
-- [ ] Cloudflare (§15)
+- [x] **Cloudflare** (§15), verificação só leitura do SIGPAT: cache, origem, HSTS, regras da borda e DNS conferidos; `security.txt` ausente (contato a definir); o que é da zona inteira foi para a auditoria da zona `lidera.app.br`. Ver V2-CF abaixo
 - [x] **Auditoria e alertas** (§16): privilégios reais medidos nos dois ambientes; oito alertas pedidos, sete novos (V2-AUD-02) mais o da fila, que já existia; parâmetros de consulta fora do log (V2-AUD-03). A cadeia de hash da trilha segue pendente (V2-AUD-01). Ver V2-AUD abaixo
-- [ ] Backup e ransomware (§17)
+- [x] **Backup e ransomware** (§17), levantamento e restauração de teste: dumps diários conferidos, restauração provada em contêiner isolado (4 s + 1 s, contagens iguais à produção). Sem cópia fora do servidor, sem cifra, sem imutabilidade e sem backup dos arquivos: plano com aprovação. Ver [BACKUP_RESILIENCE.md](BACKUP_RESILIENCE.md)
 
 ### P2
 
@@ -278,3 +278,33 @@ duplica (`tests/integracao/auditoria-fila.test.ts`).
 **R-AUD-02** (residual, baixo): o papel da aplicação é dono da `audit_outbox` no banco principal e
 pode apagar ou alterar um item antes do envio. A janela é de segundos. Fechá-la pede um papel
 separado para o envio, junto com a fase de papéis do plano de RLS.
+
+### V2-CF: Cloudflare, verificação só leitura (§15)
+
+Feita em 17/12/2026 com o token já autorizado (só leitura) e pela borda, sem alterar nada.
+
+| Item | Resultado | Evidência |
+|---|---|---|
+| Cache de resposta autenticada | A origem manda `Cache-Control: private, no-cache, no-store`, e o Cloudflare respeita. Caminhos com extensão estática (`/qualquer.css`, `/bens/1/x.css`) saem `cf-cache-status: BYPASS`: a armadilha de cache deception não pega. As regras de cache da zona não são legíveis com este token | `curl -D -` em 17/12 |
+| Proteção da origem (produção) | O nginx da produção não publica porta: só o `cloudflared` chega a ele. O nginx reescreve o `X-Forwarded-For` com o `CF-Connecting-IP` (SEC-39) | `docker ps` no `.4` |
+| Proteção da origem (HML) | O nginx do HML publica `192.168.130.4:3140` na rede local. Quem está nela chega sem passar pelo Cloudflare e pode forjar o `CF-Connecting-IP`; sem o cabeçalho, todos caem no mesmo balde de limite (`desconhecido`) | V2-CF-02 |
+| HSTS | Um cabeçalho só, vindo da zona: 180 dias, `includeSubDomains`, sem `preload`. O app pede 1 ano, mas a zona sobrescreve | V2-CF-03 |
+| Endpoints administrativos | `POST /api/cron/*` e `PUT` recebem 403 da borda; `TRACE` recebe 405. As telas de plataforma exigem a conta da plataforma com MFA (V2-MFA-01) | `curl -X` em 17/12 |
+| Limite de taxa | Regra da plataforma com o login do SIGPAT por OR (16/12): 15 por 10 s por IP | `CLOUDFLARE_HARDENING.md` §0 |
+| Monitoramento dos eventos de segurança | **Não verificável**: o token não tem `Analytics:Read` | erro da API GraphQL |
+| DNS do SIGPAT | `sigpat.lidera.app.br` é um CNAME com proxy para o túnel próprio | API de DNS |
+| Curinga `*.lidera.app.br` | Existe, com proxy, apontando para OUTRO túnel | vai para a auditoria da zona |
+| DNSSEC | Desligado | API `dnssec` |
+| CAA | Nenhum registro | API de DNS |
+| TLS | Mínimo 1.2, `always_use_https`, modo SSL `full` (não `strict`); o SIGPAT, por túnel, não depende do modo | configurações da zona |
+| `security.txt` | **Não existe** (404) | V2-CF-01 |
+
+| ID | Achado | Situação |
+|---|---|---|
+| V2-CF-01 | Sem `/.well-known/security.txt` | **Pendente de decisão:** qual contato publicar (e-mail ou formulário que alguém leia). Com o contato, é um arquivo estático |
+| V2-CF-02 | HML alcançável pela rede local sem o Cloudflare | Recomendação: publicar o nginx do HML só em `127.0.0.1`, ou exigir o túnel. Mudança no servidor: com aprovação |
+| V2-CF-03 | HSTS do app (1 ano) diferente da zona (180 dias) | Baixo. A zona vale para todos os sistemas: decidir na auditoria da zona |
+| V2-CF-04 | Eventos de segurança da borda não verificáveis com o token atual | Recomendação: token só leitura com `Analytics:Read`, ou conferência periódica no painel |
+
+DNSSEC, CAA, modo SSL, curinga e HSTS são da zona inteira: ficam para a auditoria da zona
+`lidera.app.br`, que tem de conferir todos os sistemas antes de propor mudança.
