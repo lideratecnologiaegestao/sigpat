@@ -52,7 +52,7 @@ Este checklist é atualizado a cada commit.
 
 ### P2
 
-- [~] **Resiliência e observabilidade** (§18): liveness, readiness interna e métricas (V2-RES-01..03). Falta o ensaio de carga controlado no HML, que depende de publicar o ramo lá. Ver V2-RES abaixo
+- [x] **Resiliência e observabilidade** (§18): liveness, readiness interna e métricas (V2-RES-01..03); ensaio de carga controlado no HML em 17/12 (0 erro, memória estável). Ver V2-RES abaixo
 
 ## Como rodar os testes de integração fora da CI
 
@@ -343,9 +343,31 @@ para depois da publicação, para não mudar duas coisas de uma vez.
 upload de até 8 MB com conferência pelos bytes, limites de memória e de processos dos contêineres
 (V2-CONT).
 
-**Pendente:** ensaio de carga controlado no HML, com limite e critério de parada:
+**Ensaio de carga no HML (17/12/2026, `sigpat:hml-015c311`).**
 
-- no máximo 20 usuários simultâneos por 5 min;
-- para na hora se o p99 passar de 5 s, se aparecer 5xx ou se a memória do contêiner passar de 80% do teto.
+Configuração:
 
-Só depois de publicar o ramo no HML. Na produção, nenhum teste de indisponibilidade.
+- 20 conexões simultâneas por 5 min, direto à porta do HML na rede local (sem Cloudflare);
+- rotas: `/login` (renderiza a página) e `/api/saude`, na proporção de 2 para 1;
+- critério de parada: p99 da janela de 15 s acima de 5 s, qualquer 5xx, ou memória acima de 80% do teto.
+
+O critério não disparou.
+
+| Requisições | Vazão média | p50 | p95 | p99 | máx. | 5xx | Memória do app (pico) | CPU do app (pico) |
+|---|---|---|---|---|---|---|---|---|
+| 8.016 | 26,7/s | 534 ms | 2.394 ms | 2.813 ms | 4.056 ms | 0 | 329 MiB (21% de 1,5 GiB) | ~190% |
+
+A vazão caiu pela metade no meio do ensaio, de ~45/s para ~15/s, sem erro. A carga do servidor seguia
+em 9 (16 núcleos) depois do fim. A causa não foi isolada: pode ser o próprio app ou os outros sistemas
+do `.4`. A memória voltou ao repouso, e nenhum erro interno apareceu no log. Na produção, nenhum
+teste de indisponibilidade foi feito.
+
+**Publicação no HML (17/12/2026, `015c311`), conferida:**
+
+- migrações: 44, com 80 FKs compostas válidas e nenhuma pendente de validação;
+- contêineres com `no-new-privileges`, `cap_drop: ALL` (exceto nginx) e os limites;
+- `Content-Security-Policy-Report-Only` com nonce novo por pedido;
+- na tela de entrada, 19 dos 20 scripts levam o nonce, e o 20º (tema) bate com o hash da política;
+- `/api/saude/pronto` pronto; o vigia roda a fila e os alertas sem falha.
+
+Ainda falta navegar, logado, pelas telas principais com o navegador e acompanhar os relatos de CSP.
