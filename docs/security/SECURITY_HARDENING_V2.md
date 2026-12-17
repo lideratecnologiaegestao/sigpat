@@ -54,6 +54,13 @@ Este checklist é atualizado a cada commit.
 
 - [x] **Resiliência e observabilidade** (§18): liveness, readiness interna e métricas (V2-RES-01..03); ensaio de carga controlado no HML em 17/12 (0 erro, memória estável). Ver V2-RES abaixo
 
+### Publicação
+
+- [x] **HML** em 17/12/2026, `015c311` (`sigpat:hml-015c311`), conferido conforme o SECURITY_RELEASE_CHECKLIST §2–3.
+- [x] **Produção** em 17/12/2026 13:41, `f507682` (mesmo código do HML, mais documentação), com aprovação do responsável. Imagem `sigpat:20261217-134151`; cópia prévia `copias/sigpat-antes-20261217-134151.dump`. Conferido: 44 migrações com 80 FKs compostas válidas; contêineres com `no-new-privileges` e `cap_drop`; `/api/saude/pronto` pronto; vigia com os alertas sem falha; CSP em relatório com nonce; `/api/cron/*` com 403 na borda.
+- [ ] A conta da plataforma da produção cadastra o autenticador (V2-MFA-01).
+- [ ] Alguns dias de relatos de CSP no HML e na produção, depois a troca da política (V2-CSP-01).
+
 ## Como rodar os testes de integração fora da CI
 
 A CI sobe um `postgis/postgis:17-3.6` próprio. Fora dela, use qualquer Postgres descartável e
