@@ -38,14 +38,10 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("recorte do grupo: dimensões d
     expect(r[0].local).toBe("Filial A");
   });
 
-  it("dado legado cruzado não expõe o nome do registro alheio na tela", async () => {
-    // simula uma linha gravada antes da correção, direto no banco
-    await db.insert(roleScopes).values({
+  it("o próprio banco recusa o recorte cruzado, mesmo gravado direto (FK composta, 0043)", async () => {
+    await expect(db.insert(roleScopes).values({
       organizationId: a.org.id, roleId: papelA, locationId: b.locais.filialB.id,
-    });
-    const r = await recortesDoGrupo(a.org.id, papelA);
-    const cruzado = r.find((x) => x.locationId === b.locais.filialB.id);
-    expect(cruzado).toBeTruthy();
-    expect(cruzado!.local).toBeNull();
+    })).rejects.toThrow();
+    expect((await recortesDoGrupo(a.org.id, papelA)).some((x) => x.locationId === b.locais.filialB.id)).toBe(false);
   });
 });

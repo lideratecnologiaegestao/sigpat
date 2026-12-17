@@ -25,7 +25,7 @@ Este checklist é atualizado a cada commit.
 
 - [x] **Frota, camada de serviço** (§3 da missão): commit `V2-FROTA`, testes em `tests/integracao/frota-isolamento.test.ts`
 - [x] **Auditoria multi-tenant global** (§4): mutações revisadas uma a uma, filtro em 34, V2-10 corrigido, trava estática. Ver [TENANT_ISOLATION_V2.md](TENANT_ISOLATION_V2.md)
-- [ ] Integridade no PostgreSQL: relatório de órfãos e inconsistências, plano de FKs compostas (§5)
+- [x] **Integridade no PostgreSQL** (§5): HML e produção medidos sem alterar nada (0 cruzadas, 0 órfãs); 80 FKs compostas (migração 0043) com rollback. Ver [DATABASE_INTEGRITY.md](DATABASE_INTEGRITY.md). Falta aplicar no HML e na produção
 - [ ] Autorização e RBAC: deny-by-default, separação plataforma × organização, testes de regressão (§7)
 - [ ] Credenciais, sessões e incidentes: rotação, revogação seletiva e global, revisão de SEC-10/11/13/14/20 (§2)
 
