@@ -86,6 +86,7 @@ const ROTAS_SEM_AUTENTICACAO: Record<string, string> = {
   "v1/rede/entrar/route.ts::POST": "é o próprio login do app de rede (limite por endereço no Cloudflare e no módulo)",
   "v1/rede/entrar/codigo/route.ts::POST": "segundo passo do login do app: confere o desafio emitido pelo primeiro",
   "webhook-echo/route.ts::POST": "eco de desenvolvimento: responde 404 em produção",
+  "saude/route.ts::GET": "liveness: responde só \"ok\", sem banco e sem estado (V2-RES-01)",
   "csp-relatorio/route.ts::POST": "relato da CSP em observação: o navegador manda sem sessão; nada vai ao banco, só uma linha no log, com teto de tamanho e por endereço",
   "captura/[token]/route.ts::POST": "foto enviada pelo celular: a credencial é o token do QR (aleatório, com prazo e teto de envios por token e por endereço)",
 };

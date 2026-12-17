@@ -45,7 +45,7 @@ Este checklist é atualizado a cada commit.
 
 ### P2
 
-- [ ] Resiliência e observabilidade (§18)
+- [~] **Resiliência e observabilidade** (§18): liveness, readiness interna e métricas (V2-RES-01..03). Falta o ensaio de carga controlado no HML, que depende de publicar o ramo lá. Ver V2-RES abaixo
 
 ## Como rodar os testes de integração fora da CI
 
@@ -308,3 +308,37 @@ Feita em 17/12/2026 com o token já autorizado (só leitura) e pela borda, sem a
 
 DNSSEC, CAA, modo SSL, curinga e HSTS são da zona inteira: ficam para a auditoria da zona
 `lidera.app.br`, que tem de conferir todos os sistemas antes de propor mudança.
+
+### V2-RES: resiliência e observabilidade (§18)
+
+A falta de `/api/health` não foi tratada como vulnerabilidade: o `HEALTHCHECK` do Dockerfile já
+consultava `/login`. O que entrou:
+
+| ID | Rota | Acesso | O que responde |
+|---|---|---|---|
+| V2-RES-01 | `GET /api/saude` | pública | só `ok`. Não toca no banco nem diz versão |
+| V2-RES-02 | `GET /api/saude/pronto` | segredo do cron | 200 ou 503: os dois bancos respondem e a fila da auditoria tem menos de 5 min de atraso. Cada sonda tem teto de 2 s, então banco travado não trava a resposta |
+| V2-RES-03 | `GET /api/saude/metricas` | segredo do cron | texto do Prometheus: prontidão, latência dos dois bancos, fila, memória (RSS e heap), tempo de vida, atraso do event loop (p50, p99, máximo) |
+
+Nenhuma delas expõe dado de organização ou de pessoa. Teste: `tests/integracao/saude.test.ts`,
+incluindo o banco de auditoria num endereço que não responde (a sonda devolve em ~2 s).
+
+Leitura por dentro do servidor, como o vigia:
+
+```bash
+docker exec sigpat-app node -e 'fetch("http://127.0.0.1:3000/api/saude/metricas",{headers:{"x-cron-secret":process.env.CRON_SECRET}}).then(r=>r.text()).then(console.log)'
+```
+
+O `HEALTHCHECK` continua em `/login`. Trocá-lo por `/api/saude` deixaria a sonda mais leve; fica
+para depois da publicação, para não mudar duas coisas de uma vez.
+
+**Já cobertos antes desta etapa:** teto de conexões do painel ao vivo (por pessoa e por endereço),
+upload de até 8 MB com conferência pelos bytes, limites de memória e de processos dos contêineres
+(V2-CONT).
+
+**Pendente:** ensaio de carga controlado no HML, com limite e critério de parada:
+
+- no máximo 20 usuários simultâneos por 5 min;
+- para na hora se o p99 passar de 5 s, se aparecer 5xx ou se a memória do contêiner passar de 80% do teto.
+
+Só depois de publicar o ramo no HML. Na produção, nenhum teste de indisponibilidade.
