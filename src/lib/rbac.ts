@@ -3,6 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { userRoles, rolePermissions, permissions, roles, users } from "@/db/schema";
 import type { SessionPayload } from "./session";
+import { contarRecusa } from "./contadores-de-seguranca";
 
 /**
  * Retorna o conjunto de permissões "resource:action" do usuário. Vínculos e
@@ -80,6 +81,7 @@ export async function can(session: SessionPayload, permission: string): Promise<
 
 export async function assertCan(session: SessionPayload, permission: string): Promise<void> {
   if (!(await can(session, permission))) {
+    await contarRecusa(session.orgId, session.userId); // alerta de recusas repetidas (V2-AUD-02)
     throw new Error(`Sem permissão: ${permission}`);
   }
 }

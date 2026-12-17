@@ -40,7 +40,7 @@ Este checklist é atualizado a cada commit.
 - [x] **Dependências e supply chain** (§13): Vitest 4.1.12, imagens da CI por digest, `npm audit fix`. Ver [SUPPLY_CHAIN_SECURITY.md](SUPPLY_CHAIN_SECURITY.md)
 - [x] **Contêineres** (§14): `no-new-privileges`, `cap_drop` e limites, validados com `docker compose config`; validação funcional no HML. Ver [CONTAINER_HARDENING.md](CONTAINER_HARDENING.md)
 - [ ] Cloudflare (§15)
-- [ ] Auditoria e alertas (§16)
+- [x] **Auditoria e alertas** (§16): privilégios reais medidos nos dois ambientes; oito alertas pedidos, sete novos (V2-AUD-02) mais o da fila, que já existia; parâmetros de consulta fora do log (V2-AUD-03). A cadeia de hash da trilha segue pendente (V2-AUD-01). Ver V2-AUD abaixo
 - [ ] Backup e ransomware (§17)
 
 ### P2
@@ -225,3 +225,56 @@ Para trocar uma pela outra:
 
 O `'unsafe-inline'` de `style-src` fica: o React escreve `style=""` em vários componentes, e tirá-lo
 exige outra rodada.
+
+### V2-AUD: auditoria e alertas (§16)
+
+**Medido em 17/12/2026, só leitura (`default_transaction_read_only`), produção e HML:**
+
+| Verificação | Produção | HML |
+|---|---|---|
+| Papel da aplicação no banco de auditoria | `sigpat_auditoria_app`: não é superusuário nem dono | `sigpat_auditoria_hml_app`: idem |
+| Privilégios na `audit_log` | SELECT e INSERT; **sem** UPDATE, DELETE, TRUNCATE | idem |
+| Gatilhos que recusam UPDATE/DELETE/TRUNCATE (até para o dono) | `trg_audit_log_somente_inclusao`, `trg_audit_log_sem_truncate` | idem |
+| Eventos na trilha | 2.713, desde 02/10 | 2.654, desde 04/12 |
+| Eventos com hash | **0** | **0** |
+| Fila (`audit_outbox`) no banco principal | vazia | vazia |
+| Papel da aplicação no banco principal | dono das tabelas, sem superusuário, sem BYPASSRLS | idem |
+| Vigia da fila (`sigpat-auditoria-vigia@.timer`) | ativo, a cada 5 min, sem falha | idem |
+| E-mail do SIGPAT (`MAIL_*`, `AUDIT_ALARM_EMAIL`) | **não configurado** | **não configurado** |
+
+O atraso máximo de 70 dias entre `occurred_at` e `recebido_em` na produção não é fila parada: é a
+cópia da trilha antiga para o banco separado na AUD-05.
+
+| ID | Achado | Correção | Teste |
+|---|---|---|---|
+| V2-AUD-01 | A cadeia de hash (AUD-06) está no esquema, mas nunca foi implementada: as colunas `hash` e `hash_anterior` estão nulas. A trilha é protegida por privilégio e gatilho, não por prova criptográfica. Quem tem o superusuário do PostgreSQL pode desligar o gatilho e reescrever eventos sem deixar rastro | **Pendente.** Exige migração no banco de auditoria e uma âncora fora dele (o último hash publicado em outro lugar); sem a âncora, quem reescreve a trilha reescreve a cadeia também | — (risco residual R-AUD-01) |
+| V2-AUD-02 | Dos oito alertas pedidos, só existia o da fila parada | Sete detectores novos em `src/modules/alertas-de-seguranca.ts`, rodando no vigia de 5 min. Leem dado que o sistema já grava (a trilha e os contadores de `auth_limites`). Cada alerta sai uma vez só, vai ao log, ao sino das contas da plataforma e ao e-mail quando houver SMTP. Trilha ilegível vira alerta e faz o vigia responder 503 | `tests/integracao/alertas-de-seguranca.test.ts` (10 casos) |
+| V2-AUD-03 | `mensagemSegura` e a ficha do bem escreviam o erro inteiro no log. No Drizzle 0.45, a mensagem do erro de consulta é `Failed query: <sql>\nparams: <valores>`, com o que a tela gravava: hash de senha, CPF, e-mail. Exceção não tratada sai no log pelo próprio Next, do mesmo jeito. Os logs atuais dos dois contêineres têm 0 linhas `params:` | `erroParaLog` escreve nome, SQLSTATE, SQL com `$1` e a mensagem do PostgreSQL, sem parâmetros e sem o `detail`. Um filtro no `console.error`/`console.warn`, instalado na partida, faz o mesmo com o que o Next escreve | `tests/log-sem-parametros.test.ts` |
+| V2-AUD-04 | Nenhum ambiente tem e-mail configurado: o alarme da fila e os alertas novos não saem por e-mail | Os alertas novos também vão ao sino das contas da plataforma, que funciona sem SMTP. Configurar `MAIL_*` e `SECURITY_ALARM_EMAIL` é decisão de operação (ver SECURITY_RELEASE_CHECKLIST) | — |
+
+**Alertas e limiares de partida** (constantes no topo do módulo, para ajuste com o uso):
+
+| Alerta | Fonte | Dispara quando |
+|---|---|---|
+| Tentativas repetidas de autenticação | `auth_limites` | 10 entradas recusadas do mesmo endereço; 4 códigos errados na 2ª etapa; 5 pedidos de recuperação do mesmo endereço; 3 para o mesmo e-mail; 4 senhas atuais erradas; 10 tokens inválidos de API ou do app (janela de 15 min) |
+| | trilha (`LOGIN_FAIL`) | 5 senhas erradas para a mesma conta em 15 min |
+| Acesso administrativo incomum | trilha (`LOGIN`) | conta da plataforma entra de um endereço que ela não usou nos 30 dias anteriores |
+| Negação recorrente de autorização | `auth_limites` (`recusa:`) | 15 recusas da mesma pessoa em 15 min. Contadas em `assertCan` e na tela "sem permissão" |
+| Exportação volumosa | trilha (`EXPORT`) | relatório com 5.000 linhas ou mais (a rota passou a gravar `linhas`); 10 exportações da mesma pessoa em 60 min; **todo** download de backup global |
+| Alteração de permissões | trilha | qualquer mudança em `roles`, `role_permissions`, `user_roles`, `permissions`, `api_tokens`, ou na marca `is_super_admin` |
+| Mudança em organização | trilha | qualquer mudança em `organizations` |
+| Falha de auditoria | fila e trilha | fila parada há mais de 5 min (já existia); trilha ilegível |
+| Erros recorrentes da aplicação | `auth_limites` (`erro-app`) | 20 erros internos em 15 min. Contados em `mensagemSegura` e no `onRequestError` do Next |
+
+O que o alerta leva: tipo, gravidade, número da conta e da organização e, nos de autenticação, o
+endereço IP. Não leva e-mail, senha, token nem conteúdo de registro.
+
+**Filas e reprocessamento:** o envio trava o lote com `FOR UPDATE SKIP LOCKED`, grava no banco de
+auditoria com `ON CONFLICT (id) DO NOTHING` e só então tira da fila. Queda no meio não perde nem
+duplica (`tests/integracao/auditoria-fila.test.ts`).
+
+**Retenção:** a trilha não tem poda. Nenhum prazo foi proposto aqui: a decisão é do responsável.
+
+**R-AUD-02** (residual, baixo): o papel da aplicação é dono da `audit_outbox` no banco principal e
+pode apagar ou alterar um item antes do envio. A janela é de segundos. Fechá-la pede um papel
+separado para o envio, junto com a fase de papéis do plano de RLS.
