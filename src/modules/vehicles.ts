@@ -1,8 +1,8 @@
 import "server-only";
-import { exigirDaOrganizacao } from "@/lib/da-organizacao";
-import { and, eq } from "drizzle-orm";
-import { vehicles, vehicleFuelings, users } from "@/db/schema";
-import { withAudit, type AuditContext } from "@/db/context";
+import { exigirDaOrganizacao, exigirUmaLinha, orgDoContexto } from "@/lib/da-organizacao";
+import { and, eq, isNull } from "drizzle-orm";
+import { vehicles, vehicleFuelings, users, categories, locations, contasContabeis } from "@/db/schema";
+import { withAudit, type AuditContext, type Tx } from "@/db/context";
 
 export type VehicleInput = {
   plate: string; assetTag?: string | null;
@@ -57,10 +57,27 @@ const clean = (d: VehicleInput) => ({
   ...camposContabeis(d),
 });
 
+/**
+ * Chaves de apoio do cadastro do veículo: categoria, subcategoria, unidade e
+ * conta contábil têm de ser DESTA organização e não desativadas. A action já
+ * confere o escopo; aqui é a segunda barreira, que vale para qualquer chamador.
+ */
+async function conferirApoios(tx: Tx, org: number, d: VehicleInput) {
+  await exigirDaOrganizacao(categories, d.categoryId ?? null, org, "Categoria não encontrada nesta organização.", tx);
+  await exigirDaOrganizacao(categories, d.subcategoryId ?? null, org, "Subcategoria não encontrada nesta organização.", tx);
+  await exigirDaOrganizacao(locations, d.locationId ?? null, org, "Local não encontrado nesta organização.", tx);
+  await exigirDaOrganizacao(contasContabeis, d.contaContabilId ?? null, org, "Conta contábil não encontrada nesta organização.", tx);
+}
+
+const veiculoDaOrg = (org: number, id: number) =>
+  and(eq(vehicles.id, id), eq(vehicles.organizationId, org), isNull(vehicles.deletedAt));
+
 export async function createVehicle(ctx: AuditContext, data: VehicleInput) {
+  const org = orgDoContexto(ctx);
   return withAudit(ctx, async (tx) => {
+    await conferirApoios(tx, org, data);
     const [v] = await tx.insert(vehicles).values({
-      organizationId: ctx.orgId!, ...clean(data), createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
+      organizationId: org, ...clean(data), createdBy: ctx.userId ?? null, updatedBy: ctx.userId ?? null,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any).returning({ id: vehicles.id });
     return v.id;
@@ -68,10 +85,15 @@ export async function createVehicle(ctx: AuditContext, data: VehicleInput) {
 }
 
 export async function updateVehicle(ctx: AuditContext, id: number, data: VehicleInput) {
+  const org = orgDoContexto(ctx);
   return withAudit(ctx, async (tx) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await tx.update(vehicles).set({ ...clean(data), updatedAt: new Date(), updatedBy: ctx.userId ?? null } as any)
-      .where(and(eq(vehicles.id, id), eq(vehicles.organizationId, ctx.orgId!)));
+    await conferirApoios(tx, org, data);
+    exigirUmaLinha(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await tx.update(vehicles).set({ ...clean(data), updatedAt: new Date(), updatedBy: ctx.userId ?? null } as any)
+        .where(veiculoDaOrg(org, id)).returning({ id: vehicles.id }),
+      "Veículo não encontrado.",
+    );
   });
 }
 
@@ -79,10 +101,13 @@ export async function addFueling(
   ctx: AuditContext,
   input: { vehicleId: number; odometer?: number | null; liters?: number | null; pricePerLiter?: number | null; station?: string | null },
 ) {
+  const org = orgDoContexto(ctx);
   return withAudit(ctx, async (tx) => {
+    const [v] = await tx.select({ id: vehicles.id }).from(vehicles).where(veiculoDaOrg(org, input.vehicleId)).for("update");
+    if (!v) throw new Error("Veículo não encontrado.");
     const total = input.liters != null && input.pricePerLiter != null ? input.liters * input.pricePerLiter : null;
     await tx.insert(vehicleFuelings).values({
-      organizationId: ctx.orgId!, vehicleId: input.vehicleId,
+      organizationId: org, vehicleId: input.vehicleId,
       odometer: input.odometer ?? null,
       liters: input.liters != null ? String(input.liters) : null,
       pricePerLiter: input.pricePerLiter != null ? String(input.pricePerLiter) : null,
@@ -92,24 +117,35 @@ export async function addFueling(
     });
     // atualiza hodômetro do veículo, se maior
     if (input.odometer != null) {
-      await tx.update(vehicles).set({ odometer: input.odometer, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-        .where(and(eq(vehicles.id, input.vehicleId), eq(vehicles.organizationId, ctx.orgId!)));
+      exigirUmaLinha(
+        await tx.update(vehicles).set({ odometer: input.odometer, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
+          .where(veiculoDaOrg(org, input.vehicleId)).returning({ id: vehicles.id }),
+        "Veículo não encontrado.",
+      );
     }
   });
 }
 
 export async function setDriver(ctx: AuditContext, vehicleId: number, driverId: number | null) {
-  // o condutor é um usuário DESTA organização (SEC-13)
-  await exigirDaOrganizacao(users, driverId, ctx.orgId!, "Condutor não encontrado nesta organização.");
+  const org = orgDoContexto(ctx);
   return withAudit(ctx, async (tx) => {
-    await tx.update(vehicles).set({ driverId, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-      .where(and(eq(vehicles.id, vehicleId), eq(vehicles.organizationId, ctx.orgId!)));
+    // o condutor é um usuário DESTA organização, não desativado (SEC-13)
+    await exigirDaOrganizacao(users, driverId, org, "Condutor não encontrado nesta organização.", tx);
+    exigirUmaLinha(
+      await tx.update(vehicles).set({ driverId, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
+        .where(veiculoDaOrg(org, vehicleId)).returning({ id: vehicles.id }),
+      "Veículo não encontrado.",
+    );
   });
 }
 
 export async function softDeleteVehicle(ctx: AuditContext, id: number) {
+  const org = orgDoContexto(ctx);
   return withAudit(ctx, async (tx) => {
-    await tx.update(vehicles).set({ deletedAt: new Date(), deletedBy: ctx.userId ?? null, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-      .where(and(eq(vehicles.id, id), eq(vehicles.organizationId, ctx.orgId!)));
+    exigirUmaLinha(
+      await tx.update(vehicles).set({ deletedAt: new Date(), deletedBy: ctx.userId ?? null, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
+        .where(veiculoDaOrg(org, id)).returning({ id: vehicles.id }),
+      "Veículo não encontrado.",
+    );
   });
 }
