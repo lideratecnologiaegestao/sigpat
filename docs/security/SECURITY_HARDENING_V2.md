@@ -58,8 +58,13 @@ Este checklist é atualizado a cada commit.
 
 - [x] **HML** em 17/12/2026, `015c311` (`sigpat:hml-015c311`), conferido conforme o SECURITY_RELEASE_CHECKLIST §2–3.
 - [x] **Produção** em 17/12/2026 13:41, `f507682` (mesmo código do HML, mais documentação), com aprovação do responsável. Imagem `sigpat:20261217-134151`; cópia prévia `copias/sigpat-antes-20261217-134151.dump`. Conferido: 44 migrações com 80 FKs compostas válidas; contêineres com `no-new-privileges` e `cap_drop`; `/api/saude/pronto` pronto; vigia com os alertas sem falha; CSP em relatório com nonce; `/api/cron/*` com 403 na borda.
-- [ ] A conta da plataforma da produção cadastra o autenticador (V2-MFA-01).
+- [ ] A conta da plataforma da produção cadastra o autenticador (V2-MFA-01). Em 19/12/2026 (consulta só de leitura) a conta 1, a única, segue sem 2FA.
 - [ ] Alguns dias de relatos de CSP no HML e na produção, depois a troca da política (V2-CSP-01).
+  - 19/12/2026: **0 relatos** nos dois ambientes desde a publicação. Isso só prova as páginas públicas, porque:
+    - o caminho do relato funciona: um relato sintético POSTado no HML (rede interna) apareceu no log como `[csp-relato]`;
+    - em `/login` e `/recuperar` da produção, 19 de 20 `<script>` levam o nonce do cabeçalho; o 20º é o do tema, e o hash dele bate com o da política;
+    - essas duas páginas, abertas num Chrome sem interface, renderizaram o formulário sem nenhum relato.
+  - **Ainda não provado:** as telas logadas. O HML não teve nenhum acesso desde 17/12 (atrás do Cloudflare Access) e a produção teve só `/login` e `/`. A troca da política continua bloqueada até alguém navegar logado pelas telas principais (`/dashboard`, `/ativos`, `/inventario`, `/imoveis` e `/frota` com mapa, `/relatorios`, `/scan` com câmera, `/config`) e os relatos seguirem zerados.
 
 ## Como rodar os testes de integração fora da CI
 
