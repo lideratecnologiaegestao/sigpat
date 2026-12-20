@@ -15,6 +15,7 @@ afeta webhooks, apps e portais dos outros sistemas.
 | Bloquear métodos fora de `GET, POST, HEAD, OPTIONS` (§3) | **aplicado** | PUT, DELETE e PATCH → 403; GET e HEAD → 200 |
 | Bloquear `/api/cron/*` vindo de fora (§3) | **aplicado** | `POST /api/cron/run` → 403; o vigia interno continua respondendo `ok` |
 | Limite de taxa em login, recuperação e entrada do app (§4) | **aplicado, com limite do Free** | 20 POSTs seguidos: os 3 últimos → 429; normal após 10 s |
+| Ofuscação de e-mail desligada só no SIGPAT (19/12) | **aplicado** | regra lida de volta pela API; `/login` 200, sem `email-decode`; outros hosts sem mudança |
 | Regra de cache (§5) | pendente | o token de API usado não tem permissão para regras de cache |
 | Cache Deception Armor (§5) | indisponível | só nos planos pagos |
 | WAF gerenciado, Bot Fight Mode (§3) | não aplicado | valem para a zona inteira; decidir junto com os outros sistemas |
@@ -28,6 +29,11 @@ Onde ficam as regras aplicadas, para conferir ou desfazer:
   protegia o login da plataforma. Os caminhos do SIGPAT entraram nela como um `or`, com o host
   na expressão. O limite é o da regra: 15 requisições por 10 s por IP, bloqueio de 10 s. A
   tabela do §4 vale para quando o plano permitir regras próprias.
+- **Rules › Configuration Rules:** uma regra, `SIGPAT: sem ofuscação de e-mail (CSP com nonce)`,
+  com `http.host eq "sigpat.lidera.app.br"`, que desliga a ofuscação de e-mail (ligada na zona). A
+  ofuscação injeta `/cdn-cgi/scripts/…/email-decode.min.js` sem nonce, que a CSP com
+  `'strict-dynamic'` barraria nas telas com e-mail (V2-CSP-01). Para desfazer, apague a regra; a
+  fase não tinha nenhuma regra antes (19/12/2026).
 
 O limite da própria aplicação (no banco, por IP e por conta) continua sendo a barreira principal.
 
