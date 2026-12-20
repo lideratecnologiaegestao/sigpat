@@ -1,29 +1,37 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const dev = process.env.NODE_ENV !== "production";
-
 /**
- * Política de conteúdo.
- * - 'unsafe-inline' em script-src é exigido pelo script inline que aplica o tema
- *   antes da pintura (evita o "flash" claro→escuro); trocar por nonce é possível,
- *   mas obrigaria a renderização dinâmica em todas as páginas.
- * - 'unsafe-eval' só em desenvolvimento, para o hot reload do Next.
- * - blob:/data: em img-src atendem à leitura da câmera e à assinatura em canvas.
+ * Política de conteúdo dos ARQUIVOS ESTÁTICOS (V2-CSP-01).
+ *
+ * As telas e as rotas de API recebem a política do `src/middleware.ts`: nonce
+ * por pedido, sem `unsafe-inline` nos scripts (desde 19/12/2026). Esta vale só
+ * onde o middleware não passa: `/_next/*` e os arquivos com extensão (ícones,
+ * logos, `sw.js`, manifesto). Nenhum deles é HTML com script inline, então
+ * também fica sem `unsafe-inline`. Antes, uma política só, com
+ * `unsafe-inline`, valia para tudo; aqui ela não cobre as telas, para não
+ * somar com a do middleware.
+ *
+ * As rotas que servem arquivo enviado (`/api/media`, `/api/branding`) mandam a
+ * própria política, `default-src 'none'; sandbox`.
  */
-const csp = [
+const cspEstaticos = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "media-src 'self' blob:",
-  `connect-src 'self'${dev ? " ws: wss:" : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
 ].join("; ");
+
+/** Caminhos fora do middleware: os mesmos do `matcher` dele. */
+const ESTATICOS = [
+  "/_next/:caminho*",
+  "/:arquivo(.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|js|css|map|txt|xml|webmanifest|woff2?|ttf))",
+];
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -42,7 +50,6 @@ const nextConfig = {
       {
         source: "/:path*",
         headers: [
-          { key: "Content-Security-Policy", value: csp },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -52,6 +59,10 @@ const nextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
         ],
       },
+      ...ESTATICOS.map((source) => ({
+        source,
+        headers: [{ key: "Content-Security-Policy", value: cspEstaticos }],
+      })),
     ];
   },
 };

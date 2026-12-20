@@ -16,56 +16,87 @@ const PUBLICAS = ["/login", "/recuperar", "/termos", "/captura", "/api", "/p/"];
 /** Cabeçalho interno com o caminho pedido. O que vier do cliente é descartado. */
 const ROTA = "x-sigpat-rota";
 
+const CSP = "content-security-policy";
 const CSP_RELATORIO = "content-security-policy-report-only";
 
+/** Diretivas iguais em todas as políticas das telas; só `script-src` e `connect-src` mudam. */
+const COMUNS = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "media-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+];
+
+type Politicas = {
+  /** Política que vale (bloqueia). */
+  valer: string;
+  /** Política só em relatório, quando houver. */
+  relatar?: string;
+  /** Cabeçalho da REQUISIÇÃO de onde o Next lê o nonce para marcar os próprios scripts. */
+  paraONext?: { nome: string; valor: string };
+};
+
 /**
- * Política de conteúdo SEM `unsafe-inline` nos scripts, em MODO RELATÓRIO
- * (V2-CSP-01, 17/12/2026). A que vale continua em next.config.mjs, com
- * `unsafe-inline`: a missão proíbe tirá-lo sem provar que o Next segue
- * funcionando. Esta não bloqueia nada — o navegador só relata, em
- * /api/csp-relatorio, o que ela teria barrado. Sem relato por um período no
- * HML e na produção, ela troca de lugar com a atual.
+ * Política de conteúdo das telas (V2-CSP-01).
  *
- * O nonce vai também no cabeçalho da REQUISIÇÃO: é de lá que o Next o lê para
- * marcar os próprios scripts. O script do tema entra pelo hash.
- * Só em produção: o modo de desenvolvimento do Next precisa de `eval`.
+ * Desde 19/12/2026 vale a política SEM `unsafe-inline` nos scripts: nonce novo
+ * a cada pedido + `'strict-dynamic'`, e o script do tema entra pelo hash. Ela
+ * ficou em modo relatório de 17/12 a 19/12. Nesse período, 91 telas logadas do
+ * HML foram navegadas sem nenhum relato, e o controle positivo foi relatado.
+ * Os relatos continuam indo para /api/csp-relatorio.
+ *
+ * `CSP_MODO=relatorio` no ambiente volta ao arranjo anterior sem reconstruir a
+ * imagem: vale a política antiga (com `unsafe-inline`) e a nova só relata.
+ *
+ * Fora da produção vale a política do modo de desenvolvimento, que precisa de
+ * `eval` e do websocket do hot reload.
  */
-function politicaEmRelatorio(): string | null {
-  if (process.env.NODE_ENV !== "production") return null;
+function politicasDasTelas(): Politicas {
+  if (process.env.NODE_ENV !== "production") {
+    return {
+      valer: [...COMUNS, "script-src 'self' 'unsafe-inline' 'unsafe-eval'", "connect-src 'self' ws: wss:"].join("; "),
+    };
+  }
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  return [
-    "default-src 'self'",
+  const comNonce = [
+    ...COMUNS,
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${HASH_DO_TEMA}`,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self' data:",
-    "media-src 'self' blob:",
     "connect-src 'self'",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
     "report-uri /api/csp-relatorio",
   ].join("; ");
+  if (process.env.CSP_MODO === "relatorio") {
+    return {
+      valer: [...COMUNS, "script-src 'self' 'unsafe-inline'", "connect-src 'self'"].join("; "),
+      relatar: comNonce,
+      paraONext: { nome: CSP_RELATORIO, valor: comNonce },
+    };
+  }
+  return { valer: comNonce, paraONext: { nome: CSP, valor: comNonce } };
 }
 
 export async function middleware(req: NextRequest) {
-  const csp = politicaEmRelatorio();
-  const res = await responder(req, csp);
-  if (csp) res.headers.set(CSP_RELATORIO, csp);
+  const p = politicasDasTelas();
+  const res = await responder(req, p);
+  res.headers.set(CSP, p.valer);
+  if (p.relatar) res.headers.set(CSP_RELATORIO, p.relatar);
   return res;
 }
 
-async function responder(req: NextRequest, csp: string | null): Promise<NextResponse> {
+async function responder(req: NextRequest, p: Politicas): Promise<NextResponse> {
   const { pathname } = req.nextUrl;
   const cabecalhos = new Headers(req.headers);
   // o layout confia neste cabeçalho: o cliente não escolhe o valor
   cabecalhos.delete(ROTA);
   cabecalhos.delete("x-sigpat-exigida");
   // nem o nonce: o Next o tira do cabeçalho de política da requisição
-  cabecalhos.delete("content-security-policy");
+  cabecalhos.delete(CSP);
   cabecalhos.delete(CSP_RELATORIO);
-  if (csp) cabecalhos.set(CSP_RELATORIO, csp);
+  if (p.paraONext) cabecalhos.set(p.paraONext.nome, p.paraONext.valor);
 
   // casamento por segmento: `/termosX` ou `/apiX` não são públicas (V2-RBAC-01)
   const publica = PUBLICAS.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));

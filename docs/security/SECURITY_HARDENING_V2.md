@@ -226,26 +226,32 @@ de outra área pode abrir a foto de entrega dele. Não há dado de outra organiz
 |---|---|---|---|
 | V2-ARQ-01 | `/api/branding` é pública e servia `.svg`. Um SVG com script, aberto direto, roda na origem do SIGPAT. O envio já recusava SVG pela assinatura do arquivo (SEC-16), e HML e produção não têm identidade gravada | SVG fora da lista; branding e mídia respondem com `Content-Security-Policy: default-src 'none'; sandbox` e `nosniff` | `tests/seguranca-arquivos-e-rotas.test.ts` |
 | V2-ARQ-02 | O limitador devolve `{ bloqueado }`, e a captura testava `!(await consumir(...))`. Um objeto nunca é falso, então o teto de envios por QR Code (SEC-25) e o teto por endereço **nunca bloquearam**. Entrou no #37 e está em produção desde 16/12. Na produção não houve uso de captura por terceiros (só o superadministrador tem conta) | As duas chamadas leem `.bloqueado`; trava estática para qualquer chamador futuro | `tests/integracao/concorrencia-e-chaves.test.ts` (falha no código antigo: o 7º envio entrava), `tests/csp-relatorio.test.ts` |
-| V2-CSP-01 | A CSP que vale tem `'unsafe-inline'` em `script-src`. Um XSS refletido rodaria | Política sem `unsafe-inline`, com nonce por requisição e `'strict-dynamic'`, mais o hash do script do tema, **em modo relatório**. Os relatos chegam em `/api/csp-relatorio` e viram uma linha no log do contêiner, sem a consulta da URL. A política que vale não mudou | `tests/csp-relatorio.test.ts` |
+| V2-CSP-01 | A CSP que vale tem `'unsafe-inline'` em `script-src`. Um XSS refletido rodaria | Política sem `unsafe-inline`, com nonce por requisição e `'strict-dynamic'`, mais o hash do script do tema, em modo relatório de 17/12 a 19/12 e **valendo desde 19/12** (HML primeiro). Os relatos chegam em `/api/csp-relatorio` e viram uma linha no log do contêiner, sem a consulta da URL. `CSP_MODO=relatorio` volta ao arranjo anterior | `tests/csp-relatorio.test.ts` |
 
-Como fica a CSP agora:
+Como fica a CSP agora (troca feita em 19/12/2026, primeiro no HML):
 
-- **Vale (bloqueia):** a de `next.config.mjs`, igual a antes.
-- **Em observação (só relata):** a do `src/middleware.ts`, só em produção (o modo de desenvolvimento
-  do Next usa `eval`). Fora do `script-src`, é a mesma política, e o teste confere isso.
+- **Vale (bloqueia) nas telas e nas APIs:** a do `src/middleware.ts`, sem `unsafe-inline` nos
+  scripts: nonce novo a cada pedido, `'strict-dynamic'` e o hash do script do tema. Continua com
+  `report-uri /api/csp-relatorio`, então o que ela barrar vira linha `[csp-relato]` no log.
+- **Arquivos estáticos** (`/_next/*` e caminhos com extensão, onde o middleware não passa): política
+  fixa do `next.config.mjs`, com `script-src 'self'`, também sem `unsafe-inline`. A política antiga,
+  com `unsafe-inline` e valendo para tudo, saiu do `next.config.mjs`.
 - O Next marca os próprios scripts com o nonce que lê do cabeçalho de política **da requisição**. O
   middleware descarta qualquer política mandada pelo cliente e põe a sua.
+- **Fora da produção** vale a política do modo de desenvolvimento (`unsafe-eval` e websocket do hot
+  reload).
 
-Para trocar uma pela outra:
+Para voltar atrás sem reconstruir a imagem: `CSP_MODO=relatorio` no env do contêiner e recriá-lo.
+Volta a valer a política antiga (com `unsafe-inline`) e a nova só relata, como de 17/12 a 19/12.
 
-1. Publicar no HML e navegar pelas telas principais (entrar, 2ª etapa, bens, inventário, captura,
-   relatórios, painel, configurações).
-2. Contar os relatos: `docker logs <app> 2>&1 | grep csp-relato`.
-3. Se houver relato, investigar a causa. Páginas pré-renderizadas no build não recebem nonce e são
-   suspeitas naturais.
-4. Repetir na produção por alguns dias de uso real.
-5. Sem relatos, mover a política do middleware para o cabeçalho que vale e tirar `'unsafe-inline'`
-   do `next.config.mjs`. Isso fica num commit próprio, com aprovação.
+Como a troca foi provada:
+
+1. 17/12 a 19/12: a política nova rodou em modo relatório no HML e na produção, com 0 relatos.
+2. 19/12: navegação logada automatizada em 91 telas do HML, com 0 violações e controle positivo
+   relatado (ver Publicação).
+3. 19/12: a ofuscação de e-mail da Cloudflare, que injeta um script sem nonce, foi desligada só no
+   host do SIGPAT.
+4. Depois da troca no HML, repetir a navegação e conferir os relatos antes de levar à produção.
 
 O `'unsafe-inline'` de `style-src` fica: o React escreve `style=""` em vários componentes, e tirá-lo
 exige outra rodada.

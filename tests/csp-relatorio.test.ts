@@ -12,6 +12,7 @@ import { POST } from "@/app/api/csp-relatorio/route";
 import { consumir } from "@/lib/rate-limit";
 
 const RO = "content-security-policy-report-only";
+const CSP = "content-security-policy";
 const pedido = (caminho: string, cabecalhos: Record<string, string> = {}) =>
   new NextRequest(new URL(caminho, "https://sigpat.exemplo"), { headers: cabecalhos });
 
@@ -23,7 +24,7 @@ function diretivas(politica: string): Map<string, string> {
   }));
 }
 
-describe("CSP sem unsafe-inline, em observação (V2-CSP-01)", () => {
+describe("CSP sem unsafe-inline, valendo (V2-CSP-01)", () => {
   beforeEach(() => vi.stubEnv("NODE_ENV", "production"));
   afterEach(() => vi.unstubAllEnvs());
 
@@ -43,54 +44,77 @@ describe("CSP sem unsafe-inline, em observação (V2-CSP-01)", () => {
     expect(comScript.map((f) => f.replace(/\\/g, "/"))).toEqual(["src/app/layout.tsx"]);
   });
 
-  it("a página sai com a política em relatório, nonce novo a cada pedido e o mesmo nonce para o Next", async () => {
+  it("a tela sai com a política que BLOQUEIA, nonce novo a cada pedido e o mesmo nonce para o Next", async () => {
     const a = await middleware(pedido("/login"));
     const b = await middleware(pedido("/login"));
-    const pa = a.headers.get(RO)!;
-    const pb = b.headers.get(RO)!;
+    const pa = a.headers.get(CSP)!;
+    const pb = b.headers.get(CSP)!;
     expect(pa).toBeTruthy();
     const nonceA = /'nonce-([^']+)'/.exec(pa)?.[1];
     const nonceB = /'nonce-([^']+)'/.exec(pb)?.[1];
     expect(nonceA).toBeTruthy();
     expect(nonceA).not.toBe(nonceB);
     // o Next lê o nonce do cabeçalho da REQUISIÇÃO repassada pelo middleware
-    expect(a.headers.get(`x-middleware-request-${RO}`)).toBe(pa);
+    expect(a.headers.get(`x-middleware-request-${CSP}`)).toBe(pa);
     const d = diretivas(pa);
     expect(d.get("script-src")).not.toContain("unsafe-inline");
     expect(d.get("script-src")).not.toContain("unsafe-eval");
+    expect(d.get("script-src")).toContain("'strict-dynamic'");
     expect(d.get("script-src")).toContain(HASH_DO_TEMA);
+    expect(d.get("object-src")).toBe("'none'");
+    expect(d.get("base-uri")).toBe("'self'");
+    expect(d.get("frame-ancestors")).toBe("'none'");
     expect(d.get("report-uri")).toBe("/api/csp-relatorio");
+    // não sobra política em relatório nem a antiga
+    expect(a.headers.get(RO)).toBeNull();
   });
 
   it("a política que o cliente mandar na requisição não chega ao Next", async () => {
     const r = await middleware(pedido("/login", {
       [RO]: "script-src 'nonce-escolhidopelocliente'",
-      "content-security-policy": "script-src 'nonce-escolhidopelocliente'",
+      [CSP]: "script-src 'nonce-escolhidopelocliente'",
     }));
-    expect(r.headers.get(`x-middleware-request-${RO}`)).not.toContain("escolhidopelocliente");
-    expect(r.headers.get("x-middleware-request-content-security-policy")).toBeNull();
+    expect(r.headers.get(`x-middleware-request-${CSP}`)).not.toContain("escolhidopelocliente");
+    expect(r.headers.get(`x-middleware-request-${RO}`)).toBeNull();
   });
 
   it("vale também para quem não entrou e é mandado ao login", async () => {
     const r = await middleware(pedido("/bens"));
     expect(r.status).toBe(307);
-    expect(r.headers.get(RO)).toContain("'nonce-");
+    expect(r.headers.get(CSP)).toContain("'nonce-");
   });
 
-  it("fora da produção não há política em relatório (o modo de desenvolvimento usa eval)", async () => {
+  it("CSP_MODO=relatorio volta ao arranjo anterior: vale a antiga e a nova só relata", async () => {
+    vi.stubEnv("CSP_MODO", "relatorio");
+    const r = await middleware(pedido("/login"));
+    const valer = diretivas(r.headers.get(CSP)!);
+    const relatar = diretivas(r.headers.get(RO)!);
+    expect(valer.get("script-src")).toBe("'self' 'unsafe-inline'");
+    expect(relatar.get("script-src")).toContain("'nonce-");
+    expect(r.headers.get(`x-middleware-request-${RO}`)).toBe(r.headers.get(RO));
+    expect(r.headers.get(`x-middleware-request-${CSP}`)).toBeNull();
+    // fora script-src e report-uri, as duas são a mesma política
+    for (const [nome, valor] of valer) if (nome !== "script-src") expect(relatar.get(nome), nome).toBe(valor);
+  });
+
+  it("fora da produção vale a política do desenvolvimento (eval e websocket do hot reload)", async () => {
     vi.stubEnv("NODE_ENV", "development");
     const r = await middleware(pedido("/login"));
+    expect(r.headers.get(CSP)).toContain("'unsafe-eval'");
+    expect(r.headers.get(CSP)).toContain("ws:");
     expect(r.headers.get(RO)).toBeNull();
   });
 
-  it("fora o script-src, é a mesma política que vale (o relato só acusa script)", async () => {
-    const r = diretivas((await middleware(pedido("/login"))).headers.get(RO)!);
-    const config = readFileSync("next.config.mjs", "utf8");
-    // linhas fixas da política que vale: "nome valor", (as com ${dev} ficam de fora)
-    const fixas = [...config.matchAll(/^\s*"([a-z-]+) ([^"\n]*)",$/gm)];
-    expect(fixas.length).toBeGreaterThanOrEqual(8);
-    for (const [, nome, valor] of fixas) expect(r.get(nome), nome).toBe(valor);
-    expect(r.get("connect-src")).toBe("'self'");
+  it("o next.config só põe política nos estáticos, sem unsafe-inline nos scripts", async () => {
+    const { default: config } = await import("../next.config.mjs");
+    const regras = await config.headers!();
+    const comCsp = regras.filter((r) => r.headers.some((h) => h.key.toLowerCase() === CSP));
+    expect(comCsp.map((r) => r.source)).not.toContain("/:path*");
+    expect(comCsp.length).toBeGreaterThanOrEqual(2);
+    for (const r of comCsp) {
+      const v = r.headers.find((h) => h.key.toLowerCase() === CSP)!.value;
+      expect(diretivas(v).get("script-src"), r.source).toBe("'self'");
+    }
   });
 });
 
