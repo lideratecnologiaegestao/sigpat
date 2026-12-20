@@ -42,7 +42,7 @@ Este checklist é atualizado a cada commit.
 - [x] **Autenticação avançada** (§8): MFA da plataforma (V2-MFA-01), política de senha única (V2-AUTH-01); Argon2, TOTP RFC 6238 com passo único e sessão revogável já existiam. Ver [AUTHENTICATION_HARDENING.md](AUTHENTICATION_HARDENING.md)
 - [x] **Recuperação de senha** (§9): já tinha token de 32 bytes com hash, 30 min, uso único e derrubada de sessões; entrou a política de senha com o e-mail da conta e o bloqueio de link para organização desativada (V2-AUTH-02)
 - [x] **APIs e integrações** (§10): inventário das 29 rotas abaixo; toda rota exige credencial ou está numa lista de 6 exceções com motivo, conferida por teste. Ver V2-API abaixo
-- [x] **CSP e navegador** (§11), fase de observação: política com nonce e sem `unsafe-inline` em modo relatório (V2-CSP-01). A política que vale não mudou; a troca depende dos relatos do HML e da produção
+- [x] **CSP e navegador** (§11), política com nonce e sem `unsafe-inline` (V2-CSP-01): em modo relatório de 17/12 a 19/12, valendo no HML desde 19/12 e na produção desde 20/12/2026
 - [x] **Arquivos** (§12): rota pública da identidade visual sem SVG e com CSP `sandbox` (V2-ARQ-01); teto de envios da captura por QR, que nunca bloqueava, corrigido (V2-ARQ-02)
 - [x] **Dependências e supply chain** (§13): Vitest 4.1.12, imagens da CI por digest, `npm audit fix`. Ver [SUPPLY_CHAIN_SECURITY.md](SUPPLY_CHAIN_SECURITY.md)
 - [x] **Contêineres** (§14): `no-new-privileges`, `cap_drop` e limites, validados com `docker compose config`; validação funcional no HML. Ver [CONTAINER_HARDENING.md](CONTAINER_HARDENING.md)
@@ -59,7 +59,7 @@ Este checklist é atualizado a cada commit.
 - [x] **HML** em 17/12/2026, `015c311` (`sigpat:hml-015c311`), conferido conforme o SECURITY_RELEASE_CHECKLIST §2–3.
 - [x] **Produção** em 17/12/2026 13:41, `f507682` (mesmo código do HML, mais documentação), com aprovação do responsável. Imagem `sigpat:20261217-134151`; cópia prévia `copias/sigpat-antes-20261217-134151.dump`. Conferido: 44 migrações com 80 FKs compostas válidas; contêineres com `no-new-privileges` e `cap_drop`; `/api/saude/pronto` pronto; vigia com os alertas sem falha; CSP em relatório com nonce; `/api/cron/*` com 403 na borda.
 - [ ] A conta da plataforma da produção cadastra o autenticador (V2-MFA-01). Em 19/12/2026 (consulta só de leitura) a conta 1, a única, segue sem 2FA.
-- [ ] Alguns dias de relatos de CSP no HML e na produção, depois a troca da política (V2-CSP-01).
+- [x] Alguns dias de relatos de CSP no HML e na produção, depois a troca da política (V2-CSP-01). Trocada no HML em 19/12 e na produção em 20/12/2026 (ver "Como fica a CSP agora").
   - 19/12/2026: **0 relatos** nos dois ambientes desde a publicação. Isso só prova as páginas públicas, porque:
     - o caminho do relato funciona: um relato sintético POSTado no HML (rede interna) apareceu no log como `[csp-relato]`;
     - em `/login` e `/recuperar` da produção, 19 de 20 `<script>` levam o nonce do cabeçalho; o 20º é o do tema, e o hash dele bate com o da política;
@@ -258,7 +258,13 @@ Como a troca foi provada:
    - o login funciona pelo formulário (ação do servidor);
    - a navegação pelo menu acontece sem recarregar a página;
    - um `onerror` inline injetado foi **barrado** (`script-src-attr`, `enforce`) e relatado (204).
-5. Produção: só com aprovação, depois do uso do HML.
+5. 20/12/2026 01:05 (-04), **troca publicada na produção** com aprovação do responsável: imagem
+   `sigpat:20261220-005104`, cópia prévia `copias/sigpat-antes-20261220-005104.dump` (828K), sem
+   migração nova. Pela internet, `/login` e `/recuperar` mandam só a CSP com nonce, valendo; 19 de 20
+   `<script>` levam o nonce (o 20º é o do tema, pelo hash) e nenhum `email-decode`. Os estáticos
+   saem do nginx com `script-src 'self'`; a borda ainda serviu, por algumas horas, cópias em cache
+   com o cabeçalho antigo (`max-age=14400`), o mesmo que valia antes. Telas logadas da produção não
+   foram navegadas: não há conta de teste lá.
 
 O `'unsafe-inline'` de `style-src` fica: o React escreve `style=""` em vários componentes, e tirá-lo
 exige outra rodada.
