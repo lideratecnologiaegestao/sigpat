@@ -251,7 +251,14 @@ Como a troca foi provada:
    relatado (ver Publicação).
 3. 19/12: a ofuscação de e-mail da Cloudflare, que injeta um script sem nonce, foi desligada só no
    host do SIGPAT.
-4. Depois da troca no HML, repetir a navegação e conferir os relatos antes de levar à produção.
+4. 19/12, **troca publicada no HML** (`sigpat:hml-811fe2c`): uma única CSP nas telas, a com nonce,
+   valendo; estáticos com `script-src 'self'`. Navegação logada de novo nas mesmas 91 telas: **0
+   violações**, 0 erros de console e 0 exceções. Controle com a política valendo:
+   - a tela de login fica interativa;
+   - o login funciona pelo formulário (ação do servidor);
+   - a navegação pelo menu acontece sem recarregar a página;
+   - um `onerror` inline injetado foi **barrado** (`script-src-attr`, `enforce`) e relatado (204).
+5. Produção: só com aprovação, depois do uso do HML.
 
 O `'unsafe-inline'` de `style-src` fica: o React escreve `style=""` em vários componentes, e tirá-lo
 exige outra rodada.
