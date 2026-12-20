@@ -65,6 +65,11 @@ Este checklist é atualizado a cada commit.
     - em `/login` e `/recuperar` da produção, 19 de 20 `<script>` levam o nonce do cabeçalho; o 20º é o do tema, e o hash dele bate com o da política;
     - essas duas páginas, abertas num Chrome sem interface, renderizaram o formulário sem nenhum relato.
   - **Ainda não provado:** as telas logadas. O HML não teve nenhum acesso desde 17/12 (atrás do Cloudflare Access) e a produção teve só `/login` e `/`. A troca da política continua bloqueada até alguém navegar logado pelas telas principais (`/dashboard`, `/ativos`, `/inventario`, `/imoveis` e `/frota` com mapa, `/relatorios`, `/scan` com câmera, `/config`) e os relatos seguirem zerados.
+  - 19/12/2026, **navegação logada no HML** (Chrome sem interface, conta temporária com o papel Administrador da organização, sem plataforma; desativada e na lixeira ao fim):
+    - **91 telas, 0 violações**, 0 erros de JavaScript e 0 relatos no log. Foram 81 listas e formulários e 10 fichas. Em todas, o único `<script>` sem nonce é o do tema, coberto pelo hash.
+    - Controle positivo na tela logada: um `onerror` inline injetado em `/dashboard` gerou a violação `script-src-attr` na página, o relato chegou ao servidor (204) e apareceu no log. Os 2 relatos do log nesse intervalo são os do controle.
+    - **Limites:** só carregamento de tela, sem cliques, diálogos nem envios. 15 tipos de ficha não têm exemplo no HML (frota, imóveis, inventário, pessoas, licenças etc.). O contábil redireciona para as preferências (módulo desligado). A câmera do `/scan` foi simulada.
+    - 🔴 **A navegação não passou pela borda.** A zona tem a **ofuscação de e-mail da Cloudflare ligada** (só leitura, 19/12). A borda troca e-mails do HTML por `[email protected]` e injeta `/cdn-cgi/scripts/…/email-decode.min.js`, que não leva nonce. Com `'strict-dynamic'`, o `'self'` deixa de valer e esse script seria barrado. 13 telas levam e-mail no HTML, por exemplo `/config/usuarios` (12), `/config/usuarios/[id]`, `/config/seguranca`, `/config/preferencias` e `/relatorios/construtor`. Antes da troca: desligar a ofuscação só no host do SIGPAT, por regra de configuração (decisão da zona, pede aprovação), ou aceitar o relato.
 
 ## Como rodar os testes de integração fora da CI
 
