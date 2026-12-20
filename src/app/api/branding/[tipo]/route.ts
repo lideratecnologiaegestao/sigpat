@@ -4,9 +4,13 @@ import path from "node:path";
 import { getBranding } from "@/modules/branding";
 import { uploadsRoot } from "@/lib/uploads";
 
+/**
+ * Sem SVG (V2-ARQ-01, 17/12/2026): o envio só aceita JPEG, PNG, GIF e WebP pela
+ * assinatura (SEC-16), e um SVG aberto direto no navegador roda script na
+ * origem do SIGPAT — esta rota é pública.
+ */
 const TIPOS: Record<string, string> = {
   png: "image/png", webp: "image/webp", gif: "image/gif", jpg: "image/jpeg", jpeg: "image/jpeg",
-  svg: "image/svg+xml",
 };
 
 /**
@@ -34,7 +38,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tip
   try {
     const buf = await fs.readFile(abs);
     return new NextResponse(new Uint8Array(buf), {
-      headers: { "Content-Type": TIPOS[ext], "Cache-Control": "public, max-age=300" },
+      headers: {
+        "Content-Type": TIPOS[ext], "Cache-Control": "public, max-age=300",
+        "X-Content-Type-Options": "nosniff",
+        // aberta direto, a imagem não roda nada nem herda a origem
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+      },
     });
   } catch {
     return new NextResponse("Não encontrado", { status: 404 });

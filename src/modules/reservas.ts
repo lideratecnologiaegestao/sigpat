@@ -123,7 +123,7 @@ async function mudarStatus(
       decididoEm: new Date(),
       motivoDecisao: motivo || null,
       updatedAt: new Date(), updatedBy: ctx.userId ?? null,
-    }).where(eq(reservas.id, id));
+    }).where(and(eq(reservas.organizationId, ctx.orgId!), eq(reservas.id, id)));
     return r;
   });
 }
@@ -158,7 +158,7 @@ export async function promoverFila(ctx: AuditContext, itemType: TipoReservavel, 
     await withAudit(ctx, async (tx) => {
       await tx.update(reservas)
         .set({ status: "solicitada", updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-        .where(eq(reservas.id, c.id));
+        .where(and(eq(reservas.organizationId, ctx.orgId!), eq(reservas.id, c.id)));
 
       // Avisar é parte de promover. Sem isto a fila andava em silêncio e quem
       // estava esperando só descobria a vaga se abrisse a agenda por acaso.
@@ -219,7 +219,7 @@ export async function retirarReserva(ctx: AuditContext, id: number, emprestimoRe
       retiradoEm: new Date(), retiradoPor: ctx.userId ?? null,
       emprestimoRef: emprestimoRef ?? null,
       updatedAt: new Date(), updatedBy: ctx.userId ?? null,
-    }).where(eq(reservas.id, id));
+    }).where(and(eq(reservas.organizationId, ctx.orgId!), eq(reservas.id, id)));
     return r;
   });
 }
@@ -234,7 +234,7 @@ export async function concluirReserva(ctx: AuditContext, id: number) {
       status: "concluida",
       devolvidoEm: new Date(), devolvidoPor: ctx.userId ?? null,
       updatedAt: new Date(), updatedBy: ctx.userId ?? null,
-    }).where(eq(reservas.id, id));
+    }).where(and(eq(reservas.organizationId, ctx.orgId!), eq(reservas.id, id)));
     return r;
   });
 }

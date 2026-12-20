@@ -80,3 +80,25 @@ describe("SEC-19 — erro interno não vai para a tela", () => {
     expect(mensagemSegura(new Error("Este bem já está entregue."))).toBe("Este bem já está entregue.");
   });
 });
+
+describe("rotas que servem imagem (V2-ARQ-01)", () => {
+  const rotas = ["src/app/api/branding/[tipo]/route.ts", "src/app/api/media/[...path]/route.ts"];
+
+  it("nenhuma serve SVG: aberto direto, ele roda script na origem do SIGPAT", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const r of rotas) {
+      const tipos = /const TIPOS[^{]*\{([^}]*)\}/.exec(readFileSync(r, "utf8"))?.[1] ?? "";
+      expect(tipos, r).toContain("image/png");
+      expect(tipos.toLowerCase(), r).not.toContain("svg");
+    }
+  });
+
+  it("as duas respondem com CSP sandbox e nosniff", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const r of rotas) {
+      const t = readFileSync(r, "utf8");
+      expect(t, r).toContain(`"Content-Security-Policy": "default-src 'none'; sandbox"`);
+      expect(t, r).toContain(`"X-Content-Type-Options": "nosniff"`);
+    }
+  });
+});

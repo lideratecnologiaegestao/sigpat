@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { permissaoDaRota, podeAbrir, PERMISSAO_DA_ROTA, ROTAS_LIVRES } from "@/lib/rotas";
+import { permissaoDaRota, podeAbrir, PERMISSAO_DA_ROTA, PERMISSAO_DE_PLATAFORMA, ROTAS_LIVRES } from "@/lib/rotas";
 import { NAV_GROUPS, gruposVisiveis } from "@/components/nav-items";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 describe("permissão exigida por rota", () => {
@@ -25,8 +25,16 @@ describe("permissão exigida por rota", () => {
     }
   });
 
-  it("rota desconhecida não inventa exigência", () => {
-    expect(permissaoDaRota("/rota-que-nao-existe")).toBeNull();
+  it("rota desconhecida é negada por padrão: só a plataforma abre (V2-RBAC-01)", () => {
+    expect(permissaoDaRota("/rota-que-nao-existe")).toBe(PERMISSAO_DE_PLATAFORMA);
+    // nem quem tem tudo da organização passa
+    const tudo = Object.values(PERMISSAO_DA_ROTA).filter((p) => p !== PERMISSAO_DE_PLATAFORMA);
+    expect(podeAbrir("/rota-que-nao-existe", tudo)).toBe(false);
+    expect(podeAbrir("/rota-que-nao-existe", [], true)).toBe(true);
+    // a raiz e os redirecionamentos continuam abertos
+    expect(permissaoDaRota("/")).toBeNull();
+    expect(permissaoDaRota("/analytics")).toBeNull();
+    expect(permissaoDaRota("/sem-permissao")).toBeNull();
   });
 });
 
@@ -144,5 +152,39 @@ describe("frota em três recursos (PERF-04)", () => {
     expect(podeAbrir("/frota/condutores", condutor)).toBe(false);
     expect(podeAbrir("/frota/novo", condutor)).toBe(true); // tela; a ação pede vehicle:create
     expect(podeAbrir("/frota/saida", ["vehicle:view"])).toBe(false);
+  });
+});
+
+describe("negar por padrão não fecha tela existente (V2-RBAC-01)", () => {
+  /*
+   * Com a rota fora do mapa negada, uma tela esquecida no mapa sumiria para
+   * todos menos o superadministrador. Este teste lista as telas do disco e
+   * exige que cada uma tenha regra explícita: livre ou um prefixo do mapa.
+   */
+  function telas(dir: string, base = ""): string[] {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      if (e.isDirectory()) {
+        // grupos `(app)` não entram no caminho
+        const seg = /^\(.*\)$/.test(e.name) ? "" : `/${e.name}`;
+        return telas(join(dir, e.name), base + seg);
+      }
+      return e.name === "page.tsx" ? [base || "/"] : [];
+    });
+  }
+
+  it("toda tela autenticada tem regra explícita", () => {
+    const raiz = join(process.cwd(), "src", "app");
+    const autenticadas = [
+      ...telas(join(raiz, "(app)")),
+      ...telas(join(raiz, "(tv)")),
+      "/",
+    ];
+    expect(autenticadas.length).toBeGreaterThan(80);
+    const prefixos = Object.keys(PERMISSAO_DA_ROTA);
+    const semRegra = autenticadas.filter((t) => {
+      if (permissaoDaRota(t) === null) return false; // livre
+      return !prefixos.some((p) => t === p || t.startsWith(`${p}/`));
+    });
+    expect(semRegra, "Tela sem regra: ponha em PERMISSAO_DA_ROTA ou em ROTAS_LIVRES (src/lib/rotas.ts)").toEqual([]);
   });
 });

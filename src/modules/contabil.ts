@@ -270,7 +270,7 @@ export async function fecharCompetencia(ctx: AuditContext, competencia: string):
       deletedAt: null, deletedBy: null,
       updatedAt: new Date(), updatedBy: ctx.userId ?? null,
     };
-    if (ja) await tx.update(fechamentos).set(dados).where(eq(fechamentos.id, ja.id));
+    if (ja) await tx.update(fechamentos).set(dados).where(and(eq(fechamentos.organizationId, org), eq(fechamentos.id, ja.id)));
     else await tx.insert(fechamentos).values({ organizationId: org, competencia, ...dados, createdBy: ctx.userId ?? null });
   });
 
@@ -618,7 +618,7 @@ export async function vincularCategoriasPadrao(ctx: AuditContext) {
       if (!contaId) continue;
       await tx.update(categories)
         .set({ contaContabilId: contaId, updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-        .where(eq(categories.id, c.id));
+        .where(and(eq(categories.organizationId, org), eq(categories.id, c.id)));
       vinculadas++;
     }
   });

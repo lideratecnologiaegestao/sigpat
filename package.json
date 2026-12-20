@@ -27,6 +27,7 @@
     "db:triggers": "tsx src/db/apply-triggers.ts",
     "db:backfill-terms": "tsx src/db/backfill-terms.ts",
     "db:cifrar-2fa": "tsx src/db/cifrar-segredos-2fa.ts",
+    "db:encerrar-sessoes": "tsx src/db/encerrar-sessoes.ts",
     "db:rede-exemplo": "tsx src/db/seed-cristo-salva.ts",
     "db:backup": "tsx src/db/backup-cli.ts",
     "db:restore": "tsx src/db/restore.ts",
@@ -71,7 +72,7 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.2",
-    "vitest": "^3.2.7"
+    "vitest": "^4.1.12"
   },
   "overrides": {
     "next": {

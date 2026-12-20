@@ -20,6 +20,7 @@ import { Alert, Badge, Button, Card } from "@/components/ui";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { SignaturePad } from "@/components/signature-pad";
 import { formatDate, formatDateTime, formatBRL } from "@/lib/utils";
+import { erroParaLog } from "@/lib/resposta-api";
 import { planosDoItem } from "@/modules/maintenance";
 import { opcoesDe, rotulosDe } from "@/modules/tipos";
 import { PlanosPreventivos } from "@/components/planos-preventivos";
@@ -101,7 +102,7 @@ export default async function AtivoFichaPage({ params, searchParams }: { params:
   // O histórico vem do banco de auditoria, separado (docs/20). Se ele estiver
   // fora, a ficha abre do mesmo jeito e só o histórico avisa que não carregou.
   const history = await historicoDoRegistro("assets", assetId).catch((e: unknown) => {
-    console.error(`[ficha do bem ${assetId}] histórico indisponível:`, e);
+    console.error(`[ficha do bem ${assetId}] histórico indisponível:`, erroParaLog(e));
     return null;
   });
 

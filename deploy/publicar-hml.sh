@@ -85,11 +85,25 @@ for i in $(seq 1 24); do
 done
 [ "$SAUDE" = "healthy" ] || { echo "✖ $ENVIO está '$SAUDE' — ver: ssh $HOST 'docker logs --tail 50 $ENVIO'"; exit 1; }
 
-echo "→ conferindo pela internet"
+# Desde 17/12/2026 o endereço público do HML fica atrás do Cloudflare Access
+# (login Google). Um script não passa por ele, então a aplicação é conferida
+# pela rede interna, direto no nginx do HML, e a borda só precisa provar que
+# está pedindo o login do Access (302 para *.cloudflareaccess.com).
+LAN_URL=${SIGPAT_HML_LAN:-http://192.168.130.4:3140}
+echo "→ conferindo pela rede interna ($LAN_URL)"
 for i in $(seq 1 20); do
-  CODIGO=$(curl -s -o /dev/null -w '%{http_code}' -m 10 "$URL/login" || true)
-  [ "$CODIGO" = "200" ] && { echo "✔ $URL/login → 200 (sigpat:hml-$COMMIT)"; exit 0; }
+  CODIGO=$(curl -s -o /dev/null -w '%{http_code}' -m 10 \
+    -H "Host: ${URL#https://}" -H "X-Forwarded-Proto: https" "$LAN_URL/login" || true)
+  if [ "$CODIGO" = "200" ]; then
+    echo "✔ $LAN_URL/login → 200 (sigpat:hml-$COMMIT)"
+    BORDA=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -m 10 "$URL/login" || true)
+    case "$BORDA" in
+      302\ https://*.cloudflareaccess.com/*) echo "✔ $URL/login → login do Cloudflare Access" ;;
+      *) echo "⚠ $URL/login respondeu '$BORDA': a borda NÃO está pedindo o login do Access" ;;
+    esac
+    exit 0
+  fi
   sleep 3
 done
-echo "✖ $URL/login respondeu $CODIGO — ver: ssh $HOST 'docker logs --tail 50 sigpat-hml-app'"
+echo "✖ $LAN_URL/login respondeu $CODIGO — ver: ssh $HOST 'docker logs --tail 50 sigpat-hml-app'"
 exit 1

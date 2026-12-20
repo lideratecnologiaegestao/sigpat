@@ -487,7 +487,7 @@ export async function devolverKit(
         returnCondition: input.condition || null,
         returnNote: input.note || null,
         updatedAt: agora, updatedBy: ctx.userId ?? null,
-      }).where(eq(kitLoans.id, aberto.id));
+      }).where(and(eq(kitLoans.organizationId, orgId), eq(kitLoans.id, aberto.id)));
 
       if (input.fotos?.length) {
         await tx.insert(kitLoanPhotos).values(input.fotos.map((f) => ({

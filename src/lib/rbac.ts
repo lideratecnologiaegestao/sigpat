@@ -3,13 +3,29 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { userRoles, rolePermissions, permissions, roles, users } from "@/db/schema";
 import type { SessionPayload } from "./session";
+import { contarRecusa } from "./contadores-de-seguranca";
 
-/** Retorna o conjunto de permissões "resource:action" do usuário. Vínculos e concessões revogadas não contam. */
+/**
+ * Retorna o conjunto de permissões "resource:action" do usuário. Vínculos e
+ * concessões revogadas não contam.
+ *
+ * V2-RBAC-03 (17/12/2026): só valem papéis da MESMA organização do usuário.
+ * `user_roles` não tem coluna de organização — nem a FK composta da 0043 o
+ * alcança —, então um vínculo cruzado gravado por engano daria à pessoa as
+ * permissões de um papel alheio. Aqui ele simplesmente não conta.
+ *
+ * V2-RBAC-04: uma RECUSA vence o `recurso:manage`. Antes, `asset:delete`
+ * recusado com `asset:manage` concedido saía do conjunto, mas o `can()`
+ * aceitava de novo pelo `manage`. Agora o `manage` daquele recurso é trocado
+ * pelas ações do catálogo menos as recusadas; recusar o próprio `manage`
+ * recusa o recurso inteiro.
+ */
 export async function loadPermissions(userId: number): Promise<Set<string>> {
   const rows = await db
     .select({ resource: permissions.resource, action: permissions.action, effect: rolePermissions.effect })
     .from(userRoles)
-    .innerJoin(roles, eq(roles.id, userRoles.roleId))
+    .innerJoin(users, eq(users.id, userRoles.userId))
+    .innerJoin(roles, and(eq(roles.id, userRoles.roleId), eq(roles.organizationId, users.organizationId)))
     .innerJoin(rolePermissions, eq(rolePermissions.roleId, userRoles.roleId))
     .innerJoin(permissions, eq(permissions.id, rolePermissions.permissionId))
     .where(and(
@@ -25,7 +41,34 @@ export async function loadPermissions(userId: number): Promise<Set<string>> {
     const key = `${r.resource}:${r.action}`;
     (r.effect === "deny" ? deny : allow).add(key);
   }
-  for (const d of deny) allow.delete(d);
+  if (!deny.size) return allow;
+  return aplicarRecusas(allow, deny, async (recurso) =>
+    (await db.select({ action: permissions.action }).from(permissions).where(eq(permissions.resource, recurso)))
+      .map((p) => p.action));
+}
+
+/**
+ * Tira do conjunto concedido o que foi recusado, sem deixar o `manage` do
+ * recurso devolver a ação recusada. Exportada para o teste.
+ */
+export async function aplicarRecusas(
+  concedidas: Set<string>, recusadas: Set<string>, acoesDoRecurso: (recurso: string) => Promise<string[]>,
+): Promise<Set<string>> {
+  const allow = new Set(concedidas);
+  for (const d of recusadas) {
+    const [recurso, acao] = d.split(":");
+    if (acao === "manage") {
+      for (const k of [...allow]) if (k.startsWith(`${recurso}:`)) allow.delete(k);
+      continue;
+    }
+    allow.delete(d);
+    if (allow.delete(`${recurso}:manage`)) {
+      for (const a of await acoesDoRecurso(recurso)) {
+        const k = `${recurso}:${a}`;
+        if (a !== "manage" && !recusadas.has(k)) allow.add(k);
+      }
+    }
+  }
   return allow;
 }
 
@@ -38,6 +81,7 @@ export async function can(session: SessionPayload, permission: string): Promise<
 
 export async function assertCan(session: SessionPayload, permission: string): Promise<void> {
   if (!(await can(session, permission))) {
+    await contarRecusa(session.orgId, session.userId); // alerta de recusas repetidas (V2-AUD-02)
     throw new Error(`Sem permissão: ${permission}`);
   }
 }

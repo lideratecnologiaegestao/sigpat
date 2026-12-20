@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings } from "@/db/schema";
 import { withAudit, type AuditContext } from "@/db/context";
+import { exigirContextoDaPlataforma } from "@/lib/da-organizacao";
 
 const CHAVE = "branding";
 
@@ -25,6 +26,8 @@ export async function getBranding(): Promise<Branding> {
 
 /** Grava apenas os campos informados, preservando o restante. */
 export async function setBranding(ctx: AuditContext, patch: Partial<Branding>) {
+  // a identidade visual é GLOBAL por decisão (uma tela de entrada só)
+  exigirContextoDaPlataforma(ctx);
   return withAudit(ctx, async (tx) => {
     const [row] = await tx.select({ id: appSettings.id, value: appSettings.value })
       .from(appSettings).where(eq(appSettings.key, CHAVE));

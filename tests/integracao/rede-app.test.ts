@@ -3,9 +3,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { hash } from "@node-rs/argon2";
 import { db } from "@/db";
 import {
-  assets, auditOutbox, netCommands, netConfigBackups, netInstallations, netProfiles, permissions, rolePermissions,
-  roleScopes, users,
+  assets, auditOutbox, netCommands, netConfigBackups, netInstallations, netProfiles, organizations, permissions,
+  rolePermissions, roleScopes, users,
 } from "@/db/schema";
+import { autenticarDispositivo, criarDispositivo } from "@/modules/devices";
 import { codigoAgora } from "@/lib/totp";
 import { ERRO_DE_ENTRADA } from "@/modules/entrada";
 import { iniciarCadastro, confirmarCadastro, desativar } from "@/modules/two-factor";
@@ -328,5 +329,23 @@ describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("API do app SIGPAT Rede (FR-07)
     expect(await autenticarInstalacao(r.token, null)).toBeNull();
     expect(await autenticarInstalacao("sigpat_rede_inventado", null)).toBeNull();
     expect(await autenticarInstalacao("qualquer-coisa", null)).toBeNull();
+  });
+});
+
+describe.skipIf(!process.env.SIGPAT_TESTE_BANCO)("organização desativada sai do app e dos leitores (V2-RBAC-05)", () => {
+  it("o token do app e o do leitor param de valer quando a organização é desativada", async () => {
+    const d = await criarCenario("Rede Desativada");
+    const t = await tecnico(d, "TI que vai sair", ["network:view"]);
+    const r = await conectar(t.usuario.email, t.segredo, "NOTE-DESATIVADA");
+    const leitor = { token: await criarDispositivo(d.ctx, { nome: "Portal da entrada" }) };
+    expect(await autenticarInstalacao(r.token, null)).not.toBeNull();
+    expect(await autenticarDispositivo(leitor.token)).not.toBeNull();
+
+    await db.update(organizations).set({ deletedAt: new Date(), isActive: false }).where(eq(organizations.id, d.org.id));
+    expect(await autenticarInstalacao(r.token, null)).toBeNull();
+    expect(await autenticarDispositivo(leitor.token)).toBeNull();
+    // e não entra de novo: a senha certa não acha mais a conta
+    const e = await entrarNoApp({ email: t.usuario.email, senha: SENHA }, ip(), "teste");
+    expect(e.tipo).toBe("erro");
   });
 });

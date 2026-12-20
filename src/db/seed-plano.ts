@@ -82,7 +82,7 @@ export async function semearPlanoDeContas(tx: Tx, org: number, userId: number | 
     const id = porCodigo.get(c.codigo);
     const dep = porCodigo.get(c.depreciacao);
     if (id && dep) {
-      await tx.update(contasContabeis).set({ contaDepreciacaoId: dep }).where(eq(contasContabeis.id, id));
+      await tx.update(contasContabeis).set({ contaDepreciacaoId: dep }).where(and(eq(contasContabeis.organizationId, org), eq(contasContabeis.id, id)));
     }
   }
 
@@ -96,7 +96,7 @@ export async function semearPlanoDeContas(tx: Tx, org: number, userId: number | 
     if (!id || !idx) continue;
     const r = await tx.update(contasContabeis)
       .set({ indiceId: idx })
-      .where(and(eq(contasContabeis.id, id), isNull(contasContabeis.indiceId)))
+      .where(and(eq(contasContabeis.organizationId, org), eq(contasContabeis.id, id), isNull(contasContabeis.indiceId)))
       .returning({ id: contasContabeis.id });
     vinculadas += r.length;
   }
@@ -120,7 +120,7 @@ export async function semearPlanoDeContas(tx: Tx, org: number, userId: number | 
         taxaDepreciacaoAnual: c.taxa != null ? String(c.taxa) : null,
         updatedAt: new Date(), updatedBy: userId,
       })
-      .where(eq(contasContabeis.id, id));
+      .where(and(eq(contasContabeis.organizationId, org), eq(contasContabeis.id, id)));
     renomeadas++;
   }
 

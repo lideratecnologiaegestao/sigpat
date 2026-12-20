@@ -34,6 +34,12 @@ export default async function SegurancaPage({ searchParams }: { searchParams: Pr
 
       {ok && <Alert tone="success">{ok}</Alert>}
       {erro && <Alert>{erro}</Alert>}
+      {s.superAdminSemMfa && !situacao.ativo && (
+        <Alert>
+          Esta conta é da administração da plataforma. Organizações, backups e identidade visual só
+          ficam disponíveis depois de ativar o aplicativo autenticador abaixo.
+        </Alert>
+      )}
 
       <SegundoFatorPainel ativo={situacao.ativo} codigosRestantes={situacao.codigosRestantes} />
 

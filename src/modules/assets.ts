@@ -521,7 +521,7 @@ export async function gerarTombamentosPendentes(ctx: AuditContext, prefixoDeseja
     for (const p of pendentes) {
       await tx.update(assets)
         .set({ assetTag: formatarTag(prefixo, n, dig), updatedAt: new Date(), updatedBy: ctx.userId ?? null })
-        .where(eq(assets.id, p.id));
+        .where(and(eq(assets.organizationId, ctx.orgId!), eq(assets.id, p.id)));
       n++;
     }
     return { numerados: pendentes.length, primeira, ultima: formatarTag(prefixo, n - 1, dig) };
@@ -689,7 +689,7 @@ export async function checkinAsset(
         returnNote: input.note || null,
         returnPhotoUrl: input.photoPath || null,
         updatedAt: agora, updatedBy: ctx.userId ?? null,
-      }).where(eq(checkoutAcceptances.id, aberto.id));
+      }).where(and(eq(checkoutAcceptances.organizationId, ctx.orgId!), eq(checkoutAcceptances.id, aberto.id)));
     }
     return aberto?.id ?? null;
   });
